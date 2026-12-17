@@ -1,0 +1,62 @@
+# Hawk Orbit
+
+Official website of **Hawk Orbit**, an education initiative that makes practical education, digital skills and learning opportunities accessible to people who deserve them but cannot afford them.
+
+> Opportunities should reach those who deserve them, not just those who can afford them.
+
+## What's in this repo
+
+| Path | What it is | Stack |
+| --- | --- | --- |
+| `apps/web` | Public website and admin panel for managing programmes, gallery, updates and enquiries | Next.js (App Router), TypeScript, Tailwind CSS, pnpm |
+| `apps/api` | Backend API, admin authentication, image uploads and form handling | Python 3.13, FastAPI, SQLAlchemy, Alembic, uv |
+| `docker-compose.yml` | Local PostgreSQL database | PostgreSQL 17 |
+
+## Requirements
+
+- Node.js 22 or newer
+- pnpm 10 (`corepack enable` sets it up)
+- uv (https://docs.astral.sh/uv/)
+- Docker, for the local database
+
+## Getting started
+
+```bash
+# 1. Install dependencies
+pnpm install
+cd apps/api && uv sync && cd ../..
+
+# 2. Create local env files
+cp apps/web/.env.example apps/web/.env.local
+cp apps/api/.env.example apps/api/.env
+
+# 3. Start the database
+pnpm db:up
+
+# 4. Run the backend (http://localhost:8000, docs at /docs)
+pnpm dev:api
+
+# 5. Run the website in another terminal (http://localhost:3000)
+pnpm dev:web
+```
+
+## Useful scripts
+
+| Command | Does |
+| --- | --- |
+| `pnpm dev:web` | Start the Next.js dev server |
+| `pnpm dev:api` | Start the FastAPI dev server with reload |
+| `pnpm build:web` | Production build of the website |
+| `pnpm lint:web` | Lint the website |
+| `pnpm lint:api` | Lint and format-check the API with Ruff |
+| `pnpm test:api` | Run the API tests with pytest |
+| `pnpm db:up` / `pnpm db:down` | Start or stop the local database |
+
+## Website sections
+
+Home, About Us, Our Work, Programmes, Gallery, Get Involved and Contact, plus an admin panel to add programmes, upload and categorise photos, publish updates, edit homepage content, update impact statistics and manage enquiries.
+
+## Branches
+
+- `main`: stable, release-ready code
+- `develop`: day-to-day work; feature branches are opened from and merged back into `develop`

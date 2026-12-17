@@ -1,0 +1,18 @@
+{
+  "name": "hawk-orbit",
+  "private": true,
+  "scripts": {
+    "dev:web": "pnpm --filter @hawk-orbit/web dev",
+    "dev:api": "cd apps/api && uv run fastapi dev app/main.py",
+    "build:web": "pnpm --filter @hawk-orbit/web build",
+    "lint:web": "pnpm --filter @hawk-orbit/web lint",
+    "lint:api": "cd apps/api && uv run ruff check . && uv run ruff format --check .",
+    "test:api": "cd apps/api && uv run pytest",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@10.28.0"
+}
