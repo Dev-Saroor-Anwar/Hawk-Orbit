@@ -4,6 +4,7 @@ import { ButtonLink } from "@/components/button-link";
 import { Container } from "@/components/container";
 import { PhotoPlaceholder } from "@/components/photo-placeholder";
 import { SectionHeading } from "@/components/section-heading";
+import { TeamSection } from "@/components/team-section";
 import {
   foundingBatch,
   galleryPreview,
@@ -15,8 +16,11 @@ import {
   vision,
   whatWeDo,
 } from "@/content/site";
+import { getTeam } from "@/lib/team";
 
-export default function Home() {
+export default async function Home() {
+  const team = await getTeam();
+
   return (
     <>
       {/* 1. Hero */}
@@ -162,6 +166,9 @@ export default function Home() {
           </dl>
         </Container>
       </section>
+
+      {/* Team (shown once members are added in the admin panel) */}
+      <TeamSection members={team} />
 
       {/* 8. Get involved */}
       <section>
