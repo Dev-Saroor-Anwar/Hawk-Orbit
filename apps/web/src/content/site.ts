@@ -1,0 +1,133 @@
+// Static content for the first build. These values move to the FastAPI
+// backend and admin panel later, so keep the shapes simple and serialisable.
+
+export const site = {
+  name: "Hawk Orbit",
+  tagline: "Bridging the Gap Between Potential and Opportunity.",
+  description:
+    "Hawk Orbit works towards making practical education and skill development accessible to individuals who deserve the opportunity to learn, grow and build a better future.",
+  centralMessage:
+    "Opportunities should reach those who deserve them, not just those who can afford them.",
+  // TODO: replace with the official contact details
+  email: "",
+  phone: "",
+  location: "",
+  socials: [] as { label: string; href: string }[],
+};
+
+export const navLinks = [
+  { label: "Home", href: "/" },
+  { label: "About Us", href: "/about" },
+  { label: "Our Work", href: "/our-work" },
+  { label: "Programmes", href: "/programmes" },
+  { label: "Gallery", href: "/gallery" },
+  { label: "Get Involved", href: "/get-involved" },
+  { label: "Contact", href: "/contact" },
+];
+
+export const mission =
+  "To make practical education, digital skills and learning opportunities accessible to individuals who deserve them but face financial barriers.";
+
+export const vision =
+  "A future where financial circumstances never decide who gets to learn, grow and reach an opportunity.";
+
+export const whatWeDo = [
+  {
+    title: "Practical skills programmes",
+    body: "Hands-on courses in skills people can use straight away, taught through real projects rather than theory alone.",
+  },
+  {
+    title: "Workshops and sessions",
+    body: "Focused workshops on digital tools, creative work and careers, run by people who do the work themselves.",
+  },
+  {
+    title: "Mentorship and guidance",
+    body: "Connecting learners with mentors who help them find direction, build confidence and take the next step.",
+  },
+  {
+    title: "Exposure to opportunities",
+    body: "Helping learners discover freelancing, careers and further learning they may not have known were open to them.",
+  },
+];
+
+export const foundingBatch = {
+  title: "Digital Skills Foundation Programme",
+  batch: "Founding Batch 2026",
+  summary:
+    "Our first programme: four weeks of practical, interactive learning in the digital skills that open doors to work and freelancing.",
+  facts: [
+    { label: "Weeks", value: "4" },
+    { label: "Sessions", value: "8" },
+    { label: "Students", value: "30" },
+    { label: "Learning hours", value: "16" },
+  ],
+  topics: [
+    "Social Media Marketing",
+    "Graphic Designing",
+    "Video Editing",
+    "Personal Branding",
+    "Freelancing Fundamentals",
+    "Digital Skills and Career Opportunities",
+  ],
+};
+
+// Only verified numbers belong here. Each one is editable from the admin panel later.
+export const impactStats = [
+  { value: "30", label: "Students in the Founding Batch" },
+  { value: "8", label: "Sessions delivered" },
+  { value: "16", label: "Hours of practical learning" },
+  { value: "6", label: "Digital skills covered" },
+];
+
+export const involvement = [
+  {
+    title: "Join as a Student",
+    body: "Want to learn practical skills? There are no rigid selection criteria. Tell us about yourself.",
+    cta: "Apply to learn",
+  },
+  {
+    title: "Become a Volunteer",
+    body: "Help run sessions, organise events and support learners on the ground.",
+    cta: "Volunteer with us",
+  },
+  {
+    title: "Become a Mentor",
+    body: "Share what you know and guide learners as they find their path.",
+    cta: "Mentor a learner",
+  },
+  {
+    title: "Partner with Us",
+    body: "Institutions and organisations can collaborate on programmes, spaces and outreach.",
+    cta: "Start a partnership",
+  },
+];
+
+export const galleryPreview = [
+  { label: "Classroom session", category: "Classroom Sessions" },
+  { label: "Student presentation", category: "Presentations" },
+  { label: "Hands-on workshop", category: "Workshops & Activities" },
+  { label: "Student project", category: "Student Projects" },
+  { label: "Team and volunteers", category: "Team & Volunteers" },
+];
+
+// Sample entries until updates are published from the admin panel.
+export const latestUpdates = [
+  {
+    date: "2026",
+    category: "Programme",
+    title: "Founding Batch 2026 completes the Digital Skills Foundation Programme",
+    body: "Thirty students finished eight practical sessions across six digital skills.",
+  },
+  {
+    date: "Coming soon",
+    category: "Gallery",
+    title: "Photographs from the Founding Batch",
+    body: "Moments from classrooms, workshops and presentations will be added to the gallery.",
+  },
+  {
+    date: "Coming soon",
+    category: "Get involved",
+    title: "Mentor and volunteer enquiries",
+    body: "We are building simple forms so mentors and volunteers can reach us directly.",
+  },
+];
