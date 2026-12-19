@@ -7,6 +7,7 @@ import { mediaUrl, type SiteImageSlot } from "@/lib/api";
 
 import { DangerButton, inputClass, SecondaryButton } from "../ui";
 import { GalleryPicker } from "./gallery-picker";
+import { SiteImageEditorDialog } from "./site-image-editor-dialog";
 
 const MAX_MB = 8;
 const aspectClass: Record<string, string> = {
@@ -22,6 +23,8 @@ function SlotCard({ slot, onSaved }: { slot: SiteImageSlot; onSaved: (slot: Site
   const [notice, setNotice] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  // Open: the editor is showing, with a newly chosen file or the current image.
+  const [editing, setEditing] = useState<{ file: File | null } | null>(null);
   const image = slot.image;
   const inputId = `file-${slot.key}`;
 
@@ -45,9 +48,10 @@ function SlotCard({ slot, onSaved }: { slot: SiteImageSlot; onSaved: (slot: Site
       setError(`Image must be smaller than ${MAX_MB} MB.`);
       return;
     }
-    const data = new FormData();
-    data.set("photo", file);
-    send(data, "Uploading…", "Image updated. It shows on the site within a couple of minutes.");
+    setError(null);
+    setNotice(null);
+    // Let the admin fit the new image to the spot's shape before it is saved.
+    setEditing({ file });
   }
 
   function onPick(photoId: number) {
@@ -124,6 +128,18 @@ function SlotCard({ slot, onSaved }: { slot: SiteImageSlot; onSaved: (slot: Site
           <SecondaryButton type="button" onClick={() => setPicking(true)} disabled={busy !== null}>
             From gallery
           </SecondaryButton>
+          {image ? (
+            <SecondaryButton
+              type="button"
+              onClick={() => {
+                setNotice(null);
+                setEditing({ file: null });
+              }}
+              disabled={busy !== null}
+            >
+              Crop or rotate
+            </SecondaryButton>
+          ) : null}
           {image && !confirmRemove ? (
             <SecondaryButton type="button" onClick={() => setConfirmRemove(true)} disabled={busy !== null}>
               Remove
@@ -170,6 +186,17 @@ function SlotCard({ slot, onSaved }: { slot: SiteImageSlot; onSaved: (slot: Site
         </p>
       </div>
 
+      {editing ? (
+        <SiteImageEditorDialog
+          slot={slot}
+          file={editing.file}
+          onClose={() => setEditing(null)}
+          onSaved={(updated) => {
+            onSaved(updated);
+            setNotice("Image updated. It shows on the site within a couple of minutes.");
+          }}
+        />
+      ) : null}
       {picking ? <GalleryPicker title={`Choose a photo for: ${slot.label}`} onPick={onPick} onClose={() => setPicking(false)} /> : null}
     </li>
   );
@@ -198,7 +225,7 @@ export function SiteImagesAdmin() {
     <div className="mx-auto max-w-6xl">
       <h1 className="font-display text-3xl font-extrabold text-navy-900">Site images</h1>
       <p className="mt-1 max-w-2xl text-ink-muted">
-        Choose the photos for fixed spots on the website. Upload a new image or reuse one from the gallery. Empty spots show a placeholder.
+        Choose the photos for fixed spots on the website. Upload a new image or reuse one from the gallery, then crop it to the spot&apos;s shape. Empty spots show a placeholder.
       </p>
 
       {error ? <p role="alert" className="mt-6 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p> : null}

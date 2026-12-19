@@ -8,7 +8,14 @@ from fastapi import HTTPException, UploadFile, status
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.config import get_settings
-from app.constants import ALLOWED_IMAGE_FORMATS, DEFAULT_IMAGE_MAX_SIZE, IMAGE_WEBP_QUALITY
+from app.constants import (
+    ALLOWED_IMAGE_FORMATS,
+    CROP_MIN_SIZE,
+    DEFAULT_IMAGE_MAX_SIZE,
+    IMAGE_WEBP_QUALITY,
+)
+
+Crop = tuple[float, float, float, float]
 
 
 def _bad_request(detail: str) -> HTTPException:
@@ -59,11 +66,44 @@ _ROTATIONS = {
 }
 
 
-def rotate_and_crop(
-    image: Image.Image,
-    rotate: int = 0,
-    crop: tuple[float, float, float, float] | None = None,
-) -> Image.Image:
+def _invalid(detail: str) -> HTTPException:
+    return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
+
+
+def parse_crop(
+    x: float | None, y: float | None, width: float | None, height: float | None
+) -> Crop | None:
+    """Turn the four crop form fields into a crop, refusing partial or out-of-bounds ones."""
+    parts = (x, y, width, height)
+    if all(part is None for part in parts):
+        return None
+    if any(part is None for part in parts):
+        raise _invalid("Send all four crop values, or none.")
+    crop = (float(x), float(y), float(width), float(height))  # type: ignore[arg-type]
+    tolerance = 0.001
+    if (
+        crop[0] < 0
+        or crop[1] < 0
+        or crop[2] <= 0
+        or crop[3] <= 0
+        or crop[0] + crop[2] > 1 + tolerance
+        or crop[1] + crop[3] > 1 + tolerance
+    ):
+        raise _invalid("The crop area must be inside the photo.")
+    return crop
+
+
+def check_rotation(rotate: int) -> None:
+    if rotate % 90:
+        raise _invalid("Photos can only be turned in steps of 90 degrees.")
+
+
+def check_min_size(image: Image.Image) -> None:
+    if min(image.size) < CROP_MIN_SIZE:
+        raise _invalid(f"The cropped photo must be at least {CROP_MIN_SIZE} pixels on each side.")
+
+
+def rotate_and_crop(image: Image.Image, rotate: int = 0, crop: Crop | None = None) -> Image.Image:
     """Turn ``image`` clockwise by ``rotate`` degrees, then crop it.
 
     ``crop`` is (x, y, width, height) as fractions of the turned image, from 0 to 1.

@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.constants import (
-    CROP_MIN_SIZE,
     GALLERY_PHOTO_FOLDER,
     GALLERY_PHOTO_MAX_SIZE,
     GALLERY_THUMB_MAX_SIZE,
@@ -24,6 +23,9 @@ from app.schemas.gallery import (
     PhotoOut,
 )
 from app.services.media import (
+    Crop,
+    check_min_size,
+    check_rotation,
     delete_media,
     load_image,
     media_url,
@@ -271,44 +273,26 @@ async def update_photo(session: AsyncSession, photo_id: int, data: PhotoInput) -
     return await get_photo_or_404(session, photo_id)
 
 
-def _check_crop(crop: tuple[float, float, float, float]) -> None:
-    x, y, width, height = crop
-    tolerance = 0.001
-    if (
-        x < 0
-        or y < 0
-        or width <= 0
-        or height <= 0
-        or x + width > 1 + tolerance
-        or y + height > 1 + tolerance
-    ):
-        raise invalid("The crop area must be inside the photo.")
-
-
 async def edit_photo_image(
     session: AsyncSession,
     photo_id: int,
     *,
     upload: UploadFile | None = None,
     rotate: int = 0,
-    crop: tuple[float, float, float, float] | None = None,
+    crop: Crop | None = None,
 ) -> GalleryPhoto:
     """Replace, rotate or crop a photo's image. Its details stay the same.
 
     With an upload, the new image is turned and cropped; otherwise the current one is.
     """
-    if rotate % 90:
-        raise invalid("Photos can only be turned in steps of 90 degrees.")
-    if crop is not None:
-        _check_crop(crop)
+    check_rotation(rotate)
     if upload is None and not rotate % 360 and crop is None:
         raise invalid("Choose a new image, or turn or crop this one.")
 
     photo = await get_photo_or_404(session, photo_id)
     image = await load_image(upload) if upload is not None else open_media(photo.image_path)
     image = rotate_and_crop(image, rotate, crop)
-    if min(image.size) < CROP_MIN_SIZE:
-        raise invalid(f"The cropped photo must be at least {CROP_MIN_SIZE} pixels on each side.")
+    check_min_size(image)
 
     old_paths = (photo.image_path, photo.thumb_path)
     _write_files(photo, image)

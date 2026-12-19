@@ -24,6 +24,7 @@ from app.schemas.gallery import (
 )
 from app.services import gallery as gallery_service
 from app.services import gallery_albums as album_service
+from app.services.media import parse_crop
 
 public_router = APIRouter(prefix="/gallery", tags=["gallery"])
 admin_router = APIRouter(prefix="/admin/gallery", tags=["admin: gallery"])
@@ -229,10 +230,7 @@ async def edit_photo_image(
     ``rotate`` turns clockwise in degrees (90, 180 or 270). The crop is given as fractions
     of the turned image. Send all four crop fields, or none.
     """
-    parts = (crop_x, crop_y, crop_width, crop_height)
-    if any(part is not None for part in parts) and any(part is None for part in parts):
-        raise gallery_service.invalid("Send all four crop values, or none.")
-    crop = None if crop_x is None else (crop_x, crop_y, crop_width, crop_height)
+    crop = parse_crop(crop_x, crop_y, crop_width, crop_height)
     edited = await gallery_service.edit_photo_image(
         session, photo_id, upload=photo, rotate=rotate, crop=crop
     )

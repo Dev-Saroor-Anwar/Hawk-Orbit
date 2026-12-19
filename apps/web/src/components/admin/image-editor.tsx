@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
-import { adminApi } from "@/lib/admin-api";
-import { mediaUrl, type GalleryPhoto } from "@/lib/api";
+import { mediaUrl } from "@/lib/api";
 
-import { PrimaryButton, SecondaryButton } from "../ui";
+import { PrimaryButton, SecondaryButton } from "./ui";
 
 const MAX_MB = 8;
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
@@ -39,38 +38,64 @@ function centredRect(aspect: number | null, imageRatio: number, scale = 0.9): Re
   return { x: (1 - w) / 2, y: (1 - h) / 2, w, h };
 }
 
-/** Rotate, crop or replace a gallery photo's image. */
+/** Parses a shape like "4:5 portrait" into a width:height ratio. */
+export function parseAspect(text: string): number | null {
+  const match = /^(\d+):(\d+)/.exec(text);
+  return match ? Number(match[1]) / Number(match[2]) : null;
+}
+
+/**
+ * Rotate, crop or replace an image. ``onSave`` gets form fields for the API: an optional
+ * ``photo`` file, ``rotate`` (clockwise degrees) and the crop as fractions of the turned image.
+ */
 export function ImageEditor({
-  photo,
-  onSaved,
+  imageUrl,
+  initialFile = null,
+  defaultAspect = null,
+  startCropping = false,
+  title = "Edit image",
+  onSave,
   onClose,
 }: {
-  photo: GalleryPhoto;
-  onSaved: (photo: GalleryPhoto) => void;
+  imageUrl: string | null;
+  initialFile?: File | null;
+  defaultAspect?: number | null;
+  startCropping?: boolean;
+  title?: string;
+  onSave: (data: FormData) => Promise<void>;
   onClose: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const [source, setSource] = useState<HTMLImageElement | null>(null);
-  const [file, setFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(initialFile);
   const [rotate, setRotate] = useState(0);
-  const [aspect, setAspect] = useState<number | null>(null);
+  const [aspect, setAspect] = useState<number | null>(defaultAspect);
+  const cropStarted = useRef(!startCropping);
   const [crop, setCrop] = useState<Rect | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Load the current image, or the chosen replacement.
   useEffect(() => {
-    const url = file ? URL.createObjectURL(file) : (mediaUrl(photo.image_url) ?? "");
+    const url = file ? URL.createObjectURL(file) : mediaUrl(imageUrl);
+    if (!url) return;
     const image = new Image();
-    image.onload = () => setSource(image);
+    image.onload = () => {
+      setSource(image);
+      // Open with a crop in the spot's shape, the first time only.
+      if (!cropStarted.current) {
+        cropStarted.current = true;
+        setCrop(centredRect(defaultAspect, image.naturalWidth / image.naturalHeight, 1));
+      }
+    };
     image.onerror = () => setError("Could not load the image.");
     image.src = url;
     return () => {
       if (file) URL.revokeObjectURL(url);
     };
-  }, [file, photo.image_url]);
+  }, [file, imageUrl, defaultAspect]);
 
   const turned = rotate % 180 !== 0;
   const width = source ? (turned ? source.naturalHeight : source.naturalWidth) : 0;
@@ -178,11 +203,13 @@ export function ImageEditor({
   }
 
   function reset() {
-    setFile(null);
+    setSource(null);
+    setFile(initialFile);
     setRotate(0);
     setCrop(null);
-    setAspect(null);
+    setAspect(defaultAspect);
     setError(null);
+    cropStarted.current = !startCropping;
   }
 
   const cropping = crop !== null && !(crop.x <= 0.001 && crop.y <= 0.001 && crop.w >= 0.999 && crop.h >= 0.999);
@@ -202,7 +229,7 @@ export function ImageEditor({
     setSaving(true);
     setError(null);
     try {
-      onSaved(await adminApi.editPhotoImage(photo.id, data));
+      await onSave(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the image.");
       setSaving(false);
@@ -215,7 +242,7 @@ export function ImageEditor({
     <section aria-labelledby="image-editor-heading" className="grid gap-5 rounded-2xl bg-white p-6 ring-1 ring-navy-900/10 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="image-editor-heading" className="font-display text-xl font-extrabold text-navy-900">
-          Edit image
+          {title}
         </h2>
         <p className="text-sm text-ink-muted" aria-live="polite">
           {source ? `Result: ${outSize}` : "Loading image…"}
@@ -276,7 +303,7 @@ export function ImageEditor({
 
       <div className="flex justify-center overflow-hidden rounded-xl bg-navy-950/5 p-4">
         <div ref={frame} className="relative inline-block max-w-full select-none">
-          <canvas ref={canvas} className="block h-auto max-h-[60vh] max-w-full" aria-label={file ? `Preview of ${file.name}` : "Preview of the photo"} role="img" />
+          <canvas ref={canvas} className="block h-auto max-h-[55vh] max-w-full" aria-label={file ? `Preview of ${file.name}` : "Preview of the photo"} role="img" />
           {crop ? (
             <div
               role="group"
@@ -315,7 +342,7 @@ export function ImageEditor({
         </div>
       </div>
 
-      {file ? <p className="text-sm text-ink-muted">New image: {file.name}. The caption and other details stay the same.</p> : null}
+      {file ? <p className="text-sm text-ink-muted">New image: {file.name}. Its description and other details stay the same.</p> : null}
 
       {error ? (
         <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">

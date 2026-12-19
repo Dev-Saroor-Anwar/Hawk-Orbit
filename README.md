@@ -69,7 +69,7 @@ Home, About Us, Our Work, Programmes, Gallery, Get Involved and Contact, plus an
 
 Sign in at `/admin`. Admins can manage:
 
-- **Site images**: the fixed image spots on the website, such as the three homepage hero images and the Founding Batch 2026 images. Each spot shows its shape, takes an upload or a photo picked from the gallery, and has its own alt text. Empty spots show the branded placeholder.
+- **Site images**: the fixed image spots on the website, such as the three homepage hero images and the Founding Batch 2026 images. Each spot shows its shape, takes an upload or a photo picked from the gallery, and has its own alt text. A new upload opens an editor set to the spot's shape so it can be cropped and rotated before saving, and a saved image can be cropped or rotated later. Empty spots show the branded placeholder.
 - **Gallery**: upload a batch of photos at once with a shared category, programme and date, then add captions, alt text and descriptions one by one. Photos can be hidden, or featured on the homepage. A photo's image can be rotated, cropped (free or to a fixed shape) or replaced without losing its details. Categories can be added, renamed and deleted; the eight from the website brief are created by the first gallery migration.
 - **Albums**: group gallery photos into albums, such as one for each day of a programme. Each album has a title, an optional date and description, and a cover photo. Photos can be uploaded straight into an album or added from the gallery. Albums show at the top of the Gallery page, each with its own page.
 - **Team members**: name, optional position, description, photo, display order, and whether they show on the site.
