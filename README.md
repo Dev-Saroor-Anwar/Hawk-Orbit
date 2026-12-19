@@ -33,10 +33,17 @@ cp apps/api/.env.example apps/api/.env
 # 3. Start the database
 pnpm db:up
 
-# 4. Run the backend (http://localhost:8000, docs at /docs)
+# 4. Create the database tables
+pnpm db:migrate
+
+# 5. Create your admin account (you will be asked for a password)
+pnpm admin:create --email you@example.com --name "Your Name"
+
+# 6. Run the backend (http://localhost:8000, docs at /docs)
 pnpm dev:api
 
-# 5. Run the website in another terminal (http://localhost:3000)
+# 7. Run the website in another terminal (http://localhost:3000)
+#    The admin panel is at http://localhost:3000/admin
 pnpm dev:web
 ```
 
@@ -51,10 +58,16 @@ pnpm dev:web
 | `pnpm lint:api` | Lint and format-check the API with Ruff |
 | `pnpm test:api` | Run the API tests with pytest |
 | `pnpm db:up` / `pnpm db:down` | Start or stop the local database |
+| `pnpm db:migrate` | Apply database migrations |
+| `pnpm admin:create --email … --name …` | Create an admin, or reset their password |
 
 ## Website sections
 
 Home, About Us, Our Work, Programmes, Gallery, Get Involved and Contact, plus an admin panel to add programmes, upload and categorise photos, publish updates, edit homepage content, update impact statistics and manage enquiries.
+
+## Admin panel
+
+Sign in at `/admin`. Admins can currently manage **team members** (name, optional position, description, photo, display order, and whether they show on the site). Photos are resized and saved as WebP under `apps/api/uploads/`.
 
 ## Branches
 

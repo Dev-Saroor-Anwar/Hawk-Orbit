@@ -1,0 +1,56 @@
+import os
+import tempfile
+from collections.abc import AsyncIterator, Iterator
+
+# Point the app at throwaway storage before it is imported.
+os.environ["MEDIA_DIR"] = tempfile.mkdtemp(prefix="ho-media-")
+os.environ["SECRET_KEY"] = "test-secret-key-for-the-test-suite-only"
+
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine  # noqa: E402
+from sqlalchemy.pool import StaticPool  # noqa: E402
+
+from app.db import Base, get_session  # noqa: E402
+from app.main import app  # noqa: E402
+from app.models import AdminUser  # noqa: E402
+from app.security import hash_password  # noqa: E402
+
+ADMIN_EMAIL = "admin@example.com"
+ADMIN_PASSWORD = "correct-horse-battery"
+
+
+@pytest.fixture
+def client() -> Iterator[TestClient]:
+    engine = create_async_engine(
+        "sqlite+aiosqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    sessions = async_sessionmaker(engine, expire_on_commit=False)
+
+    async def override_session() -> AsyncIterator[AsyncSession]:
+        async with sessions() as session:
+            yield session
+
+    async def setup() -> None:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        async with sessions() as session:
+            session.add(
+                AdminUser(
+                    email=ADMIN_EMAIL, name="Admin", password_hash=hash_password(ADMIN_PASSWORD)
+                )
+            )
+            await session.commit()
+
+    app.dependency_overrides[get_session] = override_session
+    with TestClient(app) as test_client:
+        test_client.portal.call(setup)
+        yield test_client
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def admin_client(client: TestClient) -> TestClient:
+    response = client.post("/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+    assert response.status_code == 200
+    return client

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { navLinks, site } from "@/content/site";
 
 import { Container } from "./container";
+import { SocialLinks } from "./social-links";
 
 export function SiteFooter() {
   const hasContact = Boolean(site.email || site.phone || site.location);
@@ -42,7 +43,13 @@ export function SiteFooter() {
                   </a>
                 </li>
               ) : null}
-              {site.phone ? <li>{site.phone}</li> : null}
+              {site.phone ? (
+                <li>
+                  <a href={site.phoneHref} className="hover:text-white">
+                    {site.phone}
+                  </a>
+                </li>
+              ) : null}
               {site.location ? <li>{site.location}</li> : null}
             </ul>
           ) : (
@@ -52,17 +59,7 @@ export function SiteFooter() {
               </Link>
             </p>
           )}
-          {site.socials.length > 0 ? (
-            <ul className="mt-6 flex flex-wrap gap-3">
-              {site.socials.map((social) => (
-                <li key={social.href}>
-                  <a href={social.href} className="text-white/80 hover:text-white" rel="noopener noreferrer" target="_blank">
-                    {social.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <SocialLinks tone="light" className="mt-6" />
         </div>
       </Container>
       <div className="border-t border-white/10">
