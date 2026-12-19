@@ -1,6 +1,14 @@
 "use client";
 
-import { API_URL, type GalleryCategory, type GalleryPhoto, type SiteImageSlot, type TeamMember } from "./api";
+import {
+  API_URL,
+  type GalleryAlbum,
+  type GalleryAlbumDetail,
+  type GalleryCategory,
+  type GalleryPhoto,
+  type SiteImageSlot,
+  type TeamMember,
+} from "./api";
 
 export class ApiError extends Error {
   constructor(
@@ -66,6 +74,21 @@ export const adminApi = {
   updatePhoto: (id: number, data: FormData) =>
     request<GalleryPhoto>(`/admin/gallery/photos/${id}`, { method: "PUT", body: data }),
   deletePhoto: (id: number) => request<void>(`/admin/gallery/photos/${id}`, { method: "DELETE" }),
+
+  listAlbums: () => request<GalleryAlbum[]>("/admin/gallery/albums"),
+  getAlbum: (id: number) => request<GalleryAlbumDetail>(`/admin/gallery/albums/${id}`),
+  createAlbum: (data: FormData) =>
+    request<GalleryAlbumDetail>("/admin/gallery/albums", { method: "POST", body: data }),
+  updateAlbum: (id: number, data: FormData) =>
+    request<GalleryAlbumDetail>(`/admin/gallery/albums/${id}`, { method: "PUT", body: data }),
+  deleteAlbum: (id: number) => request<void>(`/admin/gallery/albums/${id}`, { method: "DELETE" }),
+  addAlbumPhotos: (id: number, photoIds: number[]) => {
+    const data = new FormData();
+    for (const photoId of photoIds) data.append("photo_ids", String(photoId));
+    return request<GalleryAlbumDetail>(`/admin/gallery/albums/${id}/photos`, { method: "POST", body: data });
+  },
+  removeAlbumPhoto: (id: number, photoId: number) =>
+    request<GalleryAlbumDetail>(`/admin/gallery/albums/${id}/photos/${photoId}`, { method: "DELETE" }),
 
   listSiteImages: () => request<SiteImageSlot[]>("/admin/site-images"),
   setSiteImage: (key: string, data: FormData) =>

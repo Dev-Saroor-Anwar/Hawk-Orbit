@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Form, Query, UploadFile, status
 
 from app.constants import (
+    ALBUM_TITLE_MAX_LENGTH,
     ALT_TEXT_MAX_LENGTH,
     CAPTION_MAX_LENGTH,
     CATEGORY_NAME_MAX_LENGTH,
@@ -12,8 +13,17 @@ from app.constants import (
     PROGRAMME_MAX_LENGTH,
 )
 from app.dependencies import CurrentAdmin, SessionDep
-from app.schemas.gallery import CategoryInput, CategoryOut, PhotoInput, PhotoOut
+from app.schemas.gallery import (
+    AlbumDetailOut,
+    AlbumInput,
+    AlbumOut,
+    CategoryInput,
+    CategoryOut,
+    PhotoInput,
+    PhotoOut,
+)
 from app.services import gallery as gallery_service
+from app.services import gallery_albums as album_service
 
 public_router = APIRouter(prefix="/gallery", tags=["gallery"])
 admin_router = APIRouter(prefix="/admin/gallery", tags=["admin: gallery"])
@@ -23,6 +33,7 @@ Offset = Annotated[int, Query(ge=0)]
 
 # Form fields shared by photo create and update
 CategoryIdField = Annotated[int | None, Form()]
+AlbumIdField = Annotated[int | None, Form()]
 CaptionField = Annotated[str, Form(max_length=CAPTION_MAX_LENGTH)]
 DescriptionField = Annotated[str, Form(max_length=DESCRIPTION_MAX_LENGTH)]
 AltTextField = Annotated[str, Form(max_length=ALT_TEXT_MAX_LENGTH)]
@@ -58,6 +69,17 @@ async def list_public_photos(
         offset=offset,
     )
     return [gallery_service.photo_out(photo) for photo in photos]
+
+
+@public_router.get("/albums", response_model=list[AlbumOut])
+async def list_public_albums(session: SessionDep) -> list[AlbumOut]:
+    """Published albums that have at least one published photo, newest event first."""
+    return await album_service.list_albums(session, published_only=True)
+
+
+@public_router.get("/albums/{slug}", response_model=AlbumDetailOut)
+async def get_public_album(slug: str, session: SessionDep) -> AlbumDetailOut:
+    return await album_service.public_album(session, slug)
 
 
 # Admin: categories
@@ -111,11 +133,12 @@ async def list_photos(
     session: SessionDep,
     _: CurrentAdmin,
     category_id: int | None = None,
+    album_id: int | None = None,
     limit: Limit = GALLERY_PAGE_MAX,
     offset: Offset = 0,
 ) -> list[PhotoOut]:
     photos = await gallery_service.list_photos(
-        session, category_id=category_id, limit=limit, offset=offset
+        session, category_id=category_id, album_id=album_id, limit=limit, offset=offset
     )
     return [gallery_service.photo_out(photo) for photo in photos]
 
@@ -139,6 +162,7 @@ async def upload_photo(
     is_featured: BoolField = False,
     is_published: BoolField = True,
     sort_order: IntField = 0,
+    album_id: AlbumIdField = None,
 ) -> PhotoOut:
     """Upload one photo. The admin panel sends several of these in a row for a batch."""
     data = PhotoInput(
@@ -151,6 +175,7 @@ async def upload_photo(
         is_featured,
         is_published,
         sort_order,
+        album_id,
     )
     return gallery_service.photo_out(await gallery_service.create_photo(session, data, photo))
 
@@ -169,6 +194,7 @@ async def update_photo(
     is_featured: BoolField = False,
     is_published: BoolField = True,
     sort_order: IntField = 0,
+    album_id: AlbumIdField = None,
 ) -> PhotoOut:
     """Replace a photo's details. The image itself can't be changed: upload a new one instead."""
     data = PhotoInput(
@@ -181,6 +207,7 @@ async def update_photo(
         is_featured,
         is_published,
         sort_order,
+        album_id,
     )
     return gallery_service.photo_out(await gallery_service.update_photo(session, photo_id, data))
 
@@ -188,3 +215,76 @@ async def update_photo(
 @admin_router.delete("/photos/{photo_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_photo(photo_id: int, session: SessionDep, _: CurrentAdmin) -> None:
     await gallery_service.delete_photo(session, photo_id)
+
+
+# Admin: albums
+
+AlbumTitleField = Annotated[str, Form(max_length=ALBUM_TITLE_MAX_LENGTH)]
+EventDateField = Annotated[date | None, Form()]
+CoverPhotoField = Annotated[int | None, Form()]
+
+
+@admin_router.get("/albums", response_model=list[AlbumOut])
+async def list_albums(session: SessionDep, _: CurrentAdmin) -> list[AlbumOut]:
+    return await album_service.list_albums(session)
+
+
+@admin_router.get("/albums/{album_id}", response_model=AlbumDetailOut)
+async def get_album(album_id: int, session: SessionDep, _: CurrentAdmin) -> AlbumDetailOut:
+    return await album_service.album_detail(session, album_id)
+
+
+@admin_router.post("/albums", response_model=AlbumDetailOut, status_code=status.HTTP_201_CREATED)
+async def create_album(
+    session: SessionDep,
+    _: CurrentAdmin,
+    title: AlbumTitleField,
+    description: DescriptionField = "",
+    event_date: EventDateField = None,
+    is_published: BoolField = True,
+    sort_order: IntField = 0,
+) -> AlbumDetailOut:
+    data = AlbumInput(title, description, event_date, None, is_published, sort_order)
+    return await album_service.create_album(session, data)
+
+
+@admin_router.put("/albums/{album_id}", response_model=AlbumDetailOut)
+async def update_album(
+    album_id: int,
+    session: SessionDep,
+    _: CurrentAdmin,
+    title: AlbumTitleField,
+    description: DescriptionField = "",
+    event_date: EventDateField = None,
+    cover_photo_id: CoverPhotoField = None,
+    is_published: BoolField = True,
+    sort_order: IntField = 0,
+) -> AlbumDetailOut:
+    """Replace an album's details. Leave out cover_photo_id to use the first photo."""
+    data = AlbumInput(title, description, event_date, cover_photo_id, is_published, sort_order)
+    return await album_service.update_album(session, album_id, data)
+
+
+@admin_router.delete("/albums/{album_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_album(album_id: int, session: SessionDep, _: CurrentAdmin) -> None:
+    """Delete an album. Its photos stay in the gallery."""
+    await album_service.delete_album(session, album_id)
+
+
+@admin_router.post("/albums/{album_id}/photos", response_model=AlbumDetailOut)
+async def add_album_photos(
+    album_id: int,
+    session: SessionDep,
+    _: CurrentAdmin,
+    photo_ids: Annotated[list[int], Form()],
+) -> AlbumDetailOut:
+    """Move existing gallery photos into this album."""
+    return await album_service.add_photos(session, album_id, photo_ids)
+
+
+@admin_router.delete("/albums/{album_id}/photos/{photo_id}", response_model=AlbumDetailOut)
+async def remove_album_photo(
+    album_id: int, photo_id: int, session: SessionDep, _: CurrentAdmin
+) -> AlbumDetailOut:
+    """Take a photo out of this album. The photo stays in the gallery."""
+    return await album_service.remove_photo(session, album_id, photo_id)

@@ -2,16 +2,15 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { navLinks } from "@/content/site";
 
 import { ButtonLink } from "./button-link";
 import { Container } from "./container";
+import { NavLink } from "./nav-link";
 
 export function SiteHeader() {
-  const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -22,8 +21,6 @@ export function SiteHeader() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
-
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   return (
     <header className="sticky top-0 z-40 border-b border-navy-900/10 bg-paper/90 backdrop-blur">
@@ -43,13 +40,12 @@ export function SiteHeader() {
           <ul className="flex items-center gap-1">
             {navLinks.map((link) => (
               <li key={link.href}>
-                <Link
+                <NavLink
                   href={link.href}
-                  aria-current={isActive(link.href) ? "page" : undefined}
                   className="rounded-full px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:text-navy-900 aria-[current=page]:text-navy-900 aria-[current=page]:underline aria-[current=page]:decoration-sky-500 aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
                 >
                   {link.label}
-                </Link>
+                </NavLink>
               </li>
             ))}
           </ul>
@@ -80,14 +76,13 @@ export function SiteHeader() {
             <ul className="flex flex-col">
               {navLinks.map((link) => (
                 <li key={link.href}>
-                  <Link
+                  <NavLink
                     href={link.href}
-                    aria-current={isActive(link.href) ? "page" : undefined}
                     onClick={() => setOpen(false)}
                     className="flex min-h-12 items-center border-b border-navy-900/5 text-lg font-medium text-ink aria-[current=page]:text-sky-600"
                   >
                     {link.label}
-                  </Link>
+                  </NavLink>
                 </li>
               ))}
             </ul>

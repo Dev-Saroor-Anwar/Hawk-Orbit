@@ -30,6 +30,8 @@ GALLERY_PHOTO_FOLDER = "gallery"
 GALLERY_PHOTO_MAX_SIZE = 2000
 GALLERY_THUMB_MAX_SIZE = 640
 GALLERY_PAGE_MAX = 500
+ALBUM_TITLE_MAX_LENGTH = 120
+ALBUM_SLUG_MAX_LENGTH = 130
 
 # Site images: fixed image spots on the website that admins fill from the panel.
 SITE_IMAGE_FOLDER = "site"

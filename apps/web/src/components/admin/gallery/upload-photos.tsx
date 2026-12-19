@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 
 import { adminApi } from "@/lib/admin-api";
 
+import { AlbumSelect } from "../albums/album-select";
 import { Field, inputClass, PrimaryButton, SecondaryButton } from "../ui";
 import { CategorySelect } from "./category-select";
 import { useCategories } from "./use-categories";
@@ -28,6 +30,9 @@ function checkFile(file: File): string | undefined {
 
 export function UploadPhotos() {
   const { categories } = useCategories();
+  const albumParam = Number(useSearchParams().get("album"));
+  const initialAlbum = Number.isInteger(albumParam) && albumParam > 0 ? albumParam : null;
+  const [albumId, setAlbumId] = useState<number | null>(initialAlbum);
   const [items, setItems] = useState<Item[]>([]);
   const [dragging, setDragging] = useState(false);
   const [running, setRunning] = useState(false);
@@ -74,6 +79,7 @@ export function UploadPhotos() {
     const shared = new FormData(event.currentTarget);
     shared.delete("files");
     shared.set("is_published", shared.get("is_published") ? "true" : "false");
+    if (!shared.get("album_id")) shared.delete("album_id");
 
     setRunning(true);
     for (const item of items.filter((i) => i.status === "waiting" || (i.status === "error" && !checkFile(i.file)))) {
@@ -100,8 +106,8 @@ export function UploadPhotos() {
   return (
     <form onSubmit={onSubmit} className="mx-auto grid max-w-5xl gap-8">
       <div>
-        <Link href="/admin/gallery" className="text-sm font-semibold text-sky-600 hover:text-navy-900">
-          ← Gallery
+        <Link href={initialAlbum ? `/admin/albums/${initialAlbum}` : "/admin/gallery"} className="text-sm font-semibold text-sky-600 hover:text-navy-900">
+          {initialAlbum ? "← Album" : "← Gallery"}
         </Link>
         <h1 className="mt-3 font-display text-3xl font-extrabold text-navy-900">Upload photos</h1>
         <p className="mt-1 text-ink-muted">
@@ -112,6 +118,9 @@ export function UploadPhotos() {
       <div className="grid gap-6 rounded-2xl bg-white p-6 ring-1 ring-navy-900/10 sm:grid-cols-2 sm:p-8">
         <Field label="Category" htmlFor="category_id">
           {categories ? <CategorySelect id="category_id" categories={categories} /> : <p className="text-sm text-ink-muted">Loading…</p>}
+        </Field>
+        <Field label="Album" htmlFor="album_id" optional hint="For example: Day 1. Manage albums under Albums.">
+          <AlbumSelect id="album_id" defaultValue={initialAlbum} onChange={setAlbumId} />
         </Field>
         <Field label="Programme" htmlFor="programme" optional hint="For example: Founding Batch 2026.">
           <input id="programme" name="programme" maxLength={120} className={inputClass} />
@@ -216,8 +225,11 @@ export function UploadPhotos() {
           {running ? "Uploading…" : failed && pending ? "Try the failed ones again" : `Upload ${pending || ""} ${pending === 1 ? "photo" : "photos"}`.replace("  ", " ")}
         </PrimaryButton>
         {finished && done > 0 ? (
-          <Link href="/admin/gallery" className="inline-flex min-h-11 items-center rounded-full bg-sky-100 px-5 text-sm font-semibold text-navy-900 hover:bg-sky-50">
-            Done, add captions
+          <Link
+            href={albumId ? `/admin/albums/${albumId}` : "/admin/gallery"}
+            className="inline-flex min-h-11 items-center rounded-full bg-sky-100 px-5 text-sm font-semibold text-navy-900 hover:bg-sky-50"
+          >
+            {albumId ? "Done, go to the album" : "Done, add captions"}
           </Link>
         ) : null}
         {items.length > 0 && !running ? (

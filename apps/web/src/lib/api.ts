@@ -40,11 +40,28 @@ export type GalleryPhoto = {
   programme: string | null;
   taken_on: string | null;
   category: { id: number; name: string; slug: string } | null;
+  album: { id: number; title: string; slug: string } | null;
   is_featured: boolean;
   is_published: boolean;
   sort_order: number;
   created_at: string;
 };
+
+export type GalleryAlbum = {
+  id: number;
+  title: string;
+  slug: string;
+  description: string;
+  event_date: string | null;
+  cover_photo_id: number | null;
+  /** The chosen cover, or the album's first photo. */
+  cover: GalleryPhoto | null;
+  photo_count: number;
+  is_published: boolean;
+  sort_order: number;
+};
+
+export type GalleryAlbumDetail = GalleryAlbum & { photos: GalleryPhoto[] };
 
 /** "2026-03-14" → "14 March 2026". Dates are shown as entered, without time zones. */
 export function formatDate(value: string | null): string | null {

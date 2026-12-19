@@ -55,6 +55,9 @@ export function GalleryAdmin() {
           <p className="mt-1 text-ink-muted">Photos here appear on the Gallery page. Featured photos also show on the homepage.</p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link href="/admin/albums" className={`${linkButton} border border-navy-900/20 bg-white text-navy-900 hover:border-navy-900`}>
+            Albums
+          </Link>
           <Link href="/admin/gallery/categories" className={`${linkButton} border border-navy-900/20 bg-white text-navy-900 hover:border-navy-900`}>
             Categories
           </Link>
@@ -134,7 +137,7 @@ export function GalleryAdmin() {
                         {photo.caption || "Add a caption"}
                       </p>
                       <p className="truncate text-xs text-ink-muted">
-                        {[photo.category?.name, formatDate(photo.taken_on)].filter(Boolean).join(" · ") || "No category"}
+                        {[photo.album?.title, photo.category?.name, formatDate(photo.taken_on)].filter(Boolean).join(" · ") || "No category"}
                       </p>
                     </div>
                   </Link>
