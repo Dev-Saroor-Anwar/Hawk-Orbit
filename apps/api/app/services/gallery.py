@@ -12,8 +12,15 @@ from app.constants import (
     GALLERY_PHOTO_MAX_SIZE,
     GALLERY_THUMB_MAX_SIZE,
 )
-from app.models import GalleryCategory, GalleryPhoto
-from app.schemas.gallery import CategoryInput, CategoryOut, CategoryRef, PhotoInput, PhotoOut
+from app.models import GalleryAlbum, GalleryCategory, GalleryPhoto
+from app.schemas.gallery import (
+    AlbumRef,
+    CategoryInput,
+    CategoryOut,
+    CategoryRef,
+    PhotoInput,
+    PhotoOut,
+)
 from app.services.media import delete_media, load_image, media_url, write_webp
 
 CATEGORY_ORDER = (GalleryCategory.sort_order, GalleryCategory.id)
@@ -25,17 +32,17 @@ PHOTO_ORDER = (
 )
 
 
-def _not_found(what: str) -> HTTPException:
+def not_found(what: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"{what} not found.")
 
 
-def _invalid(detail: str) -> HTTPException:
+def invalid(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
 
 
-def slugify(name: str) -> str:
+def slugify(name: str, fallback: str = "category") -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", " and ")).strip("-")
-    return slug or "category"
+    return slug or fallback
 
 
 # Categories
@@ -69,7 +76,7 @@ async def list_categories(session: AsyncSession, published_only: bool = False) -
 async def get_category_or_404(session: AsyncSession, category_id: int) -> GalleryCategory:
     category = await session.get(GalleryCategory, category_id)
     if category is None:
-        raise _not_found("Category")
+        raise not_found("Category")
     return category
 
 
@@ -90,13 +97,13 @@ async def _check_name_free(session: AsyncSession, name: str, exclude_id: int | N
     if exclude_id is not None:
         query = query.where(GalleryCategory.id != exclude_id)
     if await session.scalar(query) is not None:
-        raise _invalid("A category with this name already exists.")
+        raise invalid("A category with this name already exists.")
 
 
 async def create_category(session: AsyncSession, data: CategoryInput) -> GalleryCategory:
     name = data.name.strip()
     if not name:
-        raise _invalid("Category name is required.")
+        raise invalid("Category name is required.")
     await _check_name_free(session, name)
     category = GalleryCategory(
         name=name,
@@ -116,7 +123,7 @@ async def update_category(
     category = await get_category_or_404(session, category_id)
     name = data.name.strip()
     if not name:
-        raise _invalid("Category name is required.")
+        raise invalid("Category name is required.")
     await _check_name_free(session, name, exclude_id=category_id)
     if name != category.name:
         category.slug = await _unique_slug(session, name, exclude_id=category_id)
@@ -143,6 +150,7 @@ async def delete_category(session: AsyncSession, category_id: int) -> None:
 
 def photo_out(photo: GalleryPhoto) -> PhotoOut:
     category = photo.category
+    album = photo.album
     return PhotoOut(
         id=photo.id,
         image_url=media_url(photo.image_path) or "",
@@ -159,6 +167,7 @@ def photo_out(photo: GalleryPhoto) -> PhotoOut:
         category=CategoryRef(id=category.id, name=category.name, slug=category.slug)
         if category
         else None,
+        album=AlbumRef(id=album.id, title=album.title, slug=album.slug) if album else None,
         is_featured=photo.is_featured,
         is_published=photo.is_published,
         sort_order=photo.sort_order,
@@ -172,6 +181,7 @@ async def list_photos(
     published_only: bool = False,
     category_slug: str | None = None,
     category_id: int | None = None,
+    album_id: int | None = None,
     featured_only: bool = False,
     limit: int = 100,
     offset: int = 0,
@@ -183,6 +193,8 @@ async def list_photos(
         query = query.where(GalleryPhoto.is_featured.is_(True))
     if category_id is not None:
         query = query.where(GalleryPhoto.category_id == category_id)
+    if album_id is not None:
+        query = query.where(GalleryPhoto.album_id == album_id)
     if category_slug:
         query = query.join(GalleryPhoto.category).where(GalleryCategory.slug == category_slug)
     return list((await session.scalars(query)).unique())
@@ -193,11 +205,11 @@ async def get_photo_or_404(session: AsyncSession, photo_id: int) -> GalleryPhoto
     photo = await session.get(
         GalleryPhoto,
         photo_id,
-        options=[joinedload(GalleryPhoto.category)],
+        options=[joinedload(GalleryPhoto.category), joinedload(GalleryPhoto.album)],
         populate_existing=True,
     )
     if photo is None:
-        raise _not_found("Photo")
+        raise not_found("Photo")
     return photo
 
 
@@ -205,6 +217,9 @@ async def _apply(session: AsyncSession, photo: GalleryPhoto, data: PhotoInput) -
     if data.category_id is not None:
         await get_category_or_404(session, data.category_id)
     photo.category_id = data.category_id
+    if data.album_id is not None and await session.get(GalleryAlbum, data.album_id) is None:
+        raise not_found("Album")
+    photo.album_id = data.album_id
     photo.caption = data.caption.strip()
     photo.description = data.description.strip()
     photo.alt_text = data.alt_text.strip()
