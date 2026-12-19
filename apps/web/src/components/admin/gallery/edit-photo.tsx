@@ -10,7 +10,7 @@ import { mediaUrl, photoAlt, type GalleryPhoto } from "@/lib/api";
 import { AlbumSelect } from "../albums/album-select";
 import { DangerButton, Field, inputClass, PrimaryButton, SecondaryButton } from "../ui";
 import { CategorySelect } from "./category-select";
-import { ImageEditor } from "./image-editor";
+import { ImageEditor } from "../image-editor";
 import { useCategories } from "./use-categories";
 
 export function EditPhoto({ id }: { id: number }) {
@@ -75,10 +75,10 @@ export function EditPhoto({ id }: { id: number }) {
 
       {editingImage ? (
         <ImageEditor
-          photo={photo}
+          imageUrl={photo.image_url}
           onClose={() => setEditingImage(false)}
-          onSaved={(updated) => {
-            setPhoto(updated);
+          onSave={async (data) => {
+            setPhoto(await adminApi.editPhotoImage(photo.id, data));
             setEditingImage(false);
             setImageNotice("Image saved. It shows on the website within a couple of minutes.");
           }}
