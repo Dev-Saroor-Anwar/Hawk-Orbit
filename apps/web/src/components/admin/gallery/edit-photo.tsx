@@ -10,6 +10,7 @@ import { mediaUrl, photoAlt, type GalleryPhoto } from "@/lib/api";
 import { AlbumSelect } from "../albums/album-select";
 import { DangerButton, Field, inputClass, PrimaryButton, SecondaryButton } from "../ui";
 import { CategorySelect } from "./category-select";
+import { ImageEditor } from "./image-editor";
 import { useCategories } from "./use-categories";
 
 export function EditPhoto({ id }: { id: number }) {
@@ -21,6 +22,8 @@ export function EditPhoto({ id }: { id: number }) {
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [editingImage, setEditingImage] = useState(false);
+  const [imageNotice, setImageNotice] = useState<string | null>(null);
 
   useEffect(() => {
     adminApi
@@ -70,20 +73,49 @@ export function EditPhoto({ id }: { id: number }) {
         <h1 className="mt-3 font-display text-3xl font-extrabold text-navy-900">Edit photo</h1>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={mediaUrl(photo.image_url) ?? ""}
-            alt={photoAlt(photo)}
-            width={photo.width}
-            height={photo.height}
-            className="h-auto w-full rounded-2xl bg-sky-100"
-          />
-          <p className="mt-2 text-sm text-ink-muted">
-            {photo.width} × {photo.height} px
-          </p>
-        </div>
+      {editingImage ? (
+        <ImageEditor
+          photo={photo}
+          onClose={() => setEditingImage(false)}
+          onSaved={(updated) => {
+            setPhoto(updated);
+            setEditingImage(false);
+            setImageNotice("Image saved. It shows on the website within a couple of minutes.");
+          }}
+        />
+      ) : null}
+
+      <div className={editingImage ? "grid gap-6" : "grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"}>
+        {!editingImage ? (
+          <div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              key={photo.image_url}
+              src={mediaUrl(photo.image_url) ?? ""}
+              alt={photoAlt(photo)}
+              width={photo.width}
+              height={photo.height}
+              className="h-auto w-full rounded-2xl bg-sky-100"
+            />
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-ink-muted">
+                {photo.width} × {photo.height} px
+              </p>
+              <SecondaryButton
+                type="button"
+                onClick={() => {
+                  setImageNotice(null);
+                  setEditingImage(true);
+                }}
+              >
+                Edit image
+              </SecondaryButton>
+            </div>
+            <p aria-live="polite" className={imageNotice ? "mt-3 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800" : "sr-only"}>
+              {imageNotice}
+            </p>
+          </div>
+        ) : null}
 
         <div className="grid content-start gap-6 rounded-2xl bg-white p-6 ring-1 ring-navy-900/10 sm:p-8">
           <Field label="Caption" htmlFor="caption" hint="A short line shown under the photo.">

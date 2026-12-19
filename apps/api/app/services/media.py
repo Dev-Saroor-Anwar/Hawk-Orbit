@@ -40,6 +40,45 @@ async def load_image(upload: UploadFile) -> Image.Image:
     return image
 
 
+def open_media(relative: str) -> Image.Image:
+    """Open an image already saved in the media folder."""
+    media_dir = get_settings().media_dir.resolve()
+    target = (media_dir / relative).resolve()
+    if not target.is_relative_to(media_dir) or not target.is_file():
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image file not found.")
+    with Image.open(target) as image:
+        image.load()
+        return image.copy()
+
+
+# Clockwise turns, as the admin panel names them.
+_ROTATIONS = {
+    90: Image.Transpose.ROTATE_270,
+    180: Image.Transpose.ROTATE_180,
+    270: Image.Transpose.ROTATE_90,
+}
+
+
+def rotate_and_crop(
+    image: Image.Image,
+    rotate: int = 0,
+    crop: tuple[float, float, float, float] | None = None,
+) -> Image.Image:
+    """Turn ``image`` clockwise by ``rotate`` degrees, then crop it.
+
+    ``crop`` is (x, y, width, height) as fractions of the turned image, from 0 to 1.
+    """
+    if rotate % 360:
+        image = image.transpose(_ROTATIONS[rotate % 360])
+    if crop is not None:
+        x, y, width, height = crop
+        left, top = round(x * image.width), round(y * image.height)
+        right = min(image.width, round((x + width) * image.width))
+        bottom = min(image.height, round((y + height) * image.height))
+        image = image.crop((left, top, right, bottom))
+    return image
+
+
 def write_webp(image: Image.Image, folder: str, max_size: int) -> tuple[str, int, int]:
     """Save a resized WebP copy of ``image``. Returns its relative path, width and height."""
     copy = image.copy()

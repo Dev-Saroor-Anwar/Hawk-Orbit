@@ -31,6 +31,8 @@ GALLERY_PHOTO_MAX_SIZE = 2000
 GALLERY_THUMB_MAX_SIZE = 640
 GALLERY_PAGE_MAX = 500
 ALBUM_TITLE_MAX_LENGTH = 120
+# Smallest side, in pixels, a cropped gallery photo may have.
+CROP_MIN_SIZE = 100
 ALBUM_SLUG_MAX_LENGTH = 130
 
 # Site images: fixed image spots on the website that admins fill from the panel.
