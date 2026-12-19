@@ -36,7 +36,7 @@ export function GalleryBrowser({ photos, categories }: { photos: GalleryPhoto[];
         Showing {visible.length} {visible.length === 1 ? "photo" : "photos"}
       </p>
 
-      <ul className="mt-10 columns-1 gap-5 sm:columns-2 lg:columns-3">
+      <ul className={`${categories.length > 0 ? "mt-10" : ""} columns-1 gap-5 sm:columns-2 lg:columns-3`}>
         {visible.map((photo, index) => {
           const meta = [photo.category?.name, formatDate(photo.taken_on)].filter(Boolean).join(" · ");
           return (

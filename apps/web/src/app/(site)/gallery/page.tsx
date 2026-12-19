@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 
 import { Container } from "@/components/container";
+import { AlbumCard } from "@/components/gallery/album-card";
 import { GalleryBrowser } from "@/components/gallery/gallery-browser";
 import { PageIntro } from "@/components/page-intro";
-import { getGalleryCategories, getGalleryPhotos } from "@/lib/gallery";
+import { getGalleryAlbums, getGalleryCategories, getGalleryPhotos } from "@/lib/gallery";
 
 const intro = "Classroom sessions, workshops, student projects and the people behind Hawk Orbit.";
 
@@ -13,13 +14,38 @@ export const metadata: Metadata = {
 };
 
 export default async function Page() {
-  const [photos, categories] = await Promise.all([getGalleryPhotos(), getGalleryCategories()]);
+  const [photos, categories, albums] = await Promise.all([
+    getGalleryPhotos(),
+    getGalleryCategories(),
+    getGalleryAlbums(),
+  ]);
 
   return (
     <>
       <PageIntro eyebrow="Gallery" title="Moments from our work." intro={intro} />
-      <section>
+      {albums.length > 0 ? (
+        <section aria-labelledby="albums-heading">
+          <Container className="pt-16 sm:pt-20">
+            <h2 id="albums-heading" className="font-display text-3xl font-extrabold text-navy-900">
+              Albums
+            </h2>
+            <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {albums.map((album) => (
+                <li key={album.id}>
+                  <AlbumCard album={album} />
+                </li>
+              ))}
+            </ul>
+          </Container>
+        </section>
+      ) : null}
+      <section aria-labelledby={albums.length > 0 ? "photos-heading" : undefined}>
         <Container className="py-16 sm:py-20">
+          {albums.length > 0 && photos.length > 0 ? (
+            <h2 id="photos-heading" className="mb-8 font-display text-3xl font-extrabold text-navy-900">
+              All photos
+            </h2>
+          ) : null}
           {photos.length > 0 ? (
             <GalleryBrowser photos={photos} categories={categories} />
           ) : (
