@@ -67,7 +67,12 @@ Home, About Us, Our Work, Programmes, Gallery, Get Involved and Contact, plus an
 
 ## Admin panel
 
-Sign in at `/admin`. Admins can currently manage **team members** (name, optional position, description, photo, display order, and whether they show on the site). Photos are resized and saved as WebP under `apps/api/uploads/`.
+Sign in at `/admin`. Admins can manage:
+
+- **Gallery**: upload a batch of photos at once with a shared category, programme and date, then add captions, alt text and descriptions one by one. Photos can be hidden, or featured on the homepage. Categories can be added, renamed and deleted; the eight from the website brief are created by the first gallery migration.
+- **Team members**: name, optional position, description, photo, display order, and whether they show on the site.
+
+Uploaded images are checked, resized and saved as WebP under `apps/api/uploads/`. Gallery photos get a full-size copy (up to 2000px) and a thumbnail (640px).
 
 ## Backend layout
 

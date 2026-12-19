@@ -2,10 +2,12 @@
 
 from fastapi import APIRouter
 
-from app.routes import auth, health, team
+from app.routes import auth, gallery, health, team
 
 api_router = APIRouter()
 api_router.include_router(health.router)
 api_router.include_router(auth.router)
 api_router.include_router(team.public_router)
 api_router.include_router(team.admin_router)
+api_router.include_router(gallery.public_router)
+api_router.include_router(gallery.admin_router)

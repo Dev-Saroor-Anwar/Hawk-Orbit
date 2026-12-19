@@ -15,13 +15,8 @@ def _bad_request(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
 
 
-async def save_image(
-    upload: UploadFile, folder: str, max_size: int = DEFAULT_IMAGE_MAX_SIZE
-) -> str:
-    """Validate an uploaded image, resize it and save it as WebP.
-
-    Returns the path relative to the media folder, e.g. ``team/3f2c….webp``.
-    """
+async def load_image(upload: UploadFile) -> Image.Image:
+    """Read an upload, check it is a real JPG, PNG or WebP within the size limit, and open it."""
     settings = get_settings()
     limit = settings.max_upload_mb * 1024 * 1024
     data = await upload.read(limit + 1)
@@ -42,13 +37,30 @@ async def save_image(
     image = ImageOps.exif_transpose(image)
     if image.mode not in ("RGB", "RGBA"):
         image = image.convert("RGB")
-    image.thumbnail((max_size, max_size))
+    return image
 
+
+def write_webp(image: Image.Image, folder: str, max_size: int) -> tuple[str, int, int]:
+    """Save a resized WebP copy of ``image``. Returns its relative path, width and height."""
+    copy = image.copy()
+    copy.thumbnail((max_size, max_size))
     relative = Path(folder) / f"{uuid.uuid4().hex}.webp"
-    target = settings.media_dir / relative
+    target = get_settings().media_dir / relative
     target.parent.mkdir(parents=True, exist_ok=True)
-    image.save(target, "WEBP", quality=IMAGE_WEBP_QUALITY, method=4)
-    return relative.as_posix()
+    copy.save(target, "WEBP", quality=IMAGE_WEBP_QUALITY, method=4)
+    return relative.as_posix(), copy.width, copy.height
+
+
+async def save_image(
+    upload: UploadFile, folder: str, max_size: int = DEFAULT_IMAGE_MAX_SIZE
+) -> str:
+    """Validate an uploaded image, resize it and save it as WebP.
+
+    Returns the path relative to the media folder, e.g. ``team/3f2c….webp``.
+    """
+    image = await load_image(upload)
+    path, _, _ = write_webp(image, folder, max_size)
+    return path
 
 
 def delete_media(relative: str | None) -> None:

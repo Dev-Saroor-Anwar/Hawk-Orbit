@@ -7,7 +7,10 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { adminApi, ApiError, type Admin } from "@/lib/admin-api";
 
-const sections = [{ label: "Team members", href: "/admin/team" }];
+const sections = [
+  { label: "Gallery", href: "/admin/gallery" },
+  { label: "Team members", href: "/admin/team" },
+];
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const router = useRouter();

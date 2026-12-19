@@ -1,0 +1,90 @@
+"use client";
+
+import { useRef, useState } from "react";
+
+import { formatDate, mediaUrl, photoAlt, type GalleryCategory, type GalleryPhoto } from "@/lib/api";
+
+import { Lightbox } from "./lightbox";
+
+export function GalleryBrowser({ photos, categories }: { photos: GalleryPhoto[]; categories: GalleryCategory[] }) {
+  const [active, setActive] = useState<string>("all");
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+
+  const visible = active === "all" ? photos : photos.filter((photo) => photo.category?.slug === active);
+  const filters = [{ slug: "all", name: "All", photo_count: photos.length }, ...categories];
+
+  return (
+    <>
+      {categories.length > 0 ? (
+        <div role="group" aria-label="Filter photos by category" className="flex flex-wrap gap-2">
+          {filters.map((category) => (
+            <button
+              key={category.slug}
+              type="button"
+              aria-pressed={active === category.slug}
+              onClick={() => setActive(category.slug)}
+              className="min-h-11 rounded-full border border-navy-900/15 px-4 text-sm font-medium text-ink-muted transition-colors hover:border-navy-900 hover:text-navy-900 aria-pressed:border-navy-900 aria-pressed:bg-navy-900 aria-pressed:text-white"
+            >
+              {category.name} <span className="opacity-70">{category.photo_count}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <p className="sr-only" aria-live="polite">
+        Showing {visible.length} {visible.length === 1 ? "photo" : "photos"}
+      </p>
+
+      <ul className="mt-10 columns-1 gap-5 sm:columns-2 lg:columns-3">
+        {visible.map((photo, index) => {
+          const meta = [photo.category?.name, formatDate(photo.taken_on)].filter(Boolean).join(" · ");
+          return (
+            <li key={photo.id} className="mb-5 break-inside-avoid">
+              <figure>
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    opener.current = event.currentTarget;
+                    setOpenIndex(index);
+                  }}
+                  className="group block w-full overflow-hidden rounded-2xl bg-sky-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+                  aria-label={`Open photo: ${photo.caption || photoAlt(photo)}`}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={mediaUrl(photo.thumb_url) ?? ""}
+                    alt={photoAlt(photo)}
+                    width={photo.thumb_width}
+                    height={photo.thumb_height}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-auto w-full transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                </button>
+                {photo.caption || meta ? (
+                  <figcaption className="mt-3">
+                    {photo.caption ? <span className="block font-semibold text-ink">{photo.caption}</span> : null}
+                    {meta ? <span className="block text-sm text-ink-muted">{meta}</span> : null}
+                  </figcaption>
+                ) : null}
+              </figure>
+            </li>
+          );
+        })}
+      </ul>
+
+      {openIndex !== null && visible[openIndex] ? (
+        <Lightbox
+          photos={visible}
+          index={openIndex}
+          onIndexChange={setOpenIndex}
+          onClose={() => {
+            setOpenIndex(null);
+            opener.current?.focus();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
