@@ -196,7 +196,7 @@ async def update_photo(
     sort_order: IntField = 0,
     album_id: AlbumIdField = None,
 ) -> PhotoOut:
-    """Replace a photo's details. The image itself can't be changed: upload a new one instead."""
+    """Replace a photo's details. To change the image, use the image route below."""
     data = PhotoInput(
         category_id,
         caption,
@@ -210,6 +210,33 @@ async def update_photo(
         album_id,
     )
     return gallery_service.photo_out(await gallery_service.update_photo(session, photo_id, data))
+
+
+@admin_router.put("/photos/{photo_id}/image", response_model=PhotoOut)
+async def edit_photo_image(
+    photo_id: int,
+    session: SessionDep,
+    _: CurrentAdmin,
+    photo: UploadFile | None = None,
+    rotate: Annotated[int, Form()] = 0,
+    crop_x: Annotated[float | None, Form(ge=0, le=1)] = None,
+    crop_y: Annotated[float | None, Form(ge=0, le=1)] = None,
+    crop_width: Annotated[float | None, Form(gt=0, le=1)] = None,
+    crop_height: Annotated[float | None, Form(gt=0, le=1)] = None,
+) -> PhotoOut:
+    """Replace, turn or crop a photo's image, keeping its caption and other details.
+
+    ``rotate`` turns clockwise in degrees (90, 180 or 270). The crop is given as fractions
+    of the turned image. Send all four crop fields, or none.
+    """
+    parts = (crop_x, crop_y, crop_width, crop_height)
+    if any(part is not None for part in parts) and any(part is None for part in parts):
+        raise gallery_service.invalid("Send all four crop values, or none.")
+    crop = None if crop_x is None else (crop_x, crop_y, crop_width, crop_height)
+    edited = await gallery_service.edit_photo_image(
+        session, photo_id, upload=photo, rotate=rotate, crop=crop
+    )
+    return gallery_service.photo_out(edited)
 
 
 @admin_router.delete("/photos/{photo_id}", status_code=status.HTTP_204_NO_CONTENT)
