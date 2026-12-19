@@ -73,6 +73,8 @@ export const adminApi = {
   uploadPhoto: (data: FormData) => request<GalleryPhoto>("/admin/gallery/photos", { method: "POST", body: data }),
   updatePhoto: (id: number, data: FormData) =>
     request<GalleryPhoto>(`/admin/gallery/photos/${id}`, { method: "PUT", body: data }),
+  editPhotoImage: (id: number, data: FormData) =>
+    request<GalleryPhoto>(`/admin/gallery/photos/${id}/image`, { method: "PUT", body: data }),
   deletePhoto: (id: number) => request<void>(`/admin/gallery/photos/${id}`, { method: "DELETE" }),
 
   listAlbums: () => request<GalleryAlbum[]>("/admin/gallery/albums"),
