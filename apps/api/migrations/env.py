@@ -20,7 +20,7 @@ if config.config_file_name is not None:
 # from myapp import mymodel
 from app import models  # noqa: E402,F401  (registers the tables)
 from app.config import get_settings  # noqa: E402
-from app.db import Base  # noqa: E402
+from app.database import Base  # noqa: E402
 
 config.set_main_option("sqlalchemy.url", get_settings().database_url)
 target_metadata = Base.metadata

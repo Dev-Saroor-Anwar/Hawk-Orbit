@@ -8,15 +8,16 @@ from fastapi import HTTPException, UploadFile, status
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.config import get_settings
-
-ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
+from app.constants import ALLOWED_IMAGE_FORMATS, DEFAULT_IMAGE_MAX_SIZE, IMAGE_WEBP_QUALITY
 
 
 def _bad_request(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
 
 
-async def save_image(upload: UploadFile, folder: str, max_size: int = 1200) -> str:
+async def save_image(
+    upload: UploadFile, folder: str, max_size: int = DEFAULT_IMAGE_MAX_SIZE
+) -> str:
     """Validate an uploaded image, resize it and save it as WebP.
 
     Returns the path relative to the media folder, e.g. ``team/3f2c….webp``.
@@ -35,7 +36,7 @@ async def save_image(upload: UploadFile, folder: str, max_size: int = 1200) -> s
         image.load()
     except (UnidentifiedImageError, OSError):
         raise _bad_request("Upload a JPG, PNG or WebP image.") from None
-    if image_format not in ALLOWED_FORMATS:
+    if image_format not in ALLOWED_IMAGE_FORMATS:
         raise _bad_request("Upload a JPG, PNG or WebP image.")
 
     image = ImageOps.exif_transpose(image)
@@ -46,7 +47,7 @@ async def save_image(upload: UploadFile, folder: str, max_size: int = 1200) -> s
     relative = Path(folder) / f"{uuid.uuid4().hex}.webp"
     target = settings.media_dir / relative
     target.parent.mkdir(parents=True, exist_ok=True)
-    image.save(target, "WEBP", quality=82, method=4)
+    image.save(target, "WEBP", quality=IMAGE_WEBP_QUALITY, method=4)
     return relative.as_posix()
 
 

@@ -10,29 +10,16 @@ import asyncio
 import getpass
 import sys
 
-from sqlalchemy import func, select
-
-from app.db import SessionLocal, engine
-from app.models import AdminUser
-from app.security import hash_password
+from app.constants import MIN_PASSWORD_LENGTH
+from app.database import SessionLocal, engine
+from app.services.auth import create_or_update_admin
 
 
 async def create_admin(email: str, name: str, password: str) -> None:
     async with SessionLocal() as session:
-        existing = await session.scalar(
-            select(AdminUser).where(func.lower(AdminUser.email) == email.lower())
-        )
-        if existing:
-            existing.password_hash = hash_password(password)
-            existing.name = name
-            existing.is_active = True
-            action = "Updated"
-        else:
-            session.add(AdminUser(email=email, name=name, password_hash=hash_password(password)))
-            action = "Created"
-        await session.commit()
+        created = await create_or_update_admin(session, email, name, password)
     await engine.dispose()
-    print(f"{action} admin {email}")
+    print(f"{'Created' if created else 'Updated'} admin {email}")
 
 
 def main() -> None:
@@ -44,9 +31,9 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.command == "create-admin":
-        password = getpass.getpass("Password (at least 10 characters): ")
-        if len(password) < 10:
-            sys.exit("Password must be at least 10 characters.")
+        password = getpass.getpass(f"Password (at least {MIN_PASSWORD_LENGTH} characters): ")
+        if len(password) < MIN_PASSWORD_LENGTH:
+            sys.exit(f"Password must be at least {MIN_PASSWORD_LENGTH} characters.")
         if getpass.getpass("Repeat password: ") != password:
             sys.exit("Passwords do not match.")
         asyncio.run(create_admin(args.email, args.name, password))
