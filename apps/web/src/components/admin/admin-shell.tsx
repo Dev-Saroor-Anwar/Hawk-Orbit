@@ -10,6 +10,7 @@ import { adminApi, ApiError, type Admin } from "@/lib/admin-api";
 const sections = [
   { label: "Site images", href: "/admin/site-images" },
   { label: "Gallery", href: "/admin/gallery" },
+  { label: "Albums", href: "/admin/albums" },
   { label: "Team members", href: "/admin/team" },
 ];
 

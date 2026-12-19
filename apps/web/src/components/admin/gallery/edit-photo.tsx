@@ -7,6 +7,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { adminApi } from "@/lib/admin-api";
 import { mediaUrl, photoAlt, type GalleryPhoto } from "@/lib/api";
 
+import { AlbumSelect } from "../albums/album-select";
 import { DangerButton, Field, inputClass, PrimaryButton, SecondaryButton } from "../ui";
 import { CategorySelect } from "./category-select";
 import { useCategories } from "./use-categories";
@@ -34,6 +35,7 @@ export function EditPhoto({ id }: { id: number }) {
     for (const key of ["is_featured", "is_published"]) form.set(key, form.get(key) ? "true" : "false");
     if (!form.get("category_id")) form.delete("category_id");
     if (!form.get("taken_on")) form.delete("taken_on");
+    if (!form.get("album_id")) form.delete("album_id");
     setSaving(true);
     setError(null);
     try {
@@ -101,6 +103,9 @@ export function EditPhoto({ id }: { id: number }) {
           <div className="grid gap-6 sm:grid-cols-2">
             <Field label="Category" htmlFor="category_id">
               <CategorySelect id="category_id" categories={categories} defaultValue={photo.category?.id} />
+            </Field>
+            <Field label="Album" htmlFor="album_id" optional>
+              <AlbumSelect id="album_id" defaultValue={photo.album?.id} />
             </Field>
             <Field label="Programme" htmlFor="programme" optional>
               <input id="programme" name="programme" defaultValue={photo.programme ?? ""} maxLength={120} className={inputClass} />
