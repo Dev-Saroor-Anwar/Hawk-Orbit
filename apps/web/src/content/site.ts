@@ -13,8 +13,8 @@ export const site = {
   phone: "+91 73698 87326",
   phoneHref: "tel:+917369887326",
   location: "",
-  // Add a link here and it appears in the footer and on the Contact page.
-  // Entries without an href are hidden.
+  // Paste each profile link into href. Icons without a link show greyed out
+  // and are not clickable.
   socials: [
     { label: "Facebook", href: "" },
     { label: "LinkedIn", href: "" },

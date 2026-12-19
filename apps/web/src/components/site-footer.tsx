@@ -4,10 +4,10 @@ import Link from "next/link";
 import { navLinks, site } from "@/content/site";
 
 import { Container } from "./container";
+import { SocialLinks } from "./social-links";
 
 export function SiteFooter() {
   const hasContact = Boolean(site.email || site.phone || site.location);
-  const socials = site.socials.filter((social) => social.href);
 
   return (
     <footer className="bg-navy-950 text-white">
@@ -59,17 +59,7 @@ export function SiteFooter() {
               </Link>
             </p>
           )}
-          {socials.length > 0 ? (
-            <ul className="mt-6 flex flex-wrap gap-3">
-              {socials.map((social) => (
-                <li key={social.href}>
-                  <a href={social.href} className="text-white/80 hover:text-white" rel="noopener noreferrer" target="_blank">
-                    {social.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <SocialLinks tone="light" className="mt-6" />
         </div>
       </Container>
       <div className="border-t border-white/10">
