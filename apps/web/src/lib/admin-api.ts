@@ -1,6 +1,6 @@
 "use client";
 
-import { API_URL, type TeamMember } from "./api";
+import { API_URL, type GalleryCategory, type GalleryPhoto, type TeamMember } from "./api";
 
 export class ApiError extends Error {
   constructor(
@@ -51,4 +51,19 @@ export const adminApi = {
   updateTeamMember: (id: number, data: FormData) =>
     request<TeamMember>(`/admin/team/${id}`, { method: "PUT", body: data }),
   deleteTeamMember: (id: number) => request<void>(`/admin/team/${id}`, { method: "DELETE" }),
+
+  listCategories: () => request<GalleryCategory[]>("/admin/gallery/categories"),
+  createCategory: (data: FormData) =>
+    request<GalleryCategory>("/admin/gallery/categories", { method: "POST", body: data }),
+  updateCategory: (id: number, data: FormData) =>
+    request<GalleryCategory>(`/admin/gallery/categories/${id}`, { method: "PUT", body: data }),
+  deleteCategory: (id: number) => request<void>(`/admin/gallery/categories/${id}`, { method: "DELETE" }),
+
+  listPhotos: (categoryId?: number) =>
+    request<GalleryPhoto[]>(`/admin/gallery/photos${categoryId ? `?category_id=${categoryId}` : ""}`),
+  getPhoto: (id: number) => request<GalleryPhoto>(`/admin/gallery/photos/${id}`),
+  uploadPhoto: (data: FormData) => request<GalleryPhoto>("/admin/gallery/photos", { method: "POST", body: data }),
+  updatePhoto: (id: number, data: FormData) =>
+    request<GalleryPhoto>(`/admin/gallery/photos/${id}`, { method: "PUT", body: data }),
+  deletePhoto: (id: number) => request<void>(`/admin/gallery/photos/${id}`, { method: "DELETE" }),
 };

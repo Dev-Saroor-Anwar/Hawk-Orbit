@@ -16,10 +16,18 @@ import {
   vision,
   whatWeDo,
 } from "@/content/site";
+import { mediaUrl, photoAlt } from "@/lib/api";
+import { getGalleryPhotos } from "@/lib/gallery";
 import { getTeam } from "@/lib/team";
 
 export default async function Home() {
-  const team = await getTeam();
+  const [team, featured, latest] = await Promise.all([
+    getTeam(),
+    getGalleryPhotos({ featured: true, limit: 5 }),
+    getGalleryPhotos({ limit: 5 }),
+  ]);
+  // Featured photos first, topped up with the newest ones.
+  const moments = [...featured, ...latest.filter((p) => !featured.some((f) => f.id === p.id))].slice(0, 5);
 
   return (
     <>
@@ -139,15 +147,30 @@ export default async function Home() {
             </ButtonLink>
           </div>
           <ul className="mt-12 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:grid-rows-2">
-            {galleryPreview.map((photo, index) => (
-              <li key={photo.label} className={index === 0 ? "col-span-2 row-span-2" : ""}>
-                <PhotoPlaceholder
-                  label={photo.label}
-                  tone={index % 2 === 0 ? "sky" : "sand"}
-                  className={index === 0 ? "aspect-square h-full" : "aspect-square"}
-                />
-              </li>
-            ))}
+            {moments.length > 0
+              ? moments.map((photo, index) => (
+                  <li key={photo.id} className={index === 0 ? "col-span-2 row-span-2" : ""}>
+                    <div className={`overflow-hidden rounded-2xl bg-sky-100 ${index === 0 ? "aspect-square h-full" : "aspect-square"}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={mediaUrl(index === 0 ? photo.image_url : photo.thumb_url) ?? ""}
+                        alt={photoAlt(photo)}
+                        loading="lazy"
+                        decoding="async"
+                        className="size-full object-cover"
+                      />
+                    </div>
+                  </li>
+                ))
+              : galleryPreview.map((photo, index) => (
+                  <li key={photo.label} className={index === 0 ? "col-span-2 row-span-2" : ""}>
+                    <PhotoPlaceholder
+                      label={photo.label}
+                      tone={index % 2 === 0 ? "sky" : "sand"}
+                      className={index === 0 ? "aspect-square h-full" : "aspect-square"}
+                    />
+                  </li>
+                ))}
           </ul>
         </Container>
       </section>
