@@ -2,7 +2,7 @@ import "server-only";
 
 import { cacheLife } from "next/cache";
 
-import { API_URL, type GalleryCategory, type GalleryPhoto } from "./api";
+import { API_URL, type GalleryAlbum, type GalleryAlbumDetail, type GalleryCategory, type GalleryPhoto } from "./api";
 
 async function getJson<T>(path: string, fallback: T): Promise<T> {
   try {
@@ -28,4 +28,18 @@ export async function getGalleryPhotos(options: { featured?: boolean; limit?: nu
   const params = new URLSearchParams({ limit: String(options.limit ?? 500) });
   if (options.featured) params.set("featured", "true");
   return getJson<GalleryPhoto[]>(`/gallery/photos?${params}`, []);
+}
+
+/** Published albums with photos, newest event first. Empty if the API is unreachable. */
+export async function getGalleryAlbums(): Promise<GalleryAlbum[]> {
+  "use cache";
+  cacheLife("minutes");
+  return getJson<GalleryAlbum[]>("/gallery/albums", []);
+}
+
+/** One published album with its photos, or null if it doesn't exist or is hidden. */
+export async function getGalleryAlbum(slug: string): Promise<GalleryAlbumDetail | null> {
+  "use cache";
+  cacheLife("minutes");
+  return getJson<GalleryAlbumDetail | null>(`/gallery/albums/${encodeURIComponent(slug)}`, null);
 }
