@@ -9,7 +9,17 @@ from app.config import get_settings
 from app.constants import SITE_IMAGE_FOLDER, SITE_IMAGE_MAX_SIZE, SITE_IMAGE_SLOTS
 from app.models import GalleryPhoto, SiteImage
 from app.schemas.site_image import SiteImageOut, SiteImageSlotOut
-from app.services.media import delete_media, load_image, media_url, write_webp
+from app.services.media import (
+    Crop,
+    check_min_size,
+    check_rotation,
+    delete_media,
+    load_image,
+    media_url,
+    open_media,
+    rotate_and_crop,
+    write_webp,
+)
 
 
 def _check_slot(key: str) -> None:
@@ -77,9 +87,16 @@ async def set_image(
     alt_text: str | None,
     upload: UploadFile | None = None,
     gallery_photo_id: int | None = None,
+    rotate: int = 0,
+    crop: Crop | None = None,
 ) -> SiteImageSlotOut:
-    """Set a spot's image from an upload or a gallery photo, or only update its alt text."""
+    """Set a spot's image from an upload or a gallery photo, or only update its alt text.
+
+    ``rotate`` (clockwise degrees) and ``crop`` apply to the new image, or to the current
+    one when no new image is given.
+    """
     _check_slot(key)
+    check_rotation(rotate)
     current = await session.get(SiteImage, key)
 
     new_image: Image.Image | None = None
@@ -89,11 +106,18 @@ async def set_image(
     elif gallery_photo_id is not None:
         new_image, fallback_alt = await _open_gallery_image(session, gallery_photo_id)
 
+    editing = bool(rotate % 360) or crop is not None
+    replacing = new_image is not None
     if new_image is None and current is None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Choose an image for this spot first.",
         )
+    if new_image is None and editing:
+        new_image = open_media(current.image_path)
+    if new_image is not None and editing:
+        new_image = rotate_and_crop(new_image, rotate, crop)
+        check_min_size(new_image)
 
     old_path = None
     if new_image is not None:
@@ -104,7 +128,7 @@ async def set_image(
         else:
             old_path = current.image_path
             current.image_path, current.width, current.height = path, width, height
-        if alt_text is None:
+        if alt_text is None and replacing:
             alt_text = fallback_alt
 
     if alt_text is not None:
