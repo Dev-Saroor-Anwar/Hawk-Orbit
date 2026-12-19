@@ -31,6 +31,26 @@ GALLERY_PHOTO_MAX_SIZE = 2000
 GALLERY_THUMB_MAX_SIZE = 640
 GALLERY_PAGE_MAX = 500
 
+# Site images: fixed image spots on the website that admins fill from the panel.
+SITE_IMAGE_FOLDER = "site"
+SITE_IMAGE_MAX_SIZE = 2000
+SITE_IMAGE_KEY_MAX_LENGTH = 60
+
+# key: (page, section, label, aspect ratio hint shown in the admin panel)
+SITE_IMAGE_SLOTS: dict[str, tuple[str, str, str, str]] = {
+    "home_hero_main": ("Homepage", "Hero", "Large image", "4:5 portrait"),
+    "home_hero_top": ("Homepage", "Hero", "Small image, top", "1:1 square"),
+    "home_hero_bottom": ("Homepage", "Hero", "Small image, bottom", "1:1 square"),
+    "home_batch_main": ("Homepage", "Founding Batch 2026", "Tall image", "3:4 portrait"),
+    "home_batch_top": ("Homepage", "Founding Batch 2026", "Small image, top", "4:3 landscape"),
+    "home_batch_bottom": (
+        "Homepage",
+        "Founding Batch 2026",
+        "Small image, bottom",
+        "4:3 landscape",
+    ),
+}
+
 # Database constraint names, so Alembic migrations get predictable names
 DB_NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
