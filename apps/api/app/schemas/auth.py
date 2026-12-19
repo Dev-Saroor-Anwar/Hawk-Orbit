@@ -1,5 +1,3 @@
-from datetime import datetime
-
 from pydantic import BaseModel, ConfigDict, EmailStr
 
 
@@ -14,14 +12,3 @@ class AdminOut(BaseModel):
     id: int
     email: str
     name: str
-
-
-class TeamMemberOut(BaseModel):
-    id: int
-    name: str
-    position: str | None
-    description: str
-    photo_url: str | None
-    sort_order: int
-    is_published: bool
-    updated_at: datetime

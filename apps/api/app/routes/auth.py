@@ -1,14 +1,10 @@
-from typing import Annotated
-
-from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, HTTPException, Response, status
 
 from app.config import get_settings
-from app.db import get_session
+from app.dependencies import CurrentAdmin, SessionDep
 from app.models import AdminUser
-from app.schemas import AdminOut, LoginRequest
-from app.security import DUMMY_HASH, CurrentAdmin, create_session_token, verify_password
+from app.schemas.auth import AdminOut, LoginRequest
+from app.services import auth as auth_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -27,26 +23,13 @@ def _set_session_cookie(response: Response, token: str) -> None:
 
 
 @router.post("/login", response_model=AdminOut)
-async def login(
-    body: LoginRequest,
-    response: Response,
-    session: Annotated[AsyncSession, Depends(get_session)],
-) -> AdminUser:
-    admin = await session.scalar(
-        select(AdminUser).where(func.lower(AdminUser.email) == body.email.lower())
-    )
+async def login(body: LoginRequest, response: Response, session: SessionDep) -> AdminUser:
+    admin = await auth_service.authenticate(session, body.email, body.password)
     if admin is None:
-        verify_password(body.password, DUMMY_HASH)
-    if (
-        admin is None
-        or not admin.is_active
-        or not verify_password(body.password, admin.password_hash)
-    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Wrong email or password"
         )
-
-    _set_session_cookie(response, create_session_token(admin.id))
+    _set_session_cookie(response, auth_service.create_session_token(admin.id))
     return admin
 
 

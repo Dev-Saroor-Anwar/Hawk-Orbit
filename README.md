@@ -69,6 +69,24 @@ Home, About Us, Our Work, Programmes, Gallery, Get Involved and Contact, plus an
 
 Sign in at `/admin`. Admins can currently manage **team members** (name, optional position, description, photo, display order, and whether they show on the site). Photos are resized and saved as WebP under `apps/api/uploads/`.
 
+## Backend layout
+
+```
+apps/api/app/
+├── main.py           # creates the FastAPI app and mounts the routes
+├── config.py         # settings read from the environment (.env)
+├── constants.py      # fixed values: field lengths, image rules, token algorithm
+├── database.py       # engine, session factory, Base and TimestampMixin
+├── dependencies.py   # shared FastAPI dependencies (DB session, signed-in admin)
+├── cli.py            # admin command line tools
+├── models/           # SQLAlchemy tables, one file per model
+├── schemas/          # Pydantic request and response shapes, one file per area
+├── services/         # business logic (auth, team, media); routes call these
+└── routes/           # HTTP endpoints only, kept thin
+```
+
+To add a new area (for example programmes): add a model in `models/` and export it from `models/__init__.py`, its schemas in `schemas/`, the logic in `services/`, the endpoints in `routes/`, then include the router in `routes/__init__.py` and create a migration with `uv run alembic revision --autogenerate`.
+
 ## Branches
 
 - `main`: stable, release-ready code

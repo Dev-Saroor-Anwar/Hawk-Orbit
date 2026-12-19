@@ -1,0 +1,11 @@
+"""HTTP routes. Every router is collected in ``api_router`` and mounted in main.py."""
+
+from fastapi import APIRouter
+
+from app.routes import auth, health, team
+
+api_router = APIRouter()
+api_router.include_router(health.router)
+api_router.include_router(auth.router)
+api_router.include_router(team.public_router)
+api_router.include_router(team.admin_router)
