@@ -1,6 +1,6 @@
 "use client";
 
-import { API_URL, type GalleryCategory, type GalleryPhoto, type TeamMember } from "./api";
+import { API_URL, type GalleryCategory, type GalleryPhoto, type SiteImageSlot, type TeamMember } from "./api";
 
 export class ApiError extends Error {
   constructor(
@@ -66,4 +66,9 @@ export const adminApi = {
   updatePhoto: (id: number, data: FormData) =>
     request<GalleryPhoto>(`/admin/gallery/photos/${id}`, { method: "PUT", body: data }),
   deletePhoto: (id: number) => request<void>(`/admin/gallery/photos/${id}`, { method: "DELETE" }),
+
+  listSiteImages: () => request<SiteImageSlot[]>("/admin/site-images"),
+  setSiteImage: (key: string, data: FormData) =>
+    request<SiteImageSlot>(`/admin/site-images/${key}`, { method: "PUT", body: data }),
+  clearSiteImage: (key: string) => request<void>(`/admin/site-images/${key}`, { method: "DELETE" }),
 };

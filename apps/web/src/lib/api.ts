@@ -62,3 +62,26 @@ export function formatDate(value: string | null): string | null {
 export function photoAlt(photo: GalleryPhoto): string {
   return photo.alt_text || photo.caption || `Photo from ${photo.category?.name ?? "Hawk Orbit"}`;
 }
+
+export type SiteImage = { url: string; width: number; height: number; alt_text: string };
+
+/** Images for the website's fixed spots, by spot key. Missing keys show a placeholder. */
+export type SiteImages = Partial<Record<SiteImageKey, SiteImage>>;
+
+export type SiteImageKey =
+  | "home_hero_main"
+  | "home_hero_top"
+  | "home_hero_bottom"
+  | "home_batch_main"
+  | "home_batch_top"
+  | "home_batch_bottom";
+
+export type SiteImageSlot = {
+  key: SiteImageKey;
+  page: string;
+  section: string;
+  label: string;
+  aspect: string;
+  image: SiteImage | null;
+  updated_at: string | null;
+};

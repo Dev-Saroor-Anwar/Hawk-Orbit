@@ -4,6 +4,7 @@ import { ButtonLink } from "@/components/button-link";
 import { Container } from "@/components/container";
 import { PhotoPlaceholder } from "@/components/photo-placeholder";
 import { SectionHeading } from "@/components/section-heading";
+import { SiteImage } from "@/components/site-image";
 import { TeamSection } from "@/components/team-section";
 import {
   foundingBatch,
@@ -18,10 +19,12 @@ import {
 } from "@/content/site";
 import { mediaUrl, photoAlt } from "@/lib/api";
 import { getGalleryPhotos } from "@/lib/gallery";
+import { getSiteImages } from "@/lib/site-images";
 import { getTeam } from "@/lib/team";
 
 export default async function Home() {
-  const [team, featured, latest] = await Promise.all([
+  const [images, team, featured, latest] = await Promise.all([
+    getSiteImages(),
     getTeam(),
     getGalleryPhotos({ featured: true, limit: 5 }),
     getGalleryPhotos({ limit: 5 }),
@@ -48,9 +51,9 @@ export default async function Home() {
             </div>
           </div>
           <div className="grid grid-cols-6 grid-rows-6 gap-3 sm:gap-4">
-            <PhotoPlaceholder label="Founding Batch 2026" className="col-span-4 row-span-6 aspect-[4/5] h-full" />
-            <PhotoPlaceholder label="Classroom" tone="navy" className="col-span-2 row-span-3" />
-            <PhotoPlaceholder label="Workshop" tone="sand" className="col-span-2 row-span-3" />
+            <SiteImage image={images.home_hero_main} label="Founding Batch 2026" priority className="col-span-4 row-span-6 aspect-[4/5] h-full" />
+            <SiteImage image={images.home_hero_top} label="Classroom" tone="navy" priority className="col-span-2 row-span-3" />
+            <SiteImage image={images.home_hero_bottom} label="Workshop" tone="sand" priority className="col-span-2 row-span-3" />
           </div>
         </Container>
       </section>
@@ -126,9 +129,9 @@ export default async function Home() {
             </div>
           </div>
           <div className="grid min-h-[26rem] grid-cols-2 grid-rows-2 gap-3 sm:gap-4">
-            <PhotoPlaceholder label="Students at work" tone="navy" className="row-span-2 h-full" />
-            <PhotoPlaceholder label="Project showcase" tone="navy" className="h-full" />
-            <PhotoPlaceholder label="Certificate day" tone="navy" className="h-full" />
+            <SiteImage image={images.home_batch_main} label="Students at work" tone="navy" className="row-span-2 h-full" />
+            <SiteImage image={images.home_batch_top} label="Project showcase" tone="navy" className="h-full" />
+            <SiteImage image={images.home_batch_bottom} label="Certificate day" tone="navy" className="h-full" />
           </div>
         </Container>
       </section>
