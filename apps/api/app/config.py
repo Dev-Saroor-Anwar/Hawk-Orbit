@@ -25,6 +25,22 @@ class Settings(BaseSettings):
     media_url_prefix: str = "/media"
     max_upload_mb: int = 8
 
+    # Outgoing email for applications. Leave SMTP_HOST empty to only save
+    # applications in the admin panel without emailing them.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_use_tls: bool = True
+    # The "From" address. Defaults to SMTP_USERNAME.
+    mail_from: str = ""
+    # Where new applications are sent.
+    applications_email: str = ""
+
+    @property
+    def email_enabled(self) -> bool:
+        return bool(self.smtp_host and self.applications_email)
+
     @property
     def is_production(self) -> bool:
         return self.environment == "production"
