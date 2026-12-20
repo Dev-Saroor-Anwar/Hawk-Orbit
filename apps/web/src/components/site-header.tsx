@@ -12,6 +12,18 @@ import { NavLink } from "./nav-link";
 
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  // Once the page moves, the bar turns see-through with a blur behind it.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    const frame = requestAnimationFrame(onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -23,8 +35,11 @@ export function SiteHeader() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-navy-900/10 bg-paper/90 backdrop-blur">
-      <Container className="flex h-18 items-center justify-between gap-6">
+    <header
+      data-scrolled={scrolled || undefined}
+      className="sticky top-0 z-40 border-b border-transparent bg-paper transition-[background-color,box-shadow,border-color] duration-300 data-scrolled:border-white/40 data-scrolled:bg-white/55 data-scrolled:shadow-lg data-scrolled:shadow-navy-900/5 data-scrolled:backdrop-blur-xl data-scrolled:backdrop-saturate-150"
+    >
+      <Container className={`flex items-center justify-between gap-6 transition-[height] duration-300 ${scrolled ? "h-15" : "h-18"}`}>
         <Link href="/" className="shrink-0" aria-label="Hawk Orbit home" onClick={() => setOpen(false)}>
           <Image
             src="/brand/hawk-orbit-logo.png"
@@ -32,7 +47,7 @@ export function SiteHeader() {
             width={640}
             height={312}
             preload
-            className="h-10 w-auto"
+            className={`w-auto transition-[height] duration-300 ${scrolled ? "h-8" : "h-10"}`}
           />
         </Link>
 
