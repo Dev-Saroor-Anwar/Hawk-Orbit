@@ -13,6 +13,15 @@
   --color-ink: #10182b;
   --color-ink-muted: #4a5468;
 
+  /* Soft shadows tinted with the brand navy, so depth looks part of the palette. */
+  --shadow-card: 0 1px 3px rgb(3 54 122 / 0.08), 0 14px 34px -12px rgb(3 54 122 / 0.26);
+  --shadow-card-hover: 0 2px 6px rgb(3 54 122 / 0.08), 0 28px 56px -16px rgb(3 54 122 / 0.38);
+  --shadow-panel: 0 2px 6px rgb(3 54 122 / 0.04), 0 30px 60px -24px rgb(3 54 122 / 0.28);
+  --shadow-photo: 0 18px 40px -18px rgb(2 31 71 / 0.45);
+  --shadow-button: 0 6px 18px -6px rgb(3 54 122 / 0.5);
+  --shadow-button-hover: 0 12px 28px -8px rgb(3 54 122 / 0.55);
+  --shadow-input: inset 0 1px 2px rgb(3 54 122 / 0.06);
+
   --animate-float: float 7s ease-in-out infinite;
   --animate-twinkle: twinkle 4s ease-in-out infinite;
   --animate-wave: wave-flow 16s linear infinite;
