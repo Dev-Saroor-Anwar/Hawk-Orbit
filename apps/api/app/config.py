@@ -25,21 +25,29 @@ class Settings(BaseSettings):
     media_url_prefix: str = "/media"
     max_upload_mb: int = 8
 
-    # Outgoing email for applications. Leave SMTP_HOST empty to only save
-    # applications in the admin panel without emailing them.
+    # Outgoing email for applications. With BREVO_API_KEY set, email goes through
+    # Brevo's API; otherwise through SMTP_HOST. With neither, applications are only
+    # saved in the admin panel.
+    brevo_api_key: str = ""
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_username: str = ""
     smtp_password: str = ""
     smtp_use_tls: bool = True
-    # The "From" address. Defaults to SMTP_USERNAME.
+    # The "From" address. For Brevo it must be a sender verified in your Brevo
+    # account. Defaults to SMTP_USERNAME, then APPLICATIONS_EMAIL.
     mail_from: str = ""
+    mail_from_name: str = "Hawk Orbit website"
     # Where new applications are sent.
     applications_email: str = ""
 
     @property
     def email_enabled(self) -> bool:
-        return bool(self.smtp_host and self.applications_email)
+        return bool((self.brevo_api_key or self.smtp_host) and self.applications_email)
+
+    @property
+    def sender_email(self) -> str:
+        return self.mail_from or self.smtp_username or self.applications_email
 
     @property
     def is_production(self) -> bool:
