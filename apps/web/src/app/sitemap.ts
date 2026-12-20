@@ -16,6 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     changeFrequency: link.href === "/" || link.href === "/gallery" ? "weekly" : "monthly",
     priority: link.href === "/" ? 1 : 0.8,
   }));
+  pages.push({ url: absoluteUrl("/privacy-policy"), changeFrequency: "yearly", priority: 0.3 });
 
   const albums: MetadataRoute.Sitemap = (await getGalleryAlbums()).map((album) => {
     const cover = album.cover ? mediaUrl(album.cover.image_url) : null;
