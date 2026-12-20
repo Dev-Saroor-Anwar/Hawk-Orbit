@@ -113,3 +113,28 @@ def test_admin_routes_require_login(client: TestClient) -> None:
     assert client.get("/admin/applications").status_code == 401
     assert client.patch("/admin/applications/1", json={"is_read": True}).status_code == 401
     assert client.delete("/admin/applications/1").status_code == 401
+
+
+CONTACT = {
+    "kind": "contact",
+    "name": "Meera",
+    "email": "meera@example.com",
+    "answers": {"Topic": "Partnership"},
+    "message": "Our college would like to host a session.",
+}
+
+
+def test_contact_message_is_saved_and_emailed(admin_client: TestClient, sent_emails: list) -> None:
+    assert admin_client.post("/applications", json=CONTACT).status_code == 201
+
+    [email] = sent_emails
+    assert email["subject"] == "New message from Meera: Partnership"
+    assert "contact page" in email["body"]
+    assert "Our college would like to host a session." in email["body"]
+
+    [saved] = admin_client.get("/admin/applications?kind=contact").json()
+    assert saved["kind_label"] == "Contact message"
+
+
+def test_contact_message_needs_a_message(client: TestClient) -> None:
+    assert client.post("/applications", json=CONTACT | {"message": "  "}).status_code == 422

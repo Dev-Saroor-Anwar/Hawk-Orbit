@@ -55,14 +55,16 @@ SITE_IMAGE_SLOTS: dict[str, tuple[str, str, str, str]] = {
     ),
 }
 
-# Applications sent from the Get Involved page.
+# Applications sent from the Get Involved page, and messages from the Contact page.
 # slug: label shown in emails and the admin panel
 APPLICATION_KINDS: dict[str, str] = {
     "student": "Student",
     "volunteer": "Volunteer",
     "mentor": "Mentor",
     "partner": "Partner",
+    "contact": "Contact message",
 }
+CONTACT_KIND = "contact"
 APPLICATION_KIND_MAX_LENGTH = 20
 PHONE_MAX_LENGTH = 30
 MESSAGE_MAX_LENGTH = 3000

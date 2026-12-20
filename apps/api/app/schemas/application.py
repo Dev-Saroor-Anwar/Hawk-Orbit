@@ -1,7 +1,14 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, EmailStr, Field, StringConstraints, field_validator
+from pydantic import (
+    BaseModel,
+    EmailStr,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from app.constants import (
     ANSWER_LABEL_MAX_LENGTH,
@@ -12,7 +19,7 @@ from app.constants import (
     PHONE_MAX_LENGTH,
 )
 
-ApplicationKind = Literal["student", "volunteer", "mentor", "partner"]
+ApplicationKind = Literal["student", "volunteer", "mentor", "partner", "contact"]
 
 Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=NAME_MAX_LENGTH)
@@ -42,6 +49,12 @@ class ApplicationIn(BaseModel):
             if label and value:
                 cleaned[label] = value
         return cleaned
+
+    @model_validator(mode="after")
+    def contact_needs_a_message(self) -> "ApplicationIn":
+        if self.kind == "contact" and not self.message:
+            raise ValueError("Please write a message.")
+        return self
 
 
 class ApplicationOut(BaseModel):

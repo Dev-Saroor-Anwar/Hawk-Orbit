@@ -1,4 +1,5 @@
-"""Applications from the Get Involved page: saving, emailing and managing them."""
+"""Applications from the Get Involved page and messages from the Contact page:
+saving, emailing and managing them."""
 
 import asyncio
 import time
@@ -13,6 +14,7 @@ from app.constants import (
     APPLICATION_KINDS,
     APPLICATION_RATE_LIMIT,
     APPLICATION_RATE_WINDOW_SECONDS,
+    CONTACT_KIND,
 )
 from app.models import Application
 from app.schemas.application import ApplicationIn, ApplicationOut
@@ -71,13 +73,22 @@ async def create_application(session: AsyncSession, data: ApplicationIn) -> Appl
 
 
 def email_subject(application: Application) -> str:
+    if application.kind == CONTACT_KIND:
+        topic = (application.answers or {}).get("Topic")
+        return f"New message from {application.name}" + (f": {topic}" if topic else "")
     return f"New {APPLICATION_KINDS[application.kind].lower()} application: {application.name}"
 
 
 def email_body(application: Application) -> str:
+    if application.kind == CONTACT_KIND:
+        intro = "A new message came in from the Hawk Orbit website's contact page."
+    else:
+        intro = (
+            f"A new {APPLICATION_KINDS[application.kind].lower()} application came in "
+            "from the Hawk Orbit website."
+        )
     lines = [
-        f"A new {APPLICATION_KINDS[application.kind].lower()} application came in "
-        "from the Hawk Orbit website.",
+        intro,
         "",
         f"Name: {application.name}",
         f"Email: {application.email}",
