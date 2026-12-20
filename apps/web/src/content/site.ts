@@ -88,21 +88,25 @@ export const impactStats = [
 
 export const involvement = [
   {
+    slug: "student",
     title: "Join as a Student",
     body: "Want to learn practical skills? There are no rigid selection criteria. Tell us about yourself.",
     cta: "Apply to learn",
   },
   {
+    slug: "volunteer",
     title: "Become a Volunteer",
     body: "Help run sessions, organise events and support learners on the ground.",
     cta: "Volunteer with us",
   },
   {
+    slug: "mentor",
     title: "Become a Mentor",
     body: "Share what you know and guide learners as they find their path.",
     cta: "Mentor a learner",
   },
   {
+    slug: "partner",
     title: "Partner with Us",
     body: "Institutions and organisations can collaborate on programmes, spaces and outreach.",
     cta: "Start a partnership",
