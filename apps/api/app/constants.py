@@ -75,6 +75,15 @@ ANSWERS_MAX_COUNT = 10
 APPLICATION_RATE_LIMIT = 5
 APPLICATION_RATE_WINDOW_SECONDS = 600
 
+# Page views. Each page load counts, refreshes included. Visitors are told apart by a
+# hash of their IP address and browser that changes every day, so no cookie is set and
+# nobody can be followed from one day to the next.
+PAGE_PATH_MAX_LENGTH = 300
+VISITOR_HASH_LENGTH = 32
+INSIGHTS_MAX_DAYS = 365
+INSIGHTS_TOP_PAGES = 8
+BOT_MARKERS = ("bot", "crawl", "spider", "slurp", "preview", "headless", "lighthouse")
+
 # Database constraint names, so Alembic migrations get predictable names
 DB_NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
