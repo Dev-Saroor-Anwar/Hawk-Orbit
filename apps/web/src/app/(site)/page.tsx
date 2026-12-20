@@ -3,7 +3,9 @@ import Link from "next/link";
 
 import { ButtonLink } from "@/components/button-link";
 import { Container } from "@/components/container";
+import { OrbitRings } from "@/components/orbit-rings";
 import { PhotoPlaceholder } from "@/components/photo-placeholder";
+import { SectionDivider } from "@/components/section-divider";
 import { SectionHeading } from "@/components/section-heading";
 import { SiteImage } from "@/components/site-image";
 import { TeamSection } from "@/components/team-section";
@@ -24,6 +26,10 @@ import { pageMetadata, siteDescription } from "@/lib/seo";
 import { getSiteImages } from "@/lib/site-images";
 import { getTeam } from "@/lib/team";
 
+
+/** A white card that lifts on hover. */
+const card =
+  "rounded-2xl border border-navy-900/10 bg-paper p-7 transition duration-300 hover:-translate-y-1 hover:border-navy-900/25 hover:shadow-xl hover:shadow-navy-900/10"
 export const metadata: Metadata = pageMetadata({ description: siteDescription, path: "/" });
 
 export default async function Home() {
@@ -40,7 +46,8 @@ export default async function Home() {
     <>
       {/* 1. Hero */}
       <section className="relative overflow-hidden">
-        <Container className="grid items-center gap-12 py-16 sm:py-24 lg:grid-cols-[1.05fr_1fr] lg:py-28">
+        <OrbitRings className="-top-48 -left-56 size-[38rem] opacity-70" />
+        <Container className="relative grid items-center gap-10 pt-8 pb-14 sm:pt-12 sm:pb-16 lg:grid-cols-[1.05fr_1fr] lg:pt-14 lg:pb-20">
           <div>
             <p className="text-sm font-semibold tracking-wide text-sky-600 uppercase">Education without barriers</p>
             <h1 className="mt-4 font-display text-4xl leading-[1.05] font-extrabold tracking-tight text-navy-900 sm:text-6xl">
@@ -48,7 +55,9 @@ export default async function Home() {
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-muted">{site.description}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink href="/our-work">Explore Our Work</ButtonLink>
+              <ButtonLink href="/our-work" arrow>
+                Explore Our Work
+              </ButtonLink>
               <ButtonLink href="/get-involved" variant="secondary">
                 Become a Part of Hawk Orbit
               </ButtonLink>
@@ -62,8 +71,10 @@ export default async function Home() {
         </Container>
       </section>
 
+      <SectionDivider from="bg-paper" to="text-sand" shape="wave" />
+
       {/* 2 and 3. About and mission */}
-      <section className="border-y border-navy-900/10 bg-sand">
+      <section className="bg-sand">
         <Container className="grid gap-12 py-20 lg:grid-cols-2 lg:py-24">
           <SectionHeading
             eyebrow="About Hawk Orbit"
@@ -71,43 +82,57 @@ export default async function Home() {
             intro="Hawk Orbit is an education initiative for people who deserve access to learning but face financial barriers. We create accessible learning spaces where people build practical skills, discover their potential and reach real opportunities."
           />
           <div className="grid content-start gap-6 sm:grid-cols-2">
-            <div className="rounded-2xl bg-paper p-7">
+            <div className={`${card} border-t-4 border-t-sky-500`}>
               <h3 className="font-display text-xl font-extrabold text-navy-900">Our Mission</h3>
               <p className="mt-3 leading-relaxed text-ink-muted">{mission}</p>
             </div>
-            <div className="rounded-2xl bg-paper p-7">
+            <div className={`${card} border-t-4 border-t-navy-900`}>
               <h3 className="font-display text-xl font-extrabold text-navy-900">Our Vision</h3>
               <p className="mt-3 leading-relaxed text-ink-muted">{vision}</p>
             </div>
             <Link
               href="/about"
-              className="inline-flex min-h-11 items-center gap-2 font-semibold text-navy-900 underline decoration-sky-500 decoration-2 underline-offset-6 hover:text-sky-600 sm:col-span-2"
+              className="group inline-flex min-h-11 items-center gap-2 justify-self-start font-semibold text-navy-900 underline decoration-sky-500 decoration-2 underline-offset-6 transition-colors hover:text-sky-600 active:text-navy-950 sm:col-span-2"
             >
-              Read our story <span aria-hidden="true">→</span>
+              Read our story{" "}
+              <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-1">
+                →
+              </span>
             </Link>
           </div>
         </Container>
       </section>
 
+      <SectionDivider from="bg-sand" to="text-paper" shape="arc" />
+
       {/* 4. What we do */}
       <section>
-        <Container className="py-20 lg:py-24">
+        <Container className="py-14 lg:py-16">
           <SectionHeading eyebrow="What we do" title="Practical learning that leads somewhere." />
-          <ol className="mt-12 grid gap-px overflow-hidden rounded-2xl border border-navy-900/10 bg-navy-900/10 sm:grid-cols-2 lg:grid-cols-4">
+          <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {whatWeDo.map((item, index) => (
-              <li key={item.title} className="bg-paper p-7">
-                <span className="font-display text-sm font-extrabold text-sky-500">0{index + 1}</span>
-                <h3 className="mt-4 font-display text-lg font-extrabold text-navy-900">{item.title}</h3>
-                <p className="mt-3 leading-relaxed text-ink-muted">{item.body}</p>
+              <li key={item.title} className={`${card} group relative overflow-hidden`}>
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-4 right-3 font-display text-7xl font-black text-sky-100 transition-colors duration-300 group-hover:text-sky-500/25"
+                >
+                  0{index + 1}
+                </span>
+                <span aria-hidden="true" className="relative block h-1 w-10 rounded-full bg-sky-500 transition-all duration-300 group-hover:w-16" />
+                <h3 className="relative mt-12 font-display text-lg font-extrabold text-navy-900">{item.title}</h3>
+                <p className="relative mt-3 leading-relaxed text-ink-muted">{item.body}</p>
               </li>
             ))}
           </ol>
         </Container>
       </section>
 
+      <SectionDivider from="bg-paper" to="text-navy-900" shape="wave" flip />
+
       {/* 5. Founding Batch 2026 */}
-      <section className="bg-navy-900 text-white">
-        <Container className="grid gap-12 py-20 lg:grid-cols-2 lg:py-24">
+      <section className="relative overflow-hidden bg-navy-900 text-white">
+        <OrbitRings tone="light" className="-right-64 -bottom-72 size-[44rem]" />
+        <Container className="relative grid gap-12 py-14 lg:grid-cols-2 lg:py-16">
           <div>
             <SectionHeading eyebrow={foundingBatch.batch} title={foundingBatch.title} intro={foundingBatch.summary} light />
             <dl className="mt-10 grid grid-cols-2 gap-6 sm:grid-cols-4">
@@ -121,13 +146,13 @@ export default async function Home() {
             <h3 className="mt-10 text-sm font-semibold tracking-wide text-sky-100 uppercase">Topics covered</h3>
             <ul className="mt-4 flex flex-wrap gap-2">
               {foundingBatch.topics.map((topic) => (
-                <li key={topic} className="rounded-full border border-white/25 px-4 py-2 text-sm">
+                <li key={topic} className="rounded-full border border-white/25 px-4 py-2 text-sm transition-colors hover:border-white hover:bg-white/10">
                   {topic}
                 </li>
               ))}
             </ul>
             <div className="mt-10">
-              <ButtonLink href="/programmes" variant="light">
+              <ButtonLink href="/programmes" variant="light" arrow>
                 See the programme
               </ButtonLink>
             </div>
@@ -140,16 +165,18 @@ export default async function Home() {
         </Container>
       </section>
 
+      <SectionDivider from="bg-navy-900" to="text-paper" shape="arc" />
+
       {/* 6. Moments from our work */}
       <section>
-        <Container className="py-20 lg:py-24">
+        <Container className="py-14 lg:py-16">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <SectionHeading
               eyebrow="Moments from our work"
               title="The people and sessions behind Hawk Orbit."
               intro="Photographs from the Founding Batch: classrooms, workshops, presentations and the team that made it happen."
             />
-            <ButtonLink href="/gallery" variant="secondary">
+            <ButtonLink href="/gallery" variant="secondary" arrow>
               View the full gallery
             </ButtonLink>
           </div>
@@ -157,16 +184,20 @@ export default async function Home() {
             {moments.length > 0
               ? moments.map((photo, index) => (
                   <li key={photo.id} className={index === 0 ? "col-span-2 row-span-2" : ""}>
-                    <div className={`overflow-hidden rounded-2xl bg-sky-100 ${index === 0 ? "aspect-square h-full" : "aspect-square"}`}>
+                    <Link
+                      href={photo.album ? `/gallery/albums/${photo.album.slug}` : "/gallery"}
+                      aria-label={`${photo.caption || photoAlt(photo)}: open in the gallery`}
+                      className={`group block overflow-hidden rounded-2xl bg-sky-100 transition duration-300 hover:shadow-xl active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${index === 0 ? "aspect-square h-full" : "aspect-square"}`}
+                    >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={mediaUrl(index === 0 ? photo.image_url : photo.thumb_url) ?? ""}
                         alt={photoAlt(photo)}
                         loading="lazy"
                         decoding="async"
-                        className="size-full object-cover"
+                        className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
                       />
-                    </div>
+                    </Link>
                   </li>
                 ))
               : galleryPreview.map((photo, index) => (
@@ -182,14 +213,16 @@ export default async function Home() {
         </Container>
       </section>
 
+      <SectionDivider from="bg-paper" to="text-sky-50" shape="tilt" />
+
       {/* 7. Impact */}
-      <section className="border-y border-navy-900/10 bg-sky-50">
-        <Container className="py-20 lg:py-24">
+      <section className="bg-sky-50">
+        <Container className="py-14 lg:py-16">
           <SectionHeading eyebrow="Our impact" title="What the Founding Batch achieved." />
           <dl className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             {impactStats.map((stat) => (
-              <div key={stat.label} className="border-t-2 border-navy-900 pt-5">
-                <dd className="font-display text-5xl font-extrabold text-navy-900 sm:text-6xl">{stat.value}</dd>
+              <div key={stat.label} className="group border-t-2 border-navy-900 pt-5 transition-colors hover:border-sky-500">
+                <dd className="font-display text-5xl font-extrabold text-navy-900 transition-colors group-hover:text-sky-600 sm:text-6xl">{stat.value}</dd>
                 <dt className="mt-2 text-ink-muted">{stat.label}</dt>
               </div>
             ))}
@@ -197,12 +230,14 @@ export default async function Home() {
         </Container>
       </section>
 
+      <SectionDivider from="bg-sky-50" to="text-paper" shape="tilt" flip />
+
       {/* Team (shown once members are added in the admin panel) */}
       <TeamSection members={team} />
 
       {/* 8. Get involved */}
       <section>
-        <Container className="py-20 lg:py-24">
+        <Container className="py-14 lg:py-16">
           <SectionHeading
             eyebrow="Get involved"
             title="Become a part of Hawk Orbit."
@@ -210,14 +245,17 @@ export default async function Home() {
           />
           <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {involvement.map((item) => (
-              <li key={item.title} className="flex flex-col rounded-2xl border border-navy-900/10 p-7">
+              <li key={item.title} className={`${card} group relative flex flex-col`}>
                 <h3 className="font-display text-lg font-extrabold text-navy-900">{item.title}</h3>
                 <p className="mt-3 flex-1 leading-relaxed text-ink-muted">{item.body}</p>
                 <Link
-                  href="/get-involved"
-                  className="mt-6 inline-flex min-h-11 items-center gap-2 font-semibold text-sky-600 hover:text-navy-900"
+                  href={`/get-involved#${item.slug}`}
+                  className="mt-6 inline-flex min-h-11 items-center gap-2 self-start font-semibold text-sky-600 transition-colors after:absolute after:inset-0 after:rounded-2xl hover:text-navy-900 active:text-navy-950"
                 >
-                  {item.cta} <span aria-hidden="true">→</span>
+                  {item.cta}{" "}
+                  <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-1">
+                    →
+                  </span>
                 </Link>
               </li>
             ))}
@@ -225,13 +263,15 @@ export default async function Home() {
         </Container>
       </section>
 
+      <SectionDivider from="bg-paper" to="text-sand" shape="wave" />
+
       {/* 9. Latest updates */}
-      <section className="border-t border-navy-900/10 bg-sand">
-        <Container className="py-20 lg:py-24">
+      <section className="bg-sand">
+        <Container className="py-14 lg:py-16">
           <SectionHeading eyebrow="Latest updates" title="News from Hawk Orbit." />
           <ul className="mt-12 grid gap-6 lg:grid-cols-3">
             {latestUpdates.map((update) => (
-              <li key={update.title} className="rounded-2xl bg-paper p-7">
+              <li key={update.title} className={card}>
                 <p className="text-sm text-ink-muted">
                   <span className="font-semibold text-sky-600">{update.category}</span> · {update.date}
                 </p>
@@ -243,14 +283,17 @@ export default async function Home() {
         </Container>
       </section>
 
+      <SectionDivider from="bg-sand" to="text-navy-900" shape="arc" />
+
       {/* Closing message */}
-      <section className="bg-navy-900">
-        <Container className="flex flex-col items-start gap-8 py-20 lg:flex-row lg:items-center lg:justify-between">
+      <section className="relative overflow-hidden bg-navy-900">
+        <OrbitRings tone="light" className="-top-80 -left-40 size-[40rem]" />
+        <Container className="relative flex flex-col items-start gap-8 py-16 lg:flex-row lg:items-center lg:justify-between">
           <p className="max-w-3xl font-display text-3xl leading-tight font-extrabold text-white sm:text-4xl">
             {site.centralMessage}
           </p>
           <div className="flex flex-wrap gap-3">
-            <ButtonLink href="/get-involved" variant="light">
+            <ButtonLink href="/get-involved" variant="light" arrow>
               Join Us
             </ButtonLink>
             <ButtonLink href="/contact" variant="ghostLight">
