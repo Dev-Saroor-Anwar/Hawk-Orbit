@@ -42,7 +42,7 @@ export function SiteHeader() {
               <li key={link.href}>
                 <NavLink
                   href={link.href}
-                  className="rounded-full px-3 py-2 text-sm font-medium text-ink-muted transition-colors hover:text-navy-900 aria-[current=page]:text-navy-900 aria-[current=page]:underline aria-[current=page]:decoration-sky-500 aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+                  className="relative rounded-full px-3 py-2 text-sm font-medium text-ink-muted transition-colors after:absolute after:inset-x-3 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-sky-500 after:transition-transform after:duration-300 hover:bg-navy-900/5 hover:text-navy-900 hover:after:scale-x-100 active:bg-navy-900/10 aria-[current=page]:text-navy-900 aria-[current=page]:after:scale-x-100"
                 >
                   {link.label}
                 </NavLink>
@@ -57,7 +57,7 @@ export function SiteHeader() {
           </ButtonLink>
           <button
             type="button"
-            className="inline-flex size-11 items-center justify-center rounded-full text-navy-900 hover:bg-navy-900/5 lg:hidden"
+            className="inline-flex size-11 items-center justify-center rounded-full text-navy-900 transition hover:bg-navy-900/5 active:scale-95 active:bg-navy-900/10 lg:hidden"
             aria-expanded={open}
             aria-controls="mobile-menu"
             aria-label={open ? "Close menu" : "Open menu"}
@@ -79,7 +79,7 @@ export function SiteHeader() {
                   <NavLink
                     href={link.href}
                     onClick={() => setOpen(false)}
-                    className="flex min-h-12 items-center border-b border-navy-900/5 text-lg font-medium text-ink aria-[current=page]:text-sky-600"
+                    className="flex min-h-12 items-center border-b border-navy-900/5 text-lg font-medium text-ink transition-colors hover:pl-1 hover:text-navy-900 active:bg-sky-50 aria-[current=page]:text-sky-600"
                   >
                     {link.label}
                   </NavLink>

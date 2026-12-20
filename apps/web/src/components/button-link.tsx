@@ -2,29 +2,52 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 const styles = {
-  primary: "bg-navy-900 text-white hover:bg-navy-800",
-  secondary: "border border-navy-900/25 text-navy-900 hover:border-navy-900 hover:bg-navy-900/5",
-  light: "bg-white text-navy-900 hover:bg-sky-50",
-  ghostLight: "border border-white/40 text-white hover:border-white hover:bg-white/10",
+  primary: "bg-navy-900 text-white shadow-navy-900/25 hover:bg-navy-800 hover:shadow-lg active:bg-navy-950",
+  secondary:
+    "border border-navy-900/25 bg-paper text-navy-900 shadow-navy-900/10 hover:border-navy-900 hover:bg-sky-50 hover:shadow-lg active:bg-sky-100",
+  light: "bg-white text-navy-900 shadow-navy-950/30 hover:bg-sky-50 hover:shadow-lg active:bg-sky-100",
+  ghostLight: "border border-white/40 text-white hover:border-white hover:bg-white/10 active:bg-white/20",
 };
+
+/** Hover lifts the button; pressing pushes it back down so every tap is felt. */
+export const pressable =
+  "transition-[transform,background-color,border-color,box-shadow,color] duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.97] motion-reduce:transform-none";
 
 export function ButtonLink({
   href,
   children,
   variant = "primary",
+  arrow = false,
   className = "",
 }: {
   href: string;
   children: ReactNode;
   variant?: keyof typeof styles;
+  arrow?: boolean;
   className?: string;
 }) {
-  return (
-    <Link
-      href={href}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${styles[variant]} ${className}`}
-    >
+  const classes = `group/button inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${pressable} ${styles[variant]} ${className}`;
+  const content = (
+    <>
       {children}
+      {arrow ? (
+        <span aria-hidden="true" className="transition-transform duration-200 group-hover/button:translate-x-1">
+          →
+        </span>
+      ) : null}
+    </>
+  );
+  // Email, phone and outside links are plain anchors; pages on this site use Link.
+  if (/^(mailto:|tel:|https?:)/.test(href)) {
+    return (
+      <a href={href} className={classes}>
+        {content}
+      </a>
+    );
+  }
+  return (
+    <Link href={href} className={classes}>
+      {content}
     </Link>
   );
 }

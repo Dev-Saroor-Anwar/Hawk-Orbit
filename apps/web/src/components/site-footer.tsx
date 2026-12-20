@@ -24,7 +24,7 @@ export function SiteFooter() {
           <ul className="mt-4 grid gap-2">
             {navLinks.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className="text-white/80 hover:text-white">
+                <Link href={link.href} className="inline-block text-white/80 transition hover:translate-x-1 hover:text-white active:text-sky-100">
                   {link.label}
                 </Link>
               </li>
@@ -38,14 +38,14 @@ export function SiteFooter() {
             <ul className="mt-4 grid gap-2 text-white/80">
               {site.email ? (
                 <li>
-                  <a href={`mailto:${site.email}`} className="hover:text-white">
+                  <a href={`mailto:${site.email}`} className="transition-colors hover:text-white hover:underline underline-offset-4">
                     {site.email}
                   </a>
                 </li>
               ) : null}
               {site.phone ? (
                 <li>
-                  <a href={site.phoneHref} className="hover:text-white">
+                  <a href={site.phoneHref} className="transition-colors hover:text-white hover:underline underline-offset-4">
                     {site.phone}
                   </a>
                 </li>
