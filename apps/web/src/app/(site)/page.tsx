@@ -159,7 +159,7 @@ export default async function Home() {
               ))}
             </ul>
             <div className="mt-10">
-              <ButtonLink href="/programmes" variant="light" arrow>
+              <ButtonLink href="/our-work#programmes" variant="light" arrow>
                 See the programme
               </ButtonLink>
             </div>
