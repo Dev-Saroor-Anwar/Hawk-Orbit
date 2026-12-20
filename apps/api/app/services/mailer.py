@@ -1,25 +1,66 @@
-"""Sends plain-text email through the SMTP server set in the environment."""
+"""Sends plain-text email through Brevo's API, or an SMTP server, as set in the environment."""
 
 import logging
 import smtplib
 from email.message import EmailMessage
+from email.utils import formataddr
+
+import httpx
 
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-SMTP_TIMEOUT_SECONDS = 20
+BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email"
+MAIL_TIMEOUT_SECONDS = 20
 
 
 def send_email(*, to: str, subject: str, body: str, reply_to: str | None = None) -> bool:
-    """Send one email. Returns False, and logs why, if it could not be sent."""
-    settings = get_settings()
-    if not settings.smtp_host:
-        logger.info("SMTP_HOST is not set, so the email %r was not sent.", subject)
-        return False
+    """Send one email. Returns False, and logs why, if it could not be sent.
 
+    Brevo is used when BREVO_API_KEY is set. Otherwise SMTP is used when SMTP_HOST is set.
+    """
+    settings = get_settings()
+    if settings.brevo_api_key:
+        return _send_with_brevo(to=to, subject=subject, body=body, reply_to=reply_to)
+    if settings.smtp_host:
+        return _send_with_smtp(to=to, subject=subject, body=body, reply_to=reply_to)
+    logger.info("No email service is set up, so the email %r was not sent.", subject)
+    return False
+
+
+def _send_with_brevo(*, to: str, subject: str, body: str, reply_to: str | None) -> bool:
+    settings = get_settings()
+    payload: dict = {
+        "sender": {"name": settings.mail_from_name, "email": settings.sender_email},
+        "to": [{"email": to}],
+        "subject": subject,
+        "textContent": body,
+    }
+    if reply_to:
+        payload["replyTo"] = {"email": reply_to}
+    try:
+        response = httpx.post(
+            BREVO_SEND_URL,
+            json=payload,
+            headers={"api-key": settings.brevo_api_key, "accept": "application/json"},
+            timeout=MAIL_TIMEOUT_SECONDS,
+        )
+    except httpx.HTTPError:
+        logger.exception("Could not reach Brevo to send the email %r.", subject)
+        return False
+    if response.is_error:
+        logger.error(
+            "Brevo refused the email %r (%s): %s", subject, response.status_code, response.text
+        )
+        return False
+    return True
+
+
+def _send_with_smtp(*, to: str, subject: str, body: str, reply_to: str | None) -> bool:
+    settings = get_settings()
     message = EmailMessage()
-    message["From"] = settings.mail_from or settings.smtp_username
+    message["From"] = formataddr((settings.mail_from_name, settings.sender_email))
     message["To"] = to
     message["Subject"] = subject
     if reply_to:
@@ -27,7 +68,7 @@ def send_email(*, to: str, subject: str, body: str, reply_to: str | None = None)
     message.set_content(body)
 
     try:
-        server = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=SMTP_TIMEOUT_SECONDS)
+        server = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=MAIL_TIMEOUT_SECONDS)
         with server as smtp:
             if settings.smtp_use_tls:
                 smtp.starttls()
