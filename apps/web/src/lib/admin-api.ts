@@ -2,6 +2,7 @@
 
 import {
   API_URL,
+  type Application,
   type GalleryAlbum,
   type GalleryAlbumDetail,
   type GalleryCategory,
@@ -52,6 +53,16 @@ export const adminApi = {
     }),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
   me: () => request<Admin>("/auth/me"),
+
+  listApplications: (kind?: string) =>
+    request<Application[]>(`/admin/applications${kind ? `?kind=${kind}` : ""}`),
+  setApplicationRead: (id: number, isRead: boolean) =>
+    request<Application>(`/admin/applications/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_read: isRead }),
+    }),
+  deleteApplication: (id: number) => request<void>(`/admin/applications/${id}`, { method: "DELETE" }),
 
   listTeam: () => request<TeamMember[]>("/admin/team"),
   getTeamMember: (id: number) => request<TeamMember>(`/admin/team/${id}`),

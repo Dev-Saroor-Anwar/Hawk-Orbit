@@ -102,3 +102,18 @@ export type SiteImageSlot = {
   image: SiteImage | null;
   updated_at: string | null;
 };
+
+export type Application = {
+  id: number;
+  kind: "student" | "volunteer" | "mentor" | "partner";
+  kind_label: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  answers: Record<string, string>;
+  message: string;
+  is_read: boolean;
+  /** Whether it was emailed to the team. False when email isn't set up or sending failed. */
+  emailed: boolean;
+  created_at: string;
+};
