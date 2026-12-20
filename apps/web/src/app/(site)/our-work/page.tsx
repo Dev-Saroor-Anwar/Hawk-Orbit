@@ -56,7 +56,7 @@ export default async function Page() {
             Practical programmes built around real skills.
           </h2>
 
-          <article className="mt-10 overflow-hidden rounded-3xl border border-navy-900/10 bg-paper shadow-xl shadow-navy-900/5">
+          <article className="mt-10 overflow-hidden rounded-3xl border border-navy-900/10 bg-paper shadow-panel">
             <header className="grid gap-8 bg-navy-900 p-8 text-white sm:p-10 lg:grid-cols-[1.3fr_1fr]">
               <div>
                 <p className="inline-flex rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-sky-100">
@@ -81,7 +81,7 @@ export default async function Page() {
               </div>
               <dl className="grid content-start grid-cols-2 gap-3">
                 {foundingBatch.facts.map((fact) => (
-                  <div key={fact.label} className="rounded-2xl bg-white/10 p-5 transition-colors hover:bg-white/15">
+                  <div key={fact.label} className="rounded-2xl bg-white/10 p-5 shadow-photo transition-colors hover:bg-white/15">
                     <dt className="text-sm text-white/70">{fact.label}</dt>
                     <dd className="mt-1 font-display text-4xl font-extrabold">{fact.value}</dd>
                   </div>
@@ -98,7 +98,7 @@ export default async function Page() {
                   {foundingBatch.topics.map((topic, index) => (
                     <li
                       key={topic}
-                      className="flex items-center gap-3 rounded-xl border border-navy-900/10 p-3.5 transition duration-300 hover:-translate-y-0.5 hover:border-sky-500 hover:shadow-md"
+                      className="flex items-center gap-3 rounded-xl border border-navy-900/10 p-3.5 transition duration-300 hover:-translate-y-0.5 shadow-card hover:border-sky-500 hover:shadow-card-hover"
                     >
                       <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-sky-100 font-display text-sm font-extrabold text-navy-900">
                         {index + 1}
@@ -143,7 +143,7 @@ export default async function Page() {
           <h2 className="mt-16 font-display text-3xl font-extrabold text-navy-900">How we work</h2>
           <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {whatWeDo.map((item) => (
-              <li key={item.title} className="rounded-2xl bg-paper p-7 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-navy-900/10">
+              <li key={item.title} className="rounded-2xl bg-paper p-7 transition duration-300 hover:-translate-y-1 shadow-card hover:shadow-card-hover">
                 <h3 className="font-display text-lg font-extrabold text-navy-900">{item.title}</h3>
                 <p className="mt-3 leading-relaxed text-ink-muted">{item.body}</p>
               </li>

@@ -70,7 +70,7 @@ export default function Page() {
               </section>
             ))}
 
-            <section id="contact" className="mt-10 scroll-mt-28 rounded-2xl bg-sky-50 p-8">
+            <section id="contact" className="mt-10 scroll-mt-28 rounded-2xl bg-sky-50 p-8 shadow-card">
               <h2 className="font-display text-2xl font-extrabold text-navy-900">Contact us about your information</h2>
               <p className="mt-3 text-lg leading-relaxed text-ink-muted">
                 To see, correct or delete your information, or with any question about this policy, write to us

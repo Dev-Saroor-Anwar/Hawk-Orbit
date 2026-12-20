@@ -35,9 +35,9 @@ export default function Page() {
               <li
                 key={item.slug}
                 id={item.slug}
-                className="group scroll-mt-28 rounded-2xl border border-navy-900/10 bg-paper p-8 transition duration-300 target:border-sky-500 target:ring-4 target:ring-sky-100 hover:-translate-y-1 hover:border-navy-900/25 hover:shadow-xl hover:shadow-navy-900/10"
+                className="group scroll-mt-28 rounded-2xl border border-navy-900/10 bg-paper p-8 transition duration-300 target:border-sky-500 target:ring-4 target:ring-sky-100 hover:-translate-y-1 hover:border-navy-900/25 shadow-card hover:shadow-card-hover"
               >
-                <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-sky-100 text-navy-900 transition-colors duration-300 group-hover:bg-navy-900 group-hover:text-white">
+                <span className="inline-flex size-12 items-center justify-center rounded-2xl bg-sky-100 text-navy-900 shadow-card transition-colors duration-300 group-hover:bg-navy-900 group-hover:text-white">
                   <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                     <path d={icons[item.slug]} />
                   </svg>

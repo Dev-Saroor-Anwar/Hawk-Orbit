@@ -63,7 +63,7 @@ export default async function Page() {
           ].map((item) => (
             <div
               key={item.label}
-              className={`relative overflow-hidden rounded-2xl bg-paper p-8 transition duration-300 before:absolute before:inset-x-0 before:top-0 before:h-1.5 hover:-translate-y-1 hover:shadow-xl hover:shadow-navy-900/10 sm:p-10 ${item.accent}`}
+              className={`relative overflow-hidden rounded-2xl bg-paper p-8 transition duration-300 before:absolute before:inset-x-0 before:top-0 before:h-1.5 hover:-translate-y-1 shadow-card hover:shadow-card-hover sm:p-10 ${item.accent}`}
             >
               <h2 className="font-display text-2xl font-extrabold text-navy-900">{item.label}</h2>
               <p className="mt-4 text-xl leading-relaxed text-ink">{item.text}</p>
@@ -96,7 +96,7 @@ export default async function Page() {
             {about.approach.map((item, index) => (
               <li
                 key={item.title}
-                className="group rounded-2xl border border-navy-900/10 bg-paper p-7 transition duration-300 hover:-translate-y-1 hover:border-navy-900/25 hover:shadow-xl hover:shadow-navy-900/10"
+                className="group rounded-2xl border border-navy-900/10 bg-paper p-7 transition duration-300 hover:-translate-y-1 hover:border-navy-900/25 shadow-card hover:shadow-card-hover"
               >
                 <span className="inline-flex size-10 items-center justify-center rounded-full bg-sky-100 font-display font-extrabold text-navy-900 transition-colors group-hover:bg-navy-900 group-hover:text-white">
                   {index + 1}

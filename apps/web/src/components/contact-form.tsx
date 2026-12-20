@@ -41,7 +41,7 @@ export function ContactForm() {
 
   if (status.state === "sent") {
     return (
-      <div role="status" className="rounded-3xl bg-white p-8 text-center shadow-xl shadow-navy-900/5 ring-1 ring-navy-900/10 sm:p-10">
+      <div role="status" className="rounded-3xl bg-white p-8 text-center shadow-panel ring-1 ring-navy-900/10 sm:p-10">
         <span className="mx-auto inline-flex size-14 items-center justify-center rounded-full bg-sky-100 text-navy-900">
           <svg aria-hidden="true" viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="m5 12 5 5L20 7" />
@@ -63,7 +63,7 @@ export function ContactForm() {
       ref={formRef}
       onSubmit={submit}
       aria-labelledby={`${id}-title`}
-      className="relative grid gap-5 rounded-3xl bg-white p-6 shadow-xl shadow-navy-900/5 ring-1 ring-navy-900/10 sm:p-8"
+      className="relative grid gap-5 rounded-3xl bg-white p-6 shadow-panel ring-1 ring-navy-900/10 sm:p-8"
     >
       <div>
         <h2 id={`${id}-title`} className="font-display text-2xl font-extrabold text-navy-900">

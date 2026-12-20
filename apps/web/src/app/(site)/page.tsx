@@ -31,7 +31,7 @@ import { getTeam } from "@/lib/team";
 
 /** A white card that lifts on hover. */
 const card =
-  "rounded-2xl border border-navy-900/10 bg-paper p-7 transition duration-300 hover:-translate-y-1 hover:border-navy-900/25 hover:shadow-xl hover:shadow-navy-900/10"
+  "rounded-2xl border border-navy-900/10 bg-paper p-7 transition duration-300 hover:-translate-y-1 hover:border-navy-900/25 shadow-card hover:shadow-card-hover"
 export const metadata: Metadata = pageMetadata({ description: siteDescription, path: "/" });
 
 export default async function Home() {
@@ -194,7 +194,7 @@ export default async function Home() {
                     <Link
                       href={photo.album ? `/gallery/albums/${photo.album.slug}` : "/gallery"}
                       aria-label={`${photo.caption || photoAlt(photo)}: open in the gallery`}
-                      className={`group block overflow-hidden rounded-2xl bg-sky-100 transition duration-300 hover:shadow-xl active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${index === 0 ? "aspect-square h-full" : "aspect-square"}`}
+                      className={`group block overflow-hidden rounded-2xl bg-sky-100 shadow-photo transition duration-300 hover:shadow-card-hover active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${index === 0 ? "aspect-square h-full" : "aspect-square"}`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img

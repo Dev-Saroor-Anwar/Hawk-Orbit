@@ -18,7 +18,7 @@ export const metadata: Metadata = pageMetadata({
 });
 
 const card =
-  "rounded-2xl border border-navy-900/10 bg-paper p-6 transition duration-300 hover:-translate-y-1 hover:border-navy-900/25 hover:shadow-xl hover:shadow-navy-900/10";
+  "rounded-2xl border border-navy-900/10 bg-paper p-6 transition duration-300 hover:-translate-y-1 hover:border-navy-900/25 shadow-card hover:shadow-card-hover";
 
 export default function Page() {
   return (
@@ -61,7 +61,7 @@ export default function Page() {
                 </dd>
               </div>
             </dl>
-            <div className="rounded-2xl bg-navy-900 p-6 text-white">
+            <div className="rounded-2xl bg-navy-900 p-6 text-white shadow-photo">
               <h2 className="font-display text-lg font-extrabold">Want to join or partner with us?</h2>
               <p className="mt-2 text-white/75">
                 Students, volunteers, mentors and partners each have a short application form.
