@@ -23,7 +23,7 @@ export default function Page() {
         <Container className="py-16 sm:py-20">
           <dl className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {site.email ? (
-              <div className="rounded-2xl border border-navy-900/10 p-7">
+              <div className="rounded-2xl border border-navy-900/10 p-7 transition duration-300 hover:-translate-y-1 hover:border-navy-900/25 hover:shadow-xl hover:shadow-navy-900/10">
                 <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">Email</dt>
                 <dd className="mt-3">
                   <a
@@ -36,7 +36,7 @@ export default function Page() {
               </div>
             ) : null}
             {site.phone ? (
-              <div className="rounded-2xl border border-navy-900/10 p-7">
+              <div className="rounded-2xl border border-navy-900/10 p-7 transition duration-300 hover:-translate-y-1 hover:border-navy-900/25 hover:shadow-xl hover:shadow-navy-900/10">
                 <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">Phone</dt>
                 <dd className="mt-3">
                   <a href={site.phoneHref} className="font-display text-xl font-extrabold text-navy-900 hover:text-sky-600">
@@ -45,7 +45,7 @@ export default function Page() {
                 </dd>
               </div>
             ) : null}
-            <div className="rounded-2xl border border-navy-900/10 p-7">
+            <div className="rounded-2xl border border-navy-900/10 p-7 transition duration-300 hover:-translate-y-1 hover:border-navy-900/25 hover:shadow-xl hover:shadow-navy-900/10">
               <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">Follow us</dt>
               <dd className="mt-3">
                 <SocialLinks />

@@ -31,13 +31,13 @@ export function TeamSection({
 
   return (
     <section className={className}>
-      <Container className="py-20 lg:py-24">
+      <Container className="py-14 lg:py-16">
         <SectionHeading eyebrow={eyebrow} title={title} intro={intro} />
         <ul className="mt-12 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
           {members.map((member) => {
             const photo = mediaUrl(member.photo_url);
             return (
-              <li key={member.id}>
+              <li key={member.id} className="group">
                 <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-sky-100">
                   {photo ? (
                     <Image
@@ -46,7 +46,7 @@ export function TeamSection({
                       fill
                       unoptimized
                       sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
-                      className="object-cover"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                   ) : (
                     <div

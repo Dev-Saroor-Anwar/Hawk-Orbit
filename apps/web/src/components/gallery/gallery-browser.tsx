@@ -24,7 +24,7 @@ export function GalleryBrowser({ photos, categories }: { photos: GalleryPhoto[];
               type="button"
               aria-pressed={active === category.slug}
               onClick={() => setActive(category.slug)}
-              className="min-h-11 rounded-full border border-navy-900/15 px-4 text-sm font-medium text-ink-muted transition-colors hover:border-navy-900 hover:text-navy-900 aria-pressed:border-navy-900 aria-pressed:bg-navy-900 aria-pressed:text-white"
+              className="min-h-11 rounded-full border border-navy-900/15 px-4 text-sm font-medium text-ink-muted transition hover:border-navy-900 hover:text-navy-900 active:scale-95 aria-pressed:border-navy-900 aria-pressed:bg-navy-900 aria-pressed:text-white"
             >
               {category.name} <span className="opacity-70">{category.photo_count}</span>
             </button>
@@ -48,7 +48,7 @@ export function GalleryBrowser({ photos, categories }: { photos: GalleryPhoto[];
                     opener.current = event.currentTarget;
                     setOpenIndex(index);
                   }}
-                  className="group block w-full overflow-hidden rounded-2xl bg-sky-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+                  className="group block w-full overflow-hidden rounded-2xl bg-sky-100 transition duration-300 hover:shadow-xl active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
                   aria-label={`Open photo: ${photo.caption || photoAlt(photo)}`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
