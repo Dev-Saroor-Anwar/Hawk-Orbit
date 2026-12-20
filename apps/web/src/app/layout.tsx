@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Archivo, Inter } from "next/font/google";
 
 import { site } from "@/content/site";
+import { siteDescription, siteUrl } from "@/lib/seo";
 
 import "./globals.css";
 
@@ -9,19 +10,23 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], weight: ["700", "800", "900"] });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(siteUrl),
   title: {
     default: `${site.name} | ${site.tagline}`,
     template: `%s | ${site.name}`,
   },
-  description: site.description,
+  description: siteDescription,
+  applicationName: site.name,
+  // The share image comes from app/opengraph-image.tsx.
   openGraph: {
     type: "website",
     siteName: site.name,
-    title: site.name,
-    description: site.description,
-    images: [{ url: "/brand/hawk-orbit-logo.png", width: 640, height: 312, alt: site.name }],
+    locale: "en_IN",
+    title: `${site.name} | ${site.tagline}`,
+    description: siteDescription,
   },
+  twitter: { card: "summary_large_image" },
+  formatDetection: { telephone: false, email: false, address: false },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
