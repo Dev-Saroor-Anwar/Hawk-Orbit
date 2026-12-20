@@ -1,9 +1,12 @@
+import { JsonLd } from "@/components/json-ld";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { siteJsonLd } from "@/lib/seo";
 
 export default function SiteLayout({ children }: LayoutProps<"/">) {
   return (
     <>
+      <JsonLd data={siteJsonLd()} />
       <a
         href="#main"
         className="sr-only z-50 rounded-full bg-navy-900 px-4 py-2 text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
