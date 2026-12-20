@@ -81,12 +81,14 @@ Uploaded images are checked, resized and saved as WebP under `apps/api/uploads/`
 
 Each button on the Get Involved page opens a short form for that kind of application. Submitted applications are saved in the admin panel and emailed to `APPLICATIONS_EMAIL`, with the applicant as the reply-to address, so pressing Reply answers them directly.
 
-To send email from a Gmail account, set these in `apps/api/.env`:
+Email can go out through **Brevo** (used first when its key is set) or any **SMTP** server. Set these in `apps/api/.env`:
 
-1. Turn on 2-step verification for the Gmail account, then create an app password at https://myaccount.google.com/apppasswords.
-2. Set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USERNAME` to the Gmail address, `SMTP_PASSWORD` to the 16-letter app password, and `APPLICATIONS_EMAIL` to the inbox that should receive applications.
+- `APPLICATIONS_EMAIL`: the inbox that receives applications.
+- `MAIL_FROM`: the sender address. With Brevo it must be a verified sender in your Brevo account (Senders, Domains & Dedicated IPs > Senders). `MAIL_FROM_NAME` sets the sender name.
+- Brevo: `BREVO_API_KEY`, created under SMTP & API > API Keys.
+- Or SMTP: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`. For Gmail, turn on 2-step verification, create an app password at https://myaccount.google.com/apppasswords and use `smtp.gmail.com` on port 587.
 
-If `SMTP_HOST` is empty, applications are still saved and shown in the admin panel, just not emailed.
+If neither is set, applications are still saved and shown in the admin panel, just not emailed.
 
 ## SEO
 
