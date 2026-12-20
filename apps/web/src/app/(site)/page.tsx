@@ -119,12 +119,12 @@ export default async function Home() {
               <li key={item.title} className={`${card} group relative overflow-hidden`}>
                 <span
                   aria-hidden="true"
-                  className="absolute -top-4 right-3 font-display text-7xl font-black text-sky-100 transition-colors duration-300 group-hover:text-sky-500/25"
+                  className="absolute top-5 right-5 font-display text-7xl leading-none font-black text-sky-500/30 transition-colors duration-300 group-hover:text-sky-500/50"
                 >
                   0{index + 1}
                 </span>
                 <span aria-hidden="true" className="relative block h-1 w-10 rounded-full bg-sky-500 transition-all duration-300 group-hover:w-16" />
-                <h3 className="relative mt-12 font-display text-lg font-extrabold text-navy-900">{item.title}</h3>
+                <h3 className="relative mt-16 font-display text-lg font-extrabold text-navy-900">{item.title}</h3>
                 <p className="relative mt-3 leading-relaxed text-ink-muted">{item.body}</p>
               </li>
             ))}
