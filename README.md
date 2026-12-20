@@ -99,6 +99,44 @@ If neither is set, applications are still saved and shown in the admin panel, ju
 
 **Before going live**, set `NEXT_PUBLIC_SITE_URL` to the real address (for example `https://hawkorbit.org`). Canonical links, the sitemap and share tags are built from it. Then submit `/sitemap.xml` in Google Search Console.
 
+## Deploying
+
+A setup that fits the free and low tiers: the website on **Vercel**, the API and a **Postgres** database on **Railway** or **Render**, images in **Cloudflare R2**, and emails through **Brevo**.
+
+### 1. Images: Cloudflare R2
+
+1. Create a bucket, for example `hawk-orbit-media`.
+2. Make it public: connect a custom domain such as `media.hawkorbit.org` (best), or turn on the `r2.dev` public URL.
+3. Create an R2 API token with **Object Read & Write** on that bucket. Note the access key id, the secret and the S3 endpoint (`https://<account id>.r2.cloudflarestorage.com`).
+
+### 2. API and database: Railway or Render
+
+1. Create a Postgres database, then a service from this repo with **root directory `apps/api`**. It builds from `apps/api/Dockerfile`, which runs `scripts/start.sh`: database migrations, then the API on `$PORT`.
+2. Set these variables on the API service:
+
+   | Variable | Value |
+   | --- | --- |
+   | `ENVIRONMENT` | `production` |
+   | `DATABASE_URL` | The database's connection URL, pasted as it is. `postgres://` and `postgresql://` are converted for the API. |
+   | `SECRET_KEY` | A long random value: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+   | `CORS_ORIGINS` | `["https://hawkorbit.org"]`, the website's address |
+   | `COOKIE_SECURE` | `true` |
+   | `COOKIE_SAMESITE` | `lax` if the website and API share a domain (`hawkorbit.org` and `api.hawkorbit.org`), otherwise `none` |
+   | `MEDIA_STORAGE` | `s3` |
+   | `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_PUBLIC_URL` | From step 1 |
+   | `BREVO_API_KEY`, `MAIL_FROM`, `APPLICATIONS_EMAIL` | See [Application emails](#application-emails) |
+
+   The API refuses to start with unsafe settings, such as the default `SECRET_KEY` in production, and says which one to fix.
+3. Create the first admin from the service's shell: `uv run python -m app.cli create-admin`.
+
+### 3. Website: Vercel
+
+Import the repo with **root directory `apps/web`** and set `NEXT_PUBLIC_API_URL` to the API's address and `NEXT_PUBLIC_SITE_URL` to the website's address.
+
+### Admin sign-in across domains
+
+The admin panel signs in with a cookie set by the API. Browsers send it most reliably when the website and API share a domain, such as `hawkorbit.org` and `api.hawkorbit.org`; use `COOKIE_SAMESITE=lax` then. If they are on different domains, such as `hawk-orbit.vercel.app` and `hawk-orbit.up.railway.app`, use `COOKIE_SAMESITE=none` with `COOKIE_SECURE=true`. Some browsers with strict privacy settings, such as Safari, block those cross-site cookies, so a shared custom domain is the dependable choice.
+
 ## Backend layout
 
 ```
