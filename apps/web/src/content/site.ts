@@ -1,3 +1,5 @@
+import type { ApplicationKind } from "./applications";
+
 // Static content for the first build. These values move to the FastAPI
 // backend and admin panel later, so keep the shapes simple and serialisable.
 
@@ -86,7 +88,7 @@ export const impactStats = [
   { value: "6", label: "Digital skills covered" },
 ];
 
-export const involvement = [
+export const involvement: { slug: ApplicationKind; title: string; body: string; cta: string }[] = [
   {
     slug: "student",
     title: "Join as a Student",
