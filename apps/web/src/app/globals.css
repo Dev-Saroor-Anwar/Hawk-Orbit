@@ -18,6 +18,9 @@
   --animate-wave: wave-flow 16s linear infinite;
   --animate-wave-mid: wave-flow 21s linear infinite reverse;
   --animate-wave-slow: wave-flow 30s linear infinite;
+  --animate-sway: sway 9s ease-in-out infinite;
+  --animate-sway-mid: sway 11s ease-in-out -3s infinite reverse;
+  --animate-sway-slow: sway 14s ease-in-out -6s infinite;
   --animate-drift: drift 18s ease-in-out infinite;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -69,6 +72,23 @@ html {
 
 .wave-layer {
   transform-box: fill-box;
+  will-change: transform;
+}
+
+/* Leans a shape left and right and lifts it a little, pinned to its bottom edge. */
+@keyframes sway {
+  0%,
+  100% {
+    transform: skewX(-5deg) scaleY(0.94);
+  }
+  50% {
+    transform: skewX(5deg) scaleY(1.06);
+  }
+}
+
+.sway-layer {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
   will-change: transform;
 }
 
