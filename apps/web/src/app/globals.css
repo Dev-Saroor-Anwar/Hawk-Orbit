@@ -15,6 +15,8 @@
 
   --animate-float: float 7s ease-in-out infinite;
   --animate-twinkle: twinkle 4s ease-in-out infinite;
+  --animate-wave: wave-flow 16s linear infinite;
+  --animate-wave-slow: wave-flow 26s linear infinite reverse;
   --animate-drift: drift 18s ease-in-out infinite;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -55,6 +57,18 @@ html {
   50% {
     transform: translate3d(12px, -10px, 0) rotate(2deg);
   }
+}
+
+/* Slides a two-period wave left by one period, so the loop has no visible jump. */
+@keyframes wave-flow {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.wave-layer {
+  transform-box: fill-box;
+  will-change: transform;
 }
 
 @keyframes dialog-in {
