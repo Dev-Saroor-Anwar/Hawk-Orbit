@@ -1,15 +1,18 @@
 // One period of a smooth wave, 1440 wide, that joins up with itself. Two periods side by
 // side are slid left by one period on a loop, so the wave appears to flow without a seam.
-function wavePath(top: number, bottom: number) {
+function wavePath(top: number, bottom: number, base = 80) {
   const mid = (top + bottom) / 2;
   const period = (x: number) =>
     `C ${x + 240} ${bottom} ${x + 480} ${bottom} ${x + 720} ${mid} C ${x + 960} ${top} ${x + 1200} ${top} ${x + 1440} ${mid}`;
-  return `M0 ${mid} ${period(0)} ${period(1440)} L2880 80 L0 80 Z`;
+  return `M0 ${mid} ${period(0)} ${period(1440)} L2880 ${base} L0 ${base} Z`;
 }
 
 const flowingWave = {
-  front: wavePath(20, 76),
-  back: wavePath(6, 64),
+  front: wavePath(26, 76),
+  // The blue layers stop just short of the bottom edge, hidden under the front wave,
+  // so none of their colour bleeds into the edge where the next section starts.
+  middle: wavePath(12, 66, 78),
+  back: wavePath(2, 56, 78),
 };
 
 const shapes = {
@@ -39,13 +42,16 @@ export function SectionDivider({
 }) {
   if (shape === "wave") {
     return (
-      <div aria-hidden="true" className={`${from} leading-[0]`}>
+      // Overlaps the next section by a pixel so no hairline shows between them.
+      <div aria-hidden="true" className={`${from} relative z-[1] -mb-px leading-[0]`}>
         <svg
           viewBox="0 0 1440 80"
           preserveAspectRatio="none"
-          className={`block h-10 w-full overflow-hidden sm:h-14 lg:h-20 ${to} ${flip ? "-scale-x-100" : ""}`}
+          className={`block h-14 w-full overflow-hidden sm:h-20 lg:h-28 ${to} ${flip ? "-scale-x-100" : ""}`}
         >
-          <path d={flowingWave.back} fill="currentColor" opacity="0.35" className="wave-layer motion-safe:animate-wave-slow" />
+          {/* Brand-blue waves behind the section's own colour, each moving at its own pace. */}
+          <path d={flowingWave.back} className="wave-layer fill-sky-300/60 motion-safe:animate-wave-slow" />
+          <path d={flowingWave.middle} className="wave-layer fill-sky-500/45 motion-safe:animate-wave-mid" />
           <path d={flowingWave.front} fill="currentColor" className="wave-layer motion-safe:animate-wave" />
         </svg>
       </div>
