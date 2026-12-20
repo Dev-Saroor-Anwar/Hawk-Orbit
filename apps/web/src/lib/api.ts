@@ -105,7 +105,7 @@ export type SiteImageSlot = {
 
 export type Application = {
   id: number;
-  kind: "student" | "volunteer" | "mentor" | "partner";
+  kind: "student" | "volunteer" | "mentor" | "partner" | "contact";
   kind_label: string;
   name: string;
   email: string;

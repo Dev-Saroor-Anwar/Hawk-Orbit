@@ -13,6 +13,7 @@ const filters = [
   { label: "Volunteers", value: "volunteer" },
   { label: "Mentors", value: "mentor" },
   { label: "Partners", value: "partner" },
+  { label: "Contact messages", value: "contact" },
 ];
 
 function sentOn(value: string) {
@@ -72,7 +73,7 @@ export function ApplicationList() {
     try {
       await adminApi.deleteApplication(item.id);
       setItems((current) => current?.filter((i) => i.id !== item.id) ?? null);
-      setNotice(`${item.name}'s application was deleted.`);
+      setNotice(`${item.name}'s ${item.kind === "contact" ? "message" : "application"} was deleted.`);
       setConfirmId(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete this application.");
@@ -85,9 +86,9 @@ export function ApplicationList() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <h1 className="font-display text-3xl font-extrabold text-navy-900">Applications</h1>
+      <h1 className="font-display text-3xl font-extrabold text-navy-900">Applications and messages</h1>
       <p className="mt-1 text-ink-muted">
-        People who applied from the Get Involved page. New applications are also emailed to the team when email is set up.
+        Applications from the Get Involved page and messages from the Contact page. New ones are also emailed to the team when email is set up.
       </p>
 
       <div role="group" aria-label="Show applications from" className="mt-6 flex flex-wrap gap-2">
@@ -108,7 +109,7 @@ export function ApplicationList() {
         {notice ? <p className="rounded-lg bg-white px-4 py-3 text-sm text-ink ring-1 ring-navy-900/10">{notice}</p> : null}
         {items && items.length > 0 ? (
           <p className="text-sm text-ink-muted">
-            {items.length} {items.length === 1 ? "application" : "applications"}, {unread} unread
+            {items.length} {items.length === 1 ? "entry" : "entries"}, {unread} unread
           </p>
         ) : null}
       </div>
@@ -126,8 +127,8 @@ export function ApplicationList() {
 
       {items?.length === 0 ? (
         <div className="mt-6 rounded-2xl border border-dashed border-navy-900/20 bg-white p-10 text-center">
-          <h2 className="font-display text-xl font-extrabold text-navy-900">No applications yet</h2>
-          <p className="mt-2 text-ink-muted">When someone applies from the Get Involved page, it will show up here.</p>
+          <h2 className="font-display text-xl font-extrabold text-navy-900">Nothing here yet</h2>
+          <p className="mt-2 text-ink-muted">When someone applies or sends a message from the website, it will show up here.</p>
         </div>
       ) : null}
 
@@ -187,7 +188,7 @@ export function ApplicationList() {
                 <div className="mt-4 flex flex-wrap items-center gap-2">
                   {confirming ? (
                     <>
-                      <span className="text-sm text-ink">Delete this application? This can&apos;t be undone.</span>
+                      <span className="text-sm text-ink">Delete this? It can&apos;t be undone.</span>
                       <DangerButton type="button" onClick={() => remove(item)} disabled={busy}>
                         {busy ? "Deleting…" : "Delete"}
                       </DangerButton>
@@ -198,7 +199,7 @@ export function ApplicationList() {
                   ) : (
                     <>
                       <a
-                        href={`mailto:${item.email}?subject=${encodeURIComponent(`Your ${item.kind_label.toLowerCase()} application to Hawk Orbit`)}`}
+                        href={`mailto:${item.email}?subject=${encodeURIComponent(item.kind === "contact" ? "Re: your message to Hawk Orbit" : `Your ${item.kind_label.toLowerCase()} application to Hawk Orbit`)}`}
                         className="inline-flex min-h-11 items-center rounded-full bg-navy-900 px-5 text-sm font-semibold text-white hover:bg-navy-800"
                       >
                         Reply by email
@@ -206,7 +207,7 @@ export function ApplicationList() {
                       <SecondaryButton type="button" onClick={() => toggleRead(item)} disabled={busy}>
                         {item.is_read ? "Mark as unread" : "Mark as read"}
                       </SecondaryButton>
-                      <SecondaryButton type="button" onClick={() => setConfirmId(item.id)} aria-label={`Delete ${item.name}'s application`}>
+                      <SecondaryButton type="button" onClick={() => setConfirmId(item.id)} aria-label={`Delete ${item.name}'s ${item.kind === "contact" ? "message" : "application"}`}>
                         Delete
                       </SecondaryButton>
                     </>

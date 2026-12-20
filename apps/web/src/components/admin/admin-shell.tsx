@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { adminApi, ApiError, type Admin } from "@/lib/admin-api";
 
 const sections = [
-  { label: "Applications", href: "/admin/applications" },
+  { label: "Applications & messages", href: "/admin/applications" },
   { label: "Site images", href: "/admin/site-images" },
   { label: "Gallery", href: "/admin/gallery" },
   { label: "Albums", href: "/admin/albums" },
