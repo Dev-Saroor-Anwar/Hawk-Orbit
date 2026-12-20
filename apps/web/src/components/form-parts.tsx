@@ -5,7 +5,7 @@ import { API_URL } from "@/lib/api";
 /** Shared pieces of the public forms: application dialogs and the contact form. */
 
 export const inputClass =
-  "block w-full rounded-xl border border-navy-900/20 bg-white px-4 py-3 text-ink outline-none transition placeholder:text-ink-muted/60 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/20";
+  "block w-full rounded-xl border border-navy-900/20 bg-white px-4 py-3 text-ink shadow-input outline-none transition placeholder:text-ink-muted/60 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/20";
 
 export function Field({
   id,

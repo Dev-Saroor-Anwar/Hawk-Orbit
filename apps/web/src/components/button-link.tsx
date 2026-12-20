@@ -2,10 +2,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 const styles = {
-  primary: "bg-navy-900 text-white shadow-navy-900/25 hover:bg-navy-800 hover:shadow-lg active:bg-navy-950",
+  primary: "bg-navy-900 text-white shadow-button hover:bg-navy-800 hover:shadow-button-hover active:bg-navy-950 active:shadow-card",
   secondary:
-    "border border-navy-900/25 bg-paper text-navy-900 shadow-navy-900/10 hover:border-navy-900 hover:bg-sky-50 hover:shadow-lg active:bg-sky-100",
-  light: "bg-white text-navy-900 shadow-navy-950/30 hover:bg-sky-50 hover:shadow-lg active:bg-sky-100",
+    "border border-navy-900/25 bg-paper text-navy-900 shadow-card hover:border-navy-900 hover:bg-sky-50 hover:shadow-card-hover active:bg-sky-100 active:shadow-card",
+  light: "bg-white text-navy-900 shadow-photo hover:bg-sky-50 hover:shadow-button-hover active:bg-sky-100",
   ghostLight: "border border-white/40 text-white hover:border-white hover:bg-white/10 active:bg-white/20",
 };
 

@@ -59,7 +59,7 @@ export function SiteFooter() {
 
       <Container className="relative grid gap-12 py-16 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.2fr] lg:py-20">
         <div className="max-w-sm">
-          <Link href="/" aria-label="Hawk Orbit home" className="inline-block rounded-2xl bg-paper px-4 py-3 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-sky-500/20">
+          <Link href="/" aria-label="Hawk Orbit home" className="inline-block rounded-2xl bg-paper px-4 py-3 transition shadow-photo hover:-translate-y-0.5 hover:shadow-button-hover">
             <Image src="/brand/hawk-orbit-logo.png" alt="Hawk Orbit" width={640} height={312} className="h-10 w-auto" />
           </Link>
           <p className="mt-6 font-display text-xl leading-snug font-extrabold text-white">{site.centralMessage}</p>
@@ -105,7 +105,7 @@ export function SiteFooter() {
           </ul>
           <Link
             href="/contact"
-            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-navy-900 transition hover:-translate-y-0.5 hover:bg-sky-50 hover:shadow-lg active:translate-y-0 active:scale-[0.97]"
+            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-navy-900 shadow-photo transition hover:-translate-y-0.5 hover:bg-sky-50 hover:shadow-button-hover active:translate-y-0 active:scale-[0.97]"
           >
             Send us a message <span aria-hidden="true">→</span>
           </Link>
