@@ -115,7 +115,7 @@ export function courseJsonLd(): JsonLd {
     "@type": "Course",
     name: foundingBatch.title,
     description: foundingBatch.summary,
-    url: absoluteUrl("/programmes"),
+    url: absoluteUrl("/our-work#programmes"),
     provider: { "@id": organizationId, "@type": "EducationalOrganization", name: site.name, url: absoluteUrl("/") },
     inLanguage: "en-IN",
     teaches: foundingBatch.topics,
