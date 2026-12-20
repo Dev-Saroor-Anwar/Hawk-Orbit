@@ -3,6 +3,8 @@ import Link from "next/link";
 
 import { ButtonLink } from "@/components/button-link";
 import { Container } from "@/components/container";
+import { FloatingDots } from "@/components/floating-dots";
+import { LogoWatermark } from "@/components/logo-watermark";
 import { OrbitRings } from "@/components/orbit-rings";
 import { PhotoPlaceholder } from "@/components/photo-placeholder";
 import { SectionDivider } from "@/components/section-divider";
@@ -46,7 +48,9 @@ export default async function Home() {
     <>
       {/* 1. Hero */}
       <section className="relative overflow-hidden">
-        <OrbitRings className="-top-48 -left-56 size-[38rem] opacity-70" />
+        <OrbitRings className="-top-48 -left-56 size-[38rem]" />
+        <LogoWatermark className="top-1/2 left-[28%] w-[46rem] -translate-y-1/2" />
+        <FloatingDots />
         <Container className="relative grid items-center gap-10 pt-8 pb-14 sm:pt-12 sm:pb-16 lg:grid-cols-[1.05fr_1fr] lg:pt-14 lg:pb-20">
           <div>
             <p className="text-sm font-semibold tracking-wide text-sky-600 uppercase">Education without barriers</p>
@@ -74,8 +78,9 @@ export default async function Home() {
       <SectionDivider from="bg-paper" to="text-sand" shape="wave" />
 
       {/* 2 and 3. About and mission */}
-      <section className="bg-sand">
-        <Container className="grid gap-12 py-20 lg:grid-cols-2 lg:py-24">
+      <section className="relative overflow-hidden bg-sand">
+        <LogoWatermark className="-bottom-16 -left-24 w-[36rem]" />
+        <Container className="relative grid gap-12 py-14 lg:grid-cols-2 lg:py-16">
           <SectionHeading
             eyebrow="About Hawk Orbit"
             title="Financial circumstances should never decide who gets to learn."
@@ -132,6 +137,8 @@ export default async function Home() {
       {/* 5. Founding Batch 2026 */}
       <section className="relative overflow-hidden bg-navy-900 text-white">
         <OrbitRings tone="light" className="-right-64 -bottom-72 size-[44rem]" />
+        <LogoWatermark on="dark" className="-bottom-10 -left-16 w-[40rem]" />
+        <FloatingDots on="dark" />
         <Container className="relative grid gap-12 py-14 lg:grid-cols-2 lg:py-16">
           <div>
             <SectionHeading eyebrow={foundingBatch.batch} title={foundingBatch.title} intro={foundingBatch.summary} light />
@@ -288,6 +295,8 @@ export default async function Home() {
       {/* Closing message */}
       <section className="relative overflow-hidden bg-navy-900">
         <OrbitRings tone="light" className="-top-80 -left-40 size-[40rem]" />
+        <LogoWatermark on="dark" className="top-1/2 -right-10 w-[34rem] -translate-y-1/2" />
+        <FloatingDots on="dark" />
         <Container className="relative flex flex-col items-start gap-8 py-16 lg:flex-row lg:items-center lg:justify-between">
           <p className="max-w-3xl font-display text-3xl leading-tight font-extrabold text-white sm:text-4xl">
             {site.centralMessage}
