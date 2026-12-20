@@ -2,7 +2,6 @@
 
 import io
 import uuid
-from pathlib import Path
 
 from fastapi import HTTPException, UploadFile, status
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -14,6 +13,7 @@ from app.constants import (
     DEFAULT_IMAGE_MAX_SIZE,
     IMAGE_WEBP_QUALITY,
 )
+from app.services.storage import get_storage
 
 Crop = tuple[float, float, float, float]
 
@@ -47,15 +47,17 @@ async def load_image(upload: UploadFile) -> Image.Image:
     return image
 
 
-def open_media(relative: str) -> Image.Image:
-    """Open an image already saved in the media folder."""
-    media_dir = get_settings().media_dir.resolve()
-    target = (media_dir / relative).resolve()
-    if not target.is_relative_to(media_dir) or not target.is_file():
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Image file not found.")
-    with Image.open(target) as image:
-        image.load()
-        return image.copy()
+def open_media(relative: str, missing: str = "Image file not found.") -> Image.Image:
+    """Open an image already saved in media storage."""
+    data = get_storage().read(relative)
+    if data is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=missing)
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            image.load()
+            return image.copy()
+    except (UnidentifiedImageError, OSError):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=missing) from None
 
 
 # Clockwise turns, as the admin panel names them.
@@ -123,11 +125,11 @@ def write_webp(image: Image.Image, folder: str, max_size: int) -> tuple[str, int
     """Save a resized WebP copy of ``image``. Returns its relative path, width and height."""
     copy = image.copy()
     copy.thumbnail((max_size, max_size))
-    relative = Path(folder) / f"{uuid.uuid4().hex}.webp"
-    target = get_settings().media_dir / relative
-    target.parent.mkdir(parents=True, exist_ok=True)
-    copy.save(target, "WEBP", quality=IMAGE_WEBP_QUALITY, method=4)
-    return relative.as_posix(), copy.width, copy.height
+    relative = f"{folder.strip('/')}/{uuid.uuid4().hex}.webp"
+    buffer = io.BytesIO()
+    copy.save(buffer, "WEBP", quality=IMAGE_WEBP_QUALITY, method=4)
+    get_storage().save(relative, buffer.getvalue(), "image/webp")
+    return relative, copy.width, copy.height
 
 
 async def save_image(
@@ -135,7 +137,7 @@ async def save_image(
 ) -> str:
     """Validate an uploaded image, resize it and save it as WebP.
 
-    Returns the path relative to the media folder, e.g. ``team/3f2c….webp``.
+    Returns the path relative to the media root, e.g. ``team/3f2c….webp``.
     """
     image = await load_image(upload)
     path, _, _ = write_webp(image, folder, max_size)
@@ -143,15 +145,12 @@ async def save_image(
 
 
 def delete_media(relative: str | None) -> None:
-    if not relative:
-        return
-    media_dir = get_settings().media_dir.resolve()
-    target = (media_dir / relative).resolve()
-    if target.is_relative_to(media_dir) and target.is_file():
-        target.unlink()
+    if relative:
+        get_storage().delete(relative)
 
 
 def media_url(relative: str | None) -> str | None:
+    """The address of a stored file: ``/media/…`` locally, or a full bucket URL."""
     if not relative:
         return None
-    return f"{get_settings().media_url_prefix}/{relative}"
+    return get_storage().url(relative)

@@ -5,7 +5,6 @@ from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings
 from app.constants import SITE_IMAGE_FOLDER, SITE_IMAGE_MAX_SIZE, SITE_IMAGE_SLOTS
 from app.models import GalleryPhoto, SiteImage
 from app.schemas.site_image import SiteImageOut, SiteImageSlotOut
@@ -69,14 +68,7 @@ async def _open_gallery_image(session: AsyncSession, photo_id: int) -> tuple[Ima
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Gallery photo not found."
         )
-    path = get_settings().media_dir / photo.image_path
-    try:
-        with Image.open(path) as source:
-            image = source.copy()
-    except OSError:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="That gallery photo's file is missing."
-        ) from None
+    image = open_media(photo.image_path, missing="That gallery photo's file is missing.")
     return image, photo.alt_text or photo.caption
 
 
