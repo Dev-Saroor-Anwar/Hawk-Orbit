@@ -5,6 +5,8 @@ import { Suspense } from "react";
 
 import { Container } from "@/components/container";
 import { JsonLd } from "@/components/json-ld";
+import { OrbitRings } from "@/components/orbit-rings";
+import { SectionDivider } from "@/components/section-divider";
 import { GalleryBrowser } from "@/components/gallery/gallery-browser";
 import { formatDate, mediaUrl, photoAlt } from "@/lib/api";
 import { getGalleryAlbum } from "@/lib/gallery";
@@ -50,8 +52,9 @@ async function Album({ params }: { params: Promise<{ slug: string }> }) {
     <>
       <JsonLd data={jsonLd} />
       <JsonLd data={breadcrumbJsonLd([{ name: "Gallery", path: "/gallery" }, { name: album.title, path }])} />
-      <section className="border-b border-navy-900/10 bg-sky-50">
-        <Container className="py-16 sm:py-24">
+      <section className="relative overflow-hidden bg-sky-50">
+        <OrbitRings className="-top-40 -right-48 size-[34rem]" />
+        <Container className="relative py-14 sm:py-20">
           <Link href="/gallery" className="text-sm font-semibold text-sky-600 hover:text-navy-900">
             ← Gallery
           </Link>
@@ -64,8 +67,9 @@ async function Album({ params }: { params: Promise<{ slug: string }> }) {
           ) : null}
         </Container>
       </section>
+      <SectionDivider from="bg-sky-50" to="text-paper" shape="arc" />
       <section>
-        <Container className="py-16 sm:py-20">
+        <Container className="py-12 sm:py-16">
           <GalleryBrowser photos={album.photos} categories={[]} />
         </Container>
       </section>
