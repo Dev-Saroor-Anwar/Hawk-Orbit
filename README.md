@@ -69,12 +69,24 @@ Home, About Us, Our Work, Programmes, Gallery, Get Involved and Contact, plus an
 
 Sign in at `/admin`. Admins can manage:
 
+- **Applications**: everyone who applied from the Get Involved page as a student, volunteer, mentor or partner, with their answers. Filter by type, mark as read, reply by email or delete.
 - **Site images**: the fixed image spots on the website, such as the three homepage hero images and the Founding Batch 2026 images. Each spot shows its shape, takes an upload or a photo picked from the gallery, and has its own alt text. A new upload opens an editor set to the spot's shape so it can be cropped and rotated before saving, and a saved image can be cropped or rotated later. Empty spots show the branded placeholder.
 - **Gallery**: upload a batch of photos at once with a shared category, programme and date, then add captions, alt text and descriptions one by one. Photos can be hidden, or featured on the homepage. A photo's image can be rotated, cropped (free or to a fixed shape) or replaced without losing its details. Categories can be added, renamed and deleted; the eight from the website brief are created by the first gallery migration.
 - **Albums**: group gallery photos into albums, such as one for each day of a programme. Each album has a title, an optional date and description, and a cover photo. Photos can be uploaded straight into an album or added from the gallery. Albums show at the top of the Gallery page, each with its own page.
 - **Team members**: name, optional position, description, photo, display order, and whether they show on the site.
 
 Uploaded images are checked, resized and saved as WebP under `apps/api/uploads/`. Gallery photos get a full-size copy (up to 2000px) and a thumbnail (640px).
+
+## Application emails
+
+Each button on the Get Involved page opens a short form for that kind of application. Submitted applications are saved in the admin panel and emailed to `APPLICATIONS_EMAIL`, with the applicant as the reply-to address, so pressing Reply answers them directly.
+
+To send email from a Gmail account, set these in `apps/api/.env`:
+
+1. Turn on 2-step verification for the Gmail account, then create an app password at https://myaccount.google.com/apppasswords.
+2. Set `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USERNAME` to the Gmail address, `SMTP_PASSWORD` to the 16-letter app password, and `APPLICATIONS_EMAIL` to the inbox that should receive applications.
+
+If `SMTP_HOST` is empty, applications are still saved and shown in the admin panel, just not emailed.
 
 ## SEO
 
