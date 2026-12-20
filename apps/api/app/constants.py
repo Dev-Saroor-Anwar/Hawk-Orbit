@@ -55,6 +55,24 @@ SITE_IMAGE_SLOTS: dict[str, tuple[str, str, str, str]] = {
     ),
 }
 
+# Applications sent from the Get Involved page.
+# slug: label shown in emails and the admin panel
+APPLICATION_KINDS: dict[str, str] = {
+    "student": "Student",
+    "volunteer": "Volunteer",
+    "mentor": "Mentor",
+    "partner": "Partner",
+}
+APPLICATION_KIND_MAX_LENGTH = 20
+PHONE_MAX_LENGTH = 30
+MESSAGE_MAX_LENGTH = 3000
+ANSWER_LABEL_MAX_LENGTH = 80
+ANSWER_MAX_LENGTH = 500
+ANSWERS_MAX_COUNT = 10
+# Each visitor may send this many applications per window, to slow down spam.
+APPLICATION_RATE_LIMIT = 5
+APPLICATION_RATE_WINDOW_SECONDS = 600
+
 # Database constraint names, so Alembic migrations get predictable names
 DB_NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
