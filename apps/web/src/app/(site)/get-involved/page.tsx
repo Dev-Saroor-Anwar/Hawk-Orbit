@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { ButtonLink } from "@/components/button-link";
+import { ApplyDialog } from "@/components/apply-dialog";
 import { Container } from "@/components/container";
 import { PageIntro } from "@/components/page-intro";
 import { involvement, site } from "@/content/site";
@@ -19,11 +19,6 @@ const icons: Record<string, string> = {
   mentor: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0",
   partner: "M8 12l3 3 5-6M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0",
 };
-
-function contactHref(title: string) {
-  if (!site.email) return "/contact";
-  return `mailto:${site.email}?subject=${encodeURIComponent(`${title} | Hawk Orbit`)}`;
-}
 
 export default function Page() {
   return (
@@ -49,9 +44,7 @@ export default function Page() {
                 </span>
                 <h2 className="mt-5 font-display text-2xl font-extrabold text-navy-900">{item.title}</h2>
                 <p className="mt-3 text-lg leading-relaxed text-ink-muted">{item.body}</p>
-                <ButtonLink href={contactHref(item.title)} className="mt-6" arrow>
-                  {item.cta}
-                </ButtonLink>
+                <ApplyDialog kind={item.slug} cta={item.cta} />
               </li>
             ))}
           </ul>
