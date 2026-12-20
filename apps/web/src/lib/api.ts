@@ -117,3 +117,14 @@ export type Application = {
   emailed: boolean;
   created_at: string;
 };
+
+export type VisitInsights = {
+  days: number;
+  total_views: number;
+  total_visitors: number;
+  views_today: number;
+  visitors_today: number;
+  all_time_views: number;
+  daily: { day: string; views: number; visitors: number }[];
+  top_pages: { path: string; views: number }[];
+};

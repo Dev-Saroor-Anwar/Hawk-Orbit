@@ -9,6 +9,7 @@ import {
   type GalleryPhoto,
   type SiteImageSlot,
   type TeamMember,
+  type VisitInsights,
 } from "./api";
 
 export class ApiError extends Error {
@@ -53,6 +54,8 @@ export const adminApi = {
     }),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
   me: () => request<Admin>("/auth/me"),
+
+  visitInsights: (days: number) => request<VisitInsights>(`/admin/visits?days=${days}`),
 
   listApplications: (kind?: string) =>
     request<Application[]>(`/admin/applications${kind ? `?kind=${kind}` : ""}`),
