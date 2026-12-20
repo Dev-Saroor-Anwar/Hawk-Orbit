@@ -28,7 +28,6 @@ export const navLinks = [
   { label: "Home", href: "/" },
   { label: "About Us", href: "/about" },
   { label: "Our Work", href: "/our-work" },
-  { label: "Programmes", href: "/programmes" },
   { label: "Gallery", href: "/gallery" },
   { label: "Get Involved", href: "/get-involved" },
   { label: "Contact", href: "/contact" },
@@ -39,6 +38,40 @@ export const mission =
 
 export const vision =
   "A future where financial circumstances never decide who gets to learn, grow and reach an opportunity.";
+
+// The About Us page, following the sections in the website brief.
+export const about = {
+  whoWeAre: [
+    "Hawk Orbit is an education-focused initiative dedicated to making practical education, digital skills and learning opportunities accessible to individuals who deserve them but cannot afford them.",
+    "We believe that financial circumstances should never become a barrier to education. We create accessible learning environments where people can develop practical skills, discover their potential and gain exposure to opportunities.",
+  ],
+  story: [
+    "Hawk Orbit began with a simple observation: many people with the drive to learn are held back not by ability, but by cost. Practical courses in digital skills are often priced beyond the reach of the people who would benefit from them most.",
+    "We set out to close that gap. In 2026 we ran our first programme, the Digital Skills Foundation Programme, with a Founding Batch of 30 students over four weeks and eight practical sessions. It is the start of a record of work we intend to keep growing, one programme at a time.",
+  ],
+  philosophy: {
+    quote: "Education and opportunities should not be limited by financial circumstances.",
+    body: "Hawk Orbit supports people who deserve access to learning but face financial barriers. There are no rigid or restrictive selection criteria. If you want to learn, there is a place for you.",
+  },
+  approach: [
+    {
+      title: "Practical first",
+      body: "Every session centres on doing. Learners use real tools and work on real tasks, so the skills stay with them.",
+    },
+    {
+      title: "Open to those who need it",
+      body: "No rigid selection criteria. We focus on people for whom cost would otherwise be the barrier.",
+    },
+    {
+      title: "Guided by practitioners",
+      body: "Sessions are run by people who use these skills in their own work, and mentors stay close to learners.",
+    },
+    {
+      title: "Honest about our work",
+      body: "We document what we actually do, with real photographs and plain numbers, and avoid claims we can't support.",
+    },
+  ],
+};
 
 export const whatWeDo = [
   {
@@ -64,6 +97,30 @@ export const foundingBatch = {
   batch: "Founding Batch 2026",
   summary:
     "Our first programme: four weeks of practical, interactive learning in the digital skills that open doors to work and freelancing.",
+  description:
+    "The Digital Skills Foundation Programme brought together our Founding Batch of 30 students for eight practical sessions. Each session paired a short introduction with hands-on work, so learners spent their time trying the tools themselves rather than only listening.",
+  when: "2026",
+  duration: "Four weeks, eight sessions",
+  format: "Practical and interactive learning",
+  objectives: [
+    "Introduce learners to digital skills that are in demand for work and freelancing.",
+    "Let every learner practise each skill hands-on, not only in theory.",
+    "Show the different paths these skills can open, from freelancing to further learning.",
+    "Build the confidence to keep learning after the programme ends.",
+  ],
+  activities: [
+    "Classroom sessions introducing each skill and its tools",
+    "Hands-on workshops and practice exercises",
+    "Student projects applying what was learned",
+    "Presentations of student work to the group",
+    "Guidance on personal branding and freelancing",
+    "A closing session with certificates for the batch",
+  ],
+  outcomes: [
+    "Learners worked with the tools behind social media marketing, design and video editing themselves.",
+    "Students presented their own work and received feedback from mentors and peers.",
+    "The batch explored how to present themselves online and how freelancing works.",
+  ],
   facts: [
     { label: "Weeks", value: "4" },
     { label: "Sessions", value: "8" },
