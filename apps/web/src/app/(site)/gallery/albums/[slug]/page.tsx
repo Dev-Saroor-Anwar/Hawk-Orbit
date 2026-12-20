@@ -4,14 +4,29 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Container } from "@/components/container";
+import { JsonLd } from "@/components/json-ld";
 import { GalleryBrowser } from "@/components/gallery/gallery-browser";
-import { formatDate } from "@/lib/api";
+import { formatDate, mediaUrl, photoAlt } from "@/lib/api";
 import { getGalleryAlbum } from "@/lib/gallery";
+import { absoluteUrl, breadcrumbJsonLd, pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ params }: PageProps<"/gallery/albums/[slug]">): Promise<Metadata> {
   const album = await getGalleryAlbum((await params).slug);
-  if (!album) return { title: "Album not found" };
-  return { title: `${album.title} · Gallery`, description: album.description || undefined };
+  if (!album) return { title: "Album not found", robots: { index: false } };
+  const date = formatDate(album.event_date);
+  const count = `${album.photos.length} ${album.photos.length === 1 ? "photo" : "photos"}`;
+  const description =
+    album.description.slice(0, 155) ||
+    `${count} from ${album.title}${date ? `, ${date}` : ""}, in the Hawk Orbit gallery.`;
+  const cover = album.cover;
+  return pageMetadata({
+    title: `${album.title}: Photo Album`,
+    description,
+    path: `/gallery/albums/${album.slug}`,
+    image: cover
+      ? { url: mediaUrl(cover.image_url) ?? "", width: cover.width, height: cover.height, alt: photoAlt(cover) }
+      : undefined,
+  });
 }
 
 async function Album({ params }: { params: Promise<{ slug: string }> }) {
@@ -20,8 +35,21 @@ async function Album({ params }: { params: Promise<{ slug: string }> }) {
   const date = formatDate(album.event_date);
   const count = `${album.photos.length} ${album.photos.length === 1 ? "photo" : "photos"}`;
 
+  const path = `/gallery/albums/${album.slug}`;
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ImageGallery",
+    name: album.title,
+    url: absoluteUrl(path),
+    ...(album.description ? { description: album.description } : {}),
+    ...(album.event_date ? { dateCreated: album.event_date } : {}),
+    image: album.photos.slice(0, 20).map((photo) => mediaUrl(photo.image_url)),
+  };
+
   return (
     <>
+      <JsonLd data={jsonLd} />
+      <JsonLd data={breadcrumbJsonLd([{ name: "Gallery", path: "/gallery" }, { name: album.title, path }])} />
       <section className="border-b border-navy-900/10 bg-sky-50">
         <Container className="py-16 sm:py-24">
           <Link href="/gallery" className="text-sm font-semibold text-sky-600 hover:text-navy-900">
