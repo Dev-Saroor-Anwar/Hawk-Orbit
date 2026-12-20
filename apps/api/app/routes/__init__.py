@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.routes import applications, auth, gallery, health, site_images, team
+from app.routes import applications, auth, gallery, health, insights, site_images, team
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -15,3 +15,5 @@ api_router.include_router(site_images.public_router)
 api_router.include_router(site_images.admin_router)
 api_router.include_router(applications.public_router)
 api_router.include_router(applications.admin_router)
+api_router.include_router(insights.public_router)
+api_router.include_router(insights.admin_router)
