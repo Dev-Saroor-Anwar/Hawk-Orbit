@@ -5,13 +5,16 @@ import { AlbumCard } from "@/components/gallery/album-card";
 import { GalleryBrowser } from "@/components/gallery/gallery-browser";
 import { PageIntro } from "@/components/page-intro";
 import { getGalleryAlbums, getGalleryCategories, getGalleryPhotos } from "@/lib/gallery";
+import { pageMetadata } from "@/lib/seo";
 
 const intro = "Classroom sessions, workshops, student projects and the people behind Hawk Orbit.";
 
-export const metadata: Metadata = {
-  title: "Gallery",
-  description: intro,
-};
+export const metadata: Metadata = pageMetadata({
+  title: "Gallery: Photos from Our Sessions",
+  description:
+    "Photos from Hawk Orbit classroom sessions, workshops, student presentations and projects, organised into albums for each day of our programmes.",
+  path: "/gallery",
+});
 
 export default async function Page() {
   const [photos, categories, albums] = await Promise.all([

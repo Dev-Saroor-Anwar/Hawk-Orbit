@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { ButtonLink } from "@/components/button-link";
@@ -19,8 +20,11 @@ import {
 } from "@/content/site";
 import { mediaUrl, photoAlt } from "@/lib/api";
 import { getGalleryPhotos } from "@/lib/gallery";
+import { pageMetadata, siteDescription } from "@/lib/seo";
 import { getSiteImages } from "@/lib/site-images";
 import { getTeam } from "@/lib/team";
+
+export const metadata: Metadata = pageMetadata({ description: siteDescription, path: "/" });
 
 export default async function Home() {
   const [images, team, featured, latest] = await Promise.all([
