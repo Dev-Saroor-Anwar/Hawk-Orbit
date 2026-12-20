@@ -8,11 +8,18 @@ export const site = {
     "Hawk Orbit works towards making practical education and skill development accessible to individuals who deserve the opportunity to learn, grow and build a better future.",
   centralMessage:
     "Opportunities should reach those who deserve them, not just those who can afford them.",
-  // TODO: replace with the official contact details
-  email: "",
-  phone: "",
+  // Placeholder contact details until official ones are ready.
+  email: "sururanwer@gmail.com",
+  phone: "+91 73698 87326",
+  phoneHref: "tel:+917369887326",
   location: "",
-  socials: [] as { label: string; href: string }[],
+  // Paste each profile link into href. Icons without a link show greyed out
+  // and are not clickable.
+  socials: [
+    { label: "Facebook", href: "" },
+    { label: "LinkedIn", href: "" },
+    { label: "Instagram", href: "" },
+  ] as { label: string; href: string }[],
 };
 
 export const navLinks = [
