@@ -1,6 +1,8 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 API_ROOT = Path(__file__).resolve().parent.parent
@@ -19,11 +21,30 @@ class Settings(BaseSettings):
     session_cookie_name: str = "ho_admin_session"
     session_hours: int = 12
     cookie_secure: bool = False
+    # "lax" works when the website and API share a domain (example.org and
+    # api.example.org). Use "none" when they are on different domains, such as
+    # *.vercel.app and *.up.railway.app; that also needs COOKIE_SECURE=true.
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
 
-    # Uploaded media. Stored on disk for now; can move to object storage later.
+    # Uploaded media. "local" keeps files in MEDIA_DIR, served by the API at
+    # MEDIA_URL_PREFIX. "s3" keeps them in an S3-compatible bucket such as
+    # Cloudflare R2, served from S3_PUBLIC_URL.
+    media_storage: Literal["local", "s3"] = "local"
     media_dir: Path = API_ROOT / "uploads"
     media_url_prefix: str = "/media"
     max_upload_mb: int = 8
+
+    # For Cloudflare R2: https://<account id>.r2.cloudflarestorage.com
+    s3_endpoint_url: str = ""
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    s3_bucket: str = ""
+    s3_region: str = "auto"
+    # The bucket's public address, such as https://media.example.org or the
+    # bucket's r2.dev URL. Image links are built from it.
+    s3_public_url: str = ""
+    # Optional folder inside the bucket, so one bucket can serve several sites.
+    s3_prefix: str = ""
 
     # Outgoing email for applications. With BREVO_API_KEY set, email goes through
     # Brevo's API; otherwise through SMTP_HOST. With neither, applications are only
@@ -40,6 +61,40 @@ class Settings(BaseSettings):
     mail_from_name: str = "Hawk Orbit website"
     # Where new applications are sent.
     applications_email: str = ""
+
+    @field_validator("database_url")
+    @classmethod
+    def use_asyncpg(cls, url: str) -> str:
+        """Accept database URLs as Railway, Render and Heroku give them.
+
+        They look like ``postgres://…`` or ``postgresql://…``; the API needs the async
+        driver, and asyncpg spells ``sslmode=require`` as ``ssl=require``.
+        """
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                url = "postgresql+asyncpg://" + url.removeprefix(prefix)
+        if url.startswith("postgresql+asyncpg://"):
+            url = url.replace("sslmode=", "ssl=")
+        return url
+
+    @model_validator(mode="after")
+    def check_production_settings(self) -> "Settings":
+        problems = []
+        if self.cookie_samesite == "none" and not self.cookie_secure:
+            problems.append("COOKIE_SAMESITE=none needs COOKIE_SECURE=true")
+        if self.media_storage == "s3":
+            required = {
+                "S3_BUCKET": self.s3_bucket,
+                "S3_ACCESS_KEY_ID": self.s3_access_key_id,
+                "S3_SECRET_ACCESS_KEY": self.s3_secret_access_key,
+                "S3_PUBLIC_URL": self.s3_public_url,
+            }
+            problems += [f"MEDIA_STORAGE=s3 needs {name}" for name, v in required.items() if not v]
+        if self.is_production and self.secret_key == "change-me-in-production":
+            problems.append("set SECRET_KEY to a long random value in production")
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
 
     @property
     def email_enabled(self) -> bool:
