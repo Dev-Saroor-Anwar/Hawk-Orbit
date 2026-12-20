@@ -1,37 +1,17 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 
 import { ButtonArrow, buttonClasses } from "@/components/button-link";
+import { Field, HoneypotField, inputClass, sendApplication, type FormStatus } from "@/components/form-parts";
 import { applicationForms, type ApplicationKind } from "@/content/applications";
-import { API_URL } from "@/lib/api";
-
-const inputClass =
-  "block w-full rounded-xl border border-navy-900/20 bg-white px-4 py-3 text-ink outline-none transition placeholder:text-ink-muted/60 focus:border-sky-500 focus:ring-4 focus:ring-sky-500/20";
-
-type Status = { state: "idle" | "sending" | "sent" } | { state: "error"; message: string };
-
-async function errorMessage(response: Response): Promise<string> {
-  try {
-    const body = await response.json();
-    if (typeof body.detail === "string") return body.detail;
-    if (Array.isArray(body.detail) && body.detail[0]?.msg) {
-      const field = body.detail[0].loc?.at(-1);
-      if (field === "email") return "Please check your email address.";
-      return String(body.detail[0].msg).replace(/^Value error, /, "");
-    }
-  } catch {
-    // Fall through to the general message.
-  }
-  return "Something went wrong. Please try again.";
-}
 
 /** A button that opens the application form for one way of getting involved. */
 export function ApplyDialog({ kind, cta }: { kind: ApplicationKind; cta: string }) {
   const form = applicationForms[kind];
   const dialog = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const [status, setStatus] = useState<Status>({ state: "idle" });
+  const [status, setStatus] = useState<FormStatus>({ state: "idle" });
   const id = useId();
 
   function open() {
@@ -46,29 +26,17 @@ export function ApplyDialog({ kind, cta }: { kind: ApplicationKind; cta: string 
     const answers = Object.fromEntries(form.questions.map((q, i) => [q.label, text(`q${i}`)]));
 
     setStatus({ state: "sending" });
-    try {
-      const response = await fetch(`${API_URL}/applications`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind,
-          name: text("name"),
-          email: text("email"),
-          phone: text("phone"),
-          answers,
-          message: text("message"),
-          website: text("website"),
-        }),
-      });
-      if (!response.ok) {
-        setStatus({ state: "error", message: await errorMessage(response) });
-        return;
-      }
-      formRef.current?.reset();
-      setStatus({ state: "sent" });
-    } catch {
-      setStatus({ state: "error", message: "We couldn't reach the server. Check your connection and try again." });
-    }
+    const result = await sendApplication({
+      kind,
+      name: text("name"),
+      email: text("email"),
+      phone: text("phone"),
+      answers,
+      message: text("message"),
+      website: text("website"),
+    });
+    if (result.state === "sent") formRef.current?.reset();
+    setStatus(result);
   }
 
   const sending = status.state === "sending";
@@ -184,11 +152,7 @@ export function ApplyDialog({ kind, cta }: { kind: ApplicationKind; cta: string 
               />
             </Field>
 
-            {/* Hidden from people; only bots fill it in. */}
-            <div aria-hidden="true" className="absolute -left-[9999px] size-px overflow-hidden">
-              <label htmlFor={`${id}-website`}>Leave this empty</label>
-              <input id={`${id}-website`} name="website" tabIndex={-1} autoComplete="off" />
-            </div>
+            <HoneypotField id={`${id}-website`} />
 
             {status.state === "error" ? (
               <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -206,27 +170,5 @@ export function ApplyDialog({ kind, cta }: { kind: ApplicationKind; cta: string 
         )}
       </dialog>
     </>
-  );
-}
-
-function Field({
-  id,
-  label,
-  optional,
-  children,
-}: {
-  id: string;
-  label: string;
-  optional?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid content-start gap-1.5">
-      <label htmlFor={id} className="text-sm font-semibold text-navy-900">
-        {label}
-        {optional ? <span className="ml-1 font-normal text-ink-muted">(optional)</span> : null}
-      </label>
-      {children}
-    </div>
   );
 }
