@@ -38,8 +38,8 @@ export const privacySections: PolicySection[] = [
     title: "What we don't collect",
     paragraphs: [
       "You can read every page of this website without signing in or telling us who you are. We do not use advertising or tracking cookies, and we do not build profiles of visitors.",
+      "We count page views so we know which pages people find useful. For each page you open we store the page's address and the time, along with a code made from your IP address and browser that changes every day. That code lets us count visitors without a cookie, and it can't be turned back into your IP address or used to follow you from one day to the next.",
       "Our web servers keep standard technical logs, such as IP addresses and the pages requested, for a short time to keep the site secure and working. We also use your IP address briefly to limit how many forms can be sent in a short time, which protects against spam.",
-      "If we add privacy-friendly visit statistics in the future, we will update this policy first.",
     ],
   },
   {
