@@ -16,7 +16,8 @@
   --animate-float: float 7s ease-in-out infinite;
   --animate-twinkle: twinkle 4s ease-in-out infinite;
   --animate-wave: wave-flow 16s linear infinite;
-  --animate-wave-slow: wave-flow 26s linear infinite reverse;
+  --animate-wave-mid: wave-flow 21s linear infinite reverse;
+  --animate-wave-slow: wave-flow 30s linear infinite;
   --animate-drift: drift 18s ease-in-out infinite;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
