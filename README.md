@@ -76,6 +76,15 @@ Sign in at `/admin`. Admins can manage:
 
 Uploaded images are checked, resized and saved as WebP under `apps/api/uploads/`. Gallery photos get a full-size copy (up to 2000px) and a thumbnail (640px).
 
+## SEO
+
+- Every public page has its own title, description, canonical link and social share tags (`src/lib/seo.ts`).
+- `/sitemap.xml` lists every page and each published gallery album. `/robots.txt` points to it and keeps `/admin` out of search engines.
+- A share image is generated at `/opengraph-image`. Album pages use their cover photo instead.
+- Structured data (JSON-LD) describes Hawk Orbit as an educational organisation on every page, the Digital Skills Foundation Programme as a course, and albums as image galleries with breadcrumbs.
+
+**Before going live**, set `NEXT_PUBLIC_SITE_URL` to the real address (for example `https://hawkorbit.org`). Canonical links, the sitemap and share tags are built from it. Then submit `/sitemap.xml` in Google Search Console.
+
 ## Backend layout
 
 ```
