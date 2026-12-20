@@ -17,7 +17,7 @@ def _set_session_cookie(response: Response, token: str) -> None:
         max_age=settings.session_hours * 3600,
         httponly=True,
         secure=settings.cookie_secure,
-        samesite="lax",
+        samesite=settings.cookie_samesite,
         path="/",
     )
 
@@ -35,7 +35,14 @@ async def login(body: LoginRequest, response: Response, session: SessionDep) -> 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(response: Response) -> None:
-    response.delete_cookie(get_settings().session_cookie_name, path="/")
+    settings = get_settings()
+    response.delete_cookie(
+        settings.session_cookie_name,
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite=settings.cookie_samesite,
+    )
 
 
 @router.get("/me", response_model=AdminOut)
