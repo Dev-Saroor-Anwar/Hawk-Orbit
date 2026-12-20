@@ -1,4 +1,7 @@
+import { Suspense } from "react";
+
 import { JsonLd } from "@/components/json-ld";
+import { PageViewTracker } from "@/components/page-view-tracker";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { siteJsonLd } from "@/lib/seo";
@@ -18,6 +21,9 @@ export default function SiteLayout({ children }: LayoutProps<"/">) {
         {children}
       </main>
       <SiteFooter />
+      <Suspense>
+        <PageViewTracker />
+      </Suspense>
     </>
   );
 }
