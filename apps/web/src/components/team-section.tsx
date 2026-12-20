@@ -38,7 +38,7 @@ export function TeamSection({
             const photo = mediaUrl(member.photo_url);
             return (
               <li key={member.id} className="group">
-                <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-sky-100">
+                <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-sky-100 shadow-photo transition-shadow duration-300 group-hover:shadow-card-hover">
                   {photo ? (
                     <Image
                       src={photo}

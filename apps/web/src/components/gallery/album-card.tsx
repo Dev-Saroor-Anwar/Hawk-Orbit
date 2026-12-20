@@ -8,7 +8,7 @@ export function AlbumCard({ album }: { album: GalleryAlbum }) {
   return (
     <Link
       href={`/gallery/albums/${album.slug}`}
-      className="group block h-full overflow-hidden rounded-2xl bg-white ring-1 ring-navy-900/10 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-navy-900/10 active:translate-y-0 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+      className="group block h-full overflow-hidden rounded-2xl bg-white ring-1 ring-navy-900/10 transition duration-300 hover:-translate-y-1 shadow-card hover:shadow-card-hover active:translate-y-0 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
     >
       <div className="aspect-[4/3] overflow-hidden bg-sky-100">
         {album.cover ? (

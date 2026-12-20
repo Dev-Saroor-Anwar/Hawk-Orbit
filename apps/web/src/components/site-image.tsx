@@ -22,7 +22,7 @@ export function SiteImage({
   if (!image) return <PhotoPlaceholder label={label} tone={tone} className={className} />;
 
   return (
-    <div className={`overflow-hidden rounded-2xl bg-sky-100 ${className}`}>
+    <div className={`overflow-hidden rounded-2xl bg-sky-100 shadow-photo ${className}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={mediaUrl(image.url) ?? ""}
