@@ -154,4 +154,48 @@ export const privacySections: PolicySection[] = [
       "Some of our service providers store or process data on servers outside India. Where this happens, we transfer data only to countries the Government of India has not restricted, and we choose providers that protect it to a standard at least as high as this policy.",
     ],
   },
+  {
+    id: "retention",
+    title: "How long we keep it",
+    paragraphs: [
+      "We keep personal data only for as long as we need it for the purpose it was collected for, or as long as the law requires, and then delete it or make it anonymous.",
+    ],
+    points: [
+      "Applications: while you take part in our programmes, and for up to 12 months after your last programme ends. Applications that do not lead to taking part are deleted within 12 months.",
+      "Contact form messages and emails: up to 12 months after our last reply, unless they become part of an application or partnership.",
+      "Spam protection data: held in memory for ten minutes and never saved.",
+      "Page-view records: kept to compare visits over time. They contain no information that identifies you.",
+      "Server logs: kept by our hosting provider for a short period, usually no longer than 30 days.",
+    ],
+    subsections: [
+      {
+        title: "When you ask us to delete it",
+        paragraphs: [
+          "You can ask us to delete your data sooner at any time. We will do so unless the law requires us to keep it, and we will tell you if that is the case.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "security",
+    title: "How we protect it",
+    paragraphs: [
+      "We take reasonable security safeguards to protect personal data against unauthorised access, loss, misuse and alteration. These include:",
+    ],
+    points: [
+      "An encrypted connection (HTTPS) for every page and form on the website.",
+      "A private database that only signed-in team members can reach, with access limited to the people who need it.",
+      "Strong, hashed passwords and secure sign-in sessions for the admin area.",
+      "Spam and abuse protection on every form.",
+      "Keeping the website's software and its dependencies up to date.",
+    ],
+    subsections: [
+      {
+        title: "If something goes wrong",
+        paragraphs: [
+          "No system is perfectly secure. If a personal data breach happens, we will act quickly to contain it, and we will inform the people affected and the Data Protection Board of India as the law requires, explaining what happened, what it may mean for you and what we are doing about it.",
+        ],
+      },
+    ],
+  },
 ];
