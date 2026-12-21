@@ -7,9 +7,6 @@ import { localizePath } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
 
 import { Container } from "./container";
-import { FloatingDots } from "./floating-dots";
-import { LogoWatermark } from "./logo-watermark";
-import { OrbitRings } from "./orbit-rings";
 import { SocialLinks } from "./social-links";
 
 const linkClass =
@@ -59,9 +56,6 @@ export async function SiteFooter() {
     <footer className="relative overflow-hidden bg-navy-950 text-white">
       {/* A thin brand-blue line across the top, matching the accents used through the site. */}
       <div aria-hidden="true" className="h-1 bg-gradient-to-r from-sky-500 via-sky-300 to-navy-800" />
-      <OrbitRings tone="light" className="-right-56 -bottom-72 size-[42rem]" />
-      <LogoWatermark on="dark" className="right-[22%] -bottom-28 hidden w-[30rem] lg:block" />
-      <FloatingDots on="dark" />
 
       <Container className="relative grid gap-12 py-16 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.2fr] lg:py-20">
         <div className="max-w-sm">
