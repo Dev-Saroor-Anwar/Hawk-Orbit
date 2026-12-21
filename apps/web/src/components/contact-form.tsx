@@ -124,7 +124,7 @@ export function ContactForm({
           <Link href={privacyHref} className="font-medium text-navy-900 underline decoration-sky-500 underline-offset-2">
             {t.privacyLink}
           </Link>
-          .
+          {t.privacyAfter}
         </p>
         <button type="submit" disabled={sending} className={buttonClasses("primary", "cursor-pointer disabled:cursor-wait disabled:opacity-70")}>
           {sending ? labels.sending : t.submit}

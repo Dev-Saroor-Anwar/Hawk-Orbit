@@ -120,6 +120,7 @@ export const ui = {
       message: "Message",
       submit: "Send message",
       privacyBefore: "We only use these details to reply to you. See our",
+      privacyAfter: ".",
       privacyLink: "privacy policy",
       sentTitle: "Thank you, your message is on its way.",
       sentBody: "We read every message and will reply to you by email as soon as we can.",

@@ -2,4 +2,4 @@
 export * from "./applications";
 export * from "../en/privacy";
 export * from "./site";
-export * from "../en/ui";
+export * from "./ui";
