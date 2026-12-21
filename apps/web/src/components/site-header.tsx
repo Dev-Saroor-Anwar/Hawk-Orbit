@@ -4,13 +4,18 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { navLinks } from "@/content/site";
+import type { Content } from "@/content";
+import { localizePath, type Locale } from "@/i18n/config";
 
 import { ButtonLink } from "./button-link";
 import { Container } from "./container";
+import { LanguageSwitch } from "./language-switch";
 import { NavLink } from "./nav-link";
 
-export function SiteHeader() {
+type Props = { locale: Locale; labels: Content["ui"]["header"] & { home: string }; navLinks: Content["navLinks"] };
+
+export function SiteHeader({ locale, labels, navLinks }: Props) {
+  const to = (path: string) => localizePath(locale, path);
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -40,7 +45,7 @@ export function SiteHeader() {
       className="sticky top-0 z-40 border-b border-transparent bg-paper transition-[background-color,box-shadow,border-color] duration-300 data-scrolled:border-white/40 data-scrolled:bg-white/55 data-scrolled:shadow-lg data-scrolled:shadow-navy-900/5 data-scrolled:backdrop-blur-xl data-scrolled:backdrop-saturate-150"
     >
       <Container className={`flex items-center justify-between gap-6 transition-[height] duration-300 ${scrolled ? "h-15" : "h-18"}`}>
-        <Link href="/" className="shrink-0" aria-label="Hawk Orbit home" onClick={() => setOpen(false)}>
+        <Link href={to("/")} className="shrink-0" aria-label={labels.home} onClick={() => setOpen(false)}>
           <Image
             src="/brand/hawk-orbit-logo.png"
             alt="Hawk Orbit"
@@ -51,12 +56,12 @@ export function SiteHeader() {
           />
         </Link>
 
-        <nav aria-label="Main" className="hidden lg:block">
+        <nav aria-label={labels.mainNav} className="hidden lg:block">
           <ul className="flex items-center gap-1">
             {navLinks.map((link) => (
               <li key={link.href}>
                 <NavLink
-                  href={link.href}
+                  href={to(link.href)}
                   className="relative rounded-full px-3 py-2 text-sm font-medium text-ink-muted transition-colors after:absolute after:inset-x-3 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-sky-500 after:transition-transform after:duration-300 hover:bg-navy-900/5 hover:text-navy-900 hover:after:scale-x-100 active:bg-navy-900/10 aria-[current=page]:text-navy-900 aria-[current=page]:after:scale-x-100"
                 >
                   {link.label}
@@ -67,15 +72,16 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <ButtonLink href="/get-involved" className="hidden sm:inline-flex">
-            Join Us
+          <LanguageSwitch locale={locale} label={labels.language} switchTo={labels.switchTo} />
+          <ButtonLink href={to("/get-involved")} className="hidden sm:inline-flex">
+            {labels.joinUs}
           </ButtonLink>
           <button
             type="button"
             className="inline-flex size-11 items-center justify-center rounded-full text-navy-900 transition hover:bg-navy-900/5 active:scale-95 active:bg-navy-900/10 lg:hidden"
             aria-expanded={open}
             aria-controls="mobile-menu"
-            aria-label={open ? "Close menu" : "Open menu"}
+            aria-label={open ? labels.closeMenu : labels.openMenu}
             onClick={() => setOpen((value) => !value)}
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2">
@@ -86,13 +92,13 @@ export function SiteHeader() {
       </Container>
 
       {open ? (
-        <nav id="mobile-menu" aria-label="Main" className="border-t border-navy-900/10 bg-paper lg:hidden">
+        <nav id="mobile-menu" aria-label={labels.mainNav} className="border-t border-navy-900/10 bg-paper lg:hidden">
           <Container className="py-4">
             <ul className="flex flex-col">
               {navLinks.map((link) => (
                 <li key={link.href}>
                   <NavLink
-                    href={link.href}
+                    href={to(link.href)}
                     onClick={() => setOpen(false)}
                     className="flex min-h-12 items-center border-b border-navy-900/5 text-lg font-medium text-ink transition-colors hover:pl-1 hover:text-navy-900 active:bg-sky-50 aria-[current=page]:text-sky-600"
                   >
@@ -101,8 +107,8 @@ export function SiteHeader() {
                 </li>
               ))}
             </ul>
-            <ButtonLink href="/get-involved" className="mt-5 w-full">
-              Join Us
+            <ButtonLink href={to("/get-involved")} className="mt-5 w-full">
+              {labels.joinUs}
             </ButtonLink>
           </Container>
         </nav>

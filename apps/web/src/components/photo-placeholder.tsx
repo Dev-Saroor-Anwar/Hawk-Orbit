@@ -16,7 +16,7 @@ export function PhotoPlaceholder({
   return (
     <div
       role="img"
-      aria-label={`Photo placeholder: ${label}`}
+      aria-label={label}
       className={`relative flex items-end overflow-hidden rounded-2xl shadow-card ${tones[tone]} ${className}`}
     >
       <svg

@@ -5,35 +5,37 @@ import { Container } from "@/components/container";
 import { PageIntro } from "@/components/page-intro";
 import { SectionDivider } from "@/components/section-divider";
 import { TeamSection } from "@/components/team-section";
-import { about, mission, site, vision } from "@/content/site";
+import { contentFor } from "@/content";
+import { localizePath } from "@/i18n/config";
+import { getLocale } from "@/i18n/server";
 import { getTeam } from "@/lib/team";
 import { pageMetadata } from "@/lib/seo";
 
-const intro = "Who we are, our story, our mission and vision, and the philosophy behind how we work.";
-
-export const metadata: Metadata = pageMetadata({
-  title: "About Us: Our Story, Mission and Vision",
-  description:
-    "Learn who Hawk Orbit is, why we started, and our mission to make practical education and digital skills reachable for learners who face financial barriers.",
-  path: "/about",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return pageMetadata({ locale, ...contentFor(locale).seo.pages.about, path: "/about" });
+}
 
 const eyebrow = "text-sm font-semibold tracking-wide text-sky-600 uppercase";
 const heading = "mt-3 font-display text-3xl font-extrabold text-navy-900 sm:text-4xl";
 
 export default async function Page() {
   const team = await getTeam();
+  const locale = await getLocale();
+  const { about, mission, site, vision, ui } = contentFor(locale);
+  const t = ui.about;
+  const to = (path: string) => localizePath(locale, path);
 
   return (
     <>
-      <PageIntro eyebrow="About Us" title="Financial circumstances should never be a barrier to education." intro={intro} />
+      <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
 
       {/* Who we are and our story */}
       <section>
         <Container className="grid gap-12 py-14 lg:grid-cols-2 lg:gap-16 lg:py-16">
           <div>
-            <p className={eyebrow}>Who we are</p>
-            <h2 className={heading}>An education initiative built on access.</h2>
+            <p className={eyebrow}>{t.whoWeAre}</p>
+            <h2 className={heading}>{t.whoWeAreTitle}</h2>
             {about.whoWeAre.map((paragraph) => (
               <p key={paragraph} className="mt-5 text-lg leading-relaxed text-ink-muted">
                 {paragraph}
@@ -41,8 +43,8 @@ export default async function Page() {
             ))}
           </div>
           <div className="lg:border-l lg:border-navy-900/10 lg:pl-16">
-            <p className={eyebrow}>Our story</p>
-            <h2 className={heading}>Why Hawk Orbit started.</h2>
+            <p className={eyebrow}>{t.story}</p>
+            <h2 className={heading}>{t.storyTitle}</h2>
             {about.story.map((paragraph) => (
               <p key={paragraph} className="mt-5 text-lg leading-relaxed text-ink-muted">
                 {paragraph}
@@ -58,8 +60,8 @@ export default async function Page() {
       <section className="bg-sand">
         <Container className="grid gap-6 py-14 md:grid-cols-2 lg:py-16">
           {[
-            { label: "Our mission", text: mission, accent: "before:bg-sky-500" },
-            { label: "Our vision", text: vision, accent: "before:bg-navy-900" },
+            { label: t.mission, text: mission, accent: "before:bg-sky-500" },
+            { label: t.vision, text: vision, accent: "before:bg-navy-900" },
           ].map((item) => (
             <div
               key={item.label}
@@ -77,7 +79,7 @@ export default async function Page() {
       {/* Philosophy */}
       <section className="bg-navy-900 text-white">
         <Container className="py-16 lg:py-20">
-          <p className="text-sm font-semibold tracking-wide text-sky-100 uppercase">Our philosophy</p>
+          <p className="text-sm font-semibold tracking-wide text-sky-100 uppercase">{t.philosophy}</p>
           <blockquote className="mt-4 max-w-4xl font-display text-3xl leading-tight font-extrabold sm:text-4xl lg:text-5xl">
             “{about.philosophy.quote}”
           </blockquote>
@@ -90,8 +92,8 @@ export default async function Page() {
       {/* Approach */}
       <section>
         <Container className="py-14 lg:py-16">
-          <p className={eyebrow}>Our approach</p>
-          <h2 className={heading}>How we work with learners.</h2>
+          <p className={eyebrow}>{t.approach}</p>
+          <h2 className={heading}>{t.approachTitle}</h2>
           <ol className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {about.approach.map((item, index) => (
               <li
@@ -109,7 +111,7 @@ export default async function Page() {
         </Container>
       </section>
 
-      <TeamSection members={team} eyebrow="Our team" title="Meet the team." className="bg-sky-50/60" />
+      <TeamSection members={team} {...ui.team} title={t.teamTitle} className="bg-sky-50/60" />
 
       <section>
         <Container className="flex flex-col items-start gap-6 py-14 lg:flex-row lg:items-center lg:justify-between lg:py-16">
@@ -117,11 +119,11 @@ export default async function Page() {
             {site.centralMessage}
           </p>
           <div className="flex flex-wrap gap-3">
-            <ButtonLink href="/our-work" arrow>
-              See our work
+            <ButtonLink href={to("/our-work")} arrow>
+              {t.seeWork}
             </ButtonLink>
-            <ButtonLink href="/get-involved" variant="secondary">
-              Get involved
+            <ButtonLink href={to("/get-involved")} variant="secondary">
+              {t.getInvolved}
             </ButtonLink>
           </div>
         </Container>

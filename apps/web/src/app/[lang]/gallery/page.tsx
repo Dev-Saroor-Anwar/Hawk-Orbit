@@ -4,19 +4,19 @@ import { Container } from "@/components/container";
 import { AlbumCard } from "@/components/gallery/album-card";
 import { GalleryBrowser } from "@/components/gallery/gallery-browser";
 import { PageIntro } from "@/components/page-intro";
+import { contentFor } from "@/content";
+import { getLocale } from "@/i18n/server";
 import { getGalleryAlbums, getGalleryCategories, getGalleryPhotos } from "@/lib/gallery";
 import { pageMetadata } from "@/lib/seo";
 
-const intro = "Classroom sessions, workshops, student projects and the people behind Hawk Orbit.";
-
-export const metadata: Metadata = pageMetadata({
-  title: "Gallery: Photos from Our Sessions",
-  description:
-    "Photos from Hawk Orbit classroom sessions, workshops, student presentations and projects, organised into albums for each day of our programmes.",
-  path: "/gallery",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return pageMetadata({ locale, ...contentFor(locale).seo.pages.gallery, path: "/gallery" });
+}
 
 export default async function Page() {
+  const { ui } = contentFor(await getLocale());
+  const t = ui.galleryPage;
   const [photos, categories, albums] = await Promise.all([
     getGalleryPhotos(),
     getGalleryCategories(),
@@ -25,12 +25,12 @@ export default async function Page() {
 
   return (
     <>
-      <PageIntro eyebrow="Gallery" title="Moments from our work." intro={intro} />
+      <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
       {albums.length > 0 ? (
         <section aria-labelledby="albums-heading">
           <Container className="pt-16 sm:pt-20">
             <h2 id="albums-heading" className="font-display text-3xl font-extrabold text-navy-900">
-              Albums
+              {t.albums}
             </h2>
             <ul className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {albums.map((album) => (
@@ -46,16 +46,16 @@ export default async function Page() {
         <Container className="py-16 sm:py-20">
           {albums.length > 0 && photos.length > 0 ? (
             <h2 id="photos-heading" className="mb-8 font-display text-3xl font-extrabold text-navy-900">
-              All photos
+              {t.allPhotos}
             </h2>
           ) : null}
           {photos.length > 0 ? (
-            <GalleryBrowser photos={photos} categories={categories} />
+            <GalleryBrowser photos={photos} categories={categories} labels={{ ...ui.gallery, photo: ui.common.photo, photos: ui.common.photos, dateLocale: ui.common.dateLocale }} />
           ) : (
             <div className="rounded-2xl border border-dashed border-navy-900/20 p-12 text-center">
-              <h2 className="font-display text-2xl font-extrabold text-navy-900">Photos are on their way</h2>
+              <h2 className="font-display text-2xl font-extrabold text-navy-900">{t.emptyTitle}</h2>
               <p className="mx-auto mt-3 max-w-md text-ink-muted">
-                We are adding photographs from the Founding Batch 2026. Check back soon.
+                {t.emptyBody}
               </p>
             </div>
           )}

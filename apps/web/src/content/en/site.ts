@@ -121,6 +121,8 @@ export const foundingBatch = {
     "Students presented their own work and received feedback from mentors and peers.",
     "The batch explored how to present themselves online and how freelancing works.",
   ],
+  /** Used in the course details search engines read. */
+  learningHours: "16",
   facts: [
     { label: "Weeks", value: "4" },
     { label: "Sessions", value: "8" },

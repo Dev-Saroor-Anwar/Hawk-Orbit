@@ -4,11 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, type ComponentProps } from "react";
 
+import { splitLocale } from "@/i18n/config";
+
 type Props = Omit<ComponentProps<typeof Link>, "href"> & { href: string };
 
 function ActiveLink({ href, ...props }: Props) {
   const pathname = usePathname();
-  const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+  // A language's home page is only current on itself; other links also cover their sub-pages.
+  const active = splitLocale(href).path === "/" ? pathname === href : pathname.startsWith(href);
   return <Link href={href} aria-current={active ? "page" : undefined} {...props} />;
 }
 

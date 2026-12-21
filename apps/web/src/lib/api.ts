@@ -64,10 +64,10 @@ export type GalleryAlbum = {
 export type GalleryAlbumDetail = GalleryAlbum & { photos: GalleryPhoto[] };
 
 /** "2026-03-14" → "14 March 2026". Dates are shown as entered, without time zones. */
-export function formatDate(value: string | null): string | null {
+export function formatDate(value: string | null, dateLocale = "en-GB"): string | null {
   if (!value) return null;
   const [year, month, day] = value.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-GB", {
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(dateLocale, {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -76,8 +76,9 @@ export function formatDate(value: string | null): string | null {
 }
 
 /** Text that describes a photo for screen readers. */
-export function photoAlt(photo: GalleryPhoto): string {
-  return photo.alt_text || photo.caption || `Photo from ${photo.category?.name ?? "Hawk Orbit"}`;
+/** A photo's alt text, or a description made from its category. `photoFrom` holds a {name} placeholder. */
+export function photoAlt(photo: GalleryPhoto, photoFrom = "Photo from {name}"): string {
+  return photo.alt_text || photo.caption || photoFrom.replace("{name}", photo.category?.name ?? "Hawk Orbit");
 }
 
 export type SiteImage = { url: string; width: number; height: number; alt_text: string };

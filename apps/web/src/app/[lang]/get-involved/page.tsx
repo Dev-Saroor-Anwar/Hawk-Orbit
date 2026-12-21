@@ -3,15 +3,14 @@ import type { Metadata } from "next";
 import { ApplyDialog } from "@/components/apply-dialog";
 import { Container } from "@/components/container";
 import { PageIntro } from "@/components/page-intro";
-import { involvement, site } from "@/content/site";
+import { contentFor } from "@/content";
+import { getLocale } from "@/i18n/server";
 import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = pageMetadata({
-  title: "Get Involved: Learn, Volunteer, Mentor, Partner",
-  description:
-    "Join Hawk Orbit as a student, volunteer, mentor or partner. There are no rigid selection criteria for students. Tell us how you would like to take part.",
-  path: "/get-involved",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return pageMetadata({ locale, ...contentFor(locale).seo.pages.getInvolved, path: "/get-involved" });
+}
 
 const icons: Record<string, string> = {
   student: "M12 3 2 8l10 5 10-5-10-5Zm-6 7.5V15c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5",
@@ -20,14 +19,14 @@ const icons: Record<string, string> = {
   partner: "M8 12l3 3 5-6M4 12a8 8 0 1 0 16 0 8 8 0 0 0-16 0",
 };
 
-export default function Page() {
+export default async function Page() {
+  const locale = await getLocale();
+  const { applicationForms, involvement, site, ui } = contentFor(locale);
+  const reference = contentFor("en").applicationForms;
+  const t = ui.getInvolved;
   return (
     <>
-      <PageIntro
-        eyebrow="Get Involved"
-        title="Become a part of Hawk Orbit."
-        intro="Join as a student, volunteer, mentor or partner. There are no rigid selection criteria for students."
-      />
+      <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
       <section>
         <Container className="py-16 sm:py-20">
           <ul className="grid gap-6 md:grid-cols-2">
@@ -44,20 +43,27 @@ export default function Page() {
                 </span>
                 <h2 className="mt-5 font-display text-2xl font-extrabold text-navy-900">{item.title}</h2>
                 <p className="mt-3 text-lg leading-relaxed text-ink-muted">{item.body}</p>
-                <ApplyDialog kind={item.slug} cta={item.cta} />
+                <ApplyDialog
+                  kind={item.slug}
+                  cta={item.cta}
+                  form={applicationForms[item.slug]}
+                  reference={reference[item.slug]}
+                  language={locale === "en" ? "" : "Hindi"}
+                  labels={ui.forms}
+                />
               </li>
             ))}
           </ul>
           <p className="mt-10 text-ink-muted">
-            Not sure where you fit? Write to us at{" "}
+            {t.notSureBefore}{" "}
             {site.email ? (
               <a href={`mailto:${site.email}`} className="font-semibold text-navy-900 underline decoration-sky-500 underline-offset-4 hover:text-sky-600">
                 {site.email}
               </a>
             ) : (
-              "our contact page"
+              t.notSureFallback
             )}{" "}
-            and we will help you find the right way in.
+            {t.notSureAfter}
           </p>
         </Container>
       </section>

@@ -6,16 +6,16 @@ import { AlbumCard } from "@/components/gallery/album-card";
 import { JsonLd } from "@/components/json-ld";
 import { PageIntro } from "@/components/page-intro";
 import { SectionDivider } from "@/components/section-divider";
-import { foundingBatch, impactStats, whatWeDo } from "@/content/site";
+import { contentFor } from "@/content";
+import { localizePath } from "@/i18n/config";
+import { getLocale } from "@/i18n/server";
 import { getGalleryAlbums } from "@/lib/gallery";
 import { breadcrumbJsonLd, courseJsonLd, pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = pageMetadata({
-  title: "Our Work and Programmes",
-  description:
-    "The programmes Hawk Orbit has run, starting with the Digital Skills Foundation Programme for the Founding Batch 2026: objectives, activities, skills covered and photographs.",
-  path: "/our-work",
-});
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return pageMetadata({ locale, ...contentFor(locale).seo.pages.ourWork, path: "/our-work" });
+}
 
 const eyebrow = "text-sm font-semibold tracking-wide text-sky-600 uppercase";
 
@@ -37,23 +37,23 @@ function DetailList({ title, items }: { title: string; items: string[] }) {
 
 export default async function Page() {
   const albums = (await getGalleryAlbums()).slice(0, 3);
+  const locale = await getLocale();
+  const { foundingBatch, impactStats, whatWeDo, ui } = contentFor(locale);
+  const t = ui.ourWork;
+  const to = (path: string) => localizePath(locale, path);
 
   return (
     <>
-      <JsonLd data={courseJsonLd()} />
-      <JsonLd data={breadcrumbJsonLd([{ name: "Our Work", path: "/our-work" }])} />
-      <PageIntro
-        eyebrow="Our Work"
-        title="The programmes, workshops and activities we have run."
-        intro="A record of what Hawk Orbit has actually done: each programme with its objectives, activities, the skills covered and photographs from the sessions."
-      />
+      <JsonLd data={courseJsonLd(locale)} />
+      <JsonLd data={breadcrumbJsonLd(locale, [{ name: t.eyebrow, path: "/our-work" }])} />
+      <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
 
       {/* Programmes */}
       <section id="programmes" className="scroll-mt-24">
         <Container className="py-14 lg:py-16">
-          <p className={eyebrow}>Programmes</p>
+          <p className={eyebrow}>{t.programmes}</p>
           <h2 className="mt-3 max-w-3xl font-display text-3xl font-extrabold text-navy-900 sm:text-4xl">
-            Practical programmes built around real skills.
+            {t.programmesTitle}
           </h2>
 
           <article className="mt-10 overflow-hidden rounded-3xl border border-navy-900/10 bg-paper shadow-panel">
@@ -66,15 +66,15 @@ export default async function Page() {
                 <p className="mt-4 text-lg leading-relaxed text-white/80">{foundingBatch.description}</p>
                 <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-sm">
                   <div>
-                    <dt className="text-white/60">When</dt>
+                    <dt className="text-white/60">{t.when}</dt>
                     <dd className="mt-0.5 font-semibold">{foundingBatch.when}</dd>
                   </div>
                   <div>
-                    <dt className="text-white/60">Duration</dt>
+                    <dt className="text-white/60">{t.duration}</dt>
                     <dd className="mt-0.5 font-semibold">{foundingBatch.duration}</dd>
                   </div>
                   <div>
-                    <dt className="text-white/60">Format</dt>
+                    <dt className="text-white/60">{t.format}</dt>
                     <dd className="mt-0.5 font-semibold">{foundingBatch.format}</dd>
                   </div>
                 </dl>
@@ -90,10 +90,10 @@ export default async function Page() {
             </header>
 
             <div className="grid gap-10 p-8 sm:p-10 lg:grid-cols-2">
-              <DetailList title="Objectives" items={foundingBatch.objectives} />
-              <DetailList title="Activities conducted" items={foundingBatch.activities} />
+              <DetailList title={t.objectives} items={foundingBatch.objectives} />
+              <DetailList title={t.activities} items={foundingBatch.activities} />
               <div>
-                <h3 className="font-display text-xl font-extrabold text-navy-900">Skills covered</h3>
+                <h3 className="font-display text-xl font-extrabold text-navy-900">{t.skills}</h3>
                 <ul className="mt-4 grid gap-3 sm:grid-cols-2">
                   {foundingBatch.topics.map((topic, index) => (
                     <li
@@ -108,20 +108,20 @@ export default async function Page() {
                   ))}
                 </ul>
               </div>
-              <DetailList title="Outcomes and learning experiences" items={foundingBatch.outcomes} />
+              <DetailList title={t.outcomes} items={foundingBatch.outcomes} />
             </div>
 
             <footer className="flex flex-wrap gap-3 border-t border-navy-900/10 bg-sky-50/60 p-8 sm:px-10">
-              <ButtonLink href="/get-involved#student" arrow>
-                Apply to learn
+              <ButtonLink href={to("/get-involved#student")} arrow>
+                {t.apply}
               </ButtonLink>
-              <ButtonLink href="/gallery" variant="secondary">
-                See photos from the batch
+              <ButtonLink href={to("/gallery")} variant="secondary">
+                {t.seePhotos}
               </ButtonLink>
             </footer>
           </article>
 
-          <p className="mt-6 text-ink-muted">More programmes will be added here as we run them.</p>
+          <p className="mt-6 text-ink-muted">{t.more}</p>
         </Container>
       </section>
 
@@ -130,7 +130,7 @@ export default async function Page() {
       {/* Impact and how we work */}
       <section className="bg-sand">
         <Container className="py-14 lg:py-16">
-          <p className={eyebrow}>Our impact so far</p>
+          <p className={eyebrow}>{t.impact}</p>
           <dl className="mt-6 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             {impactStats.map((stat) => (
               <div key={stat.label} className="group border-t-2 border-navy-900 pt-5 transition-colors hover:border-sky-500">
@@ -140,7 +140,7 @@ export default async function Page() {
             ))}
           </dl>
 
-          <h2 className="mt-16 font-display text-3xl font-extrabold text-navy-900">How we work</h2>
+          <h2 className="mt-16 font-display text-3xl font-extrabold text-navy-900">{t.howWeWork}</h2>
           <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {whatWeDo.map((item) => (
               <li key={item.title} className="rounded-2xl bg-paper p-7 transition duration-300 hover:-translate-y-1 shadow-card hover:shadow-card-hover">
@@ -159,11 +159,11 @@ export default async function Page() {
         <Container className="py-14 lg:py-16">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <div>
-              <p className={eyebrow}>Photographs</p>
-              <h2 className="mt-3 font-display text-3xl font-extrabold text-navy-900">From the gallery</h2>
+              <p className={eyebrow}>{t.photographs}</p>
+              <h2 className="mt-3 font-display text-3xl font-extrabold text-navy-900">{t.fromGallery}</h2>
             </div>
-            <ButtonLink href="/gallery" variant="secondary" arrow>
-              View the full gallery
+            <ButtonLink href={to("/gallery")} variant="secondary" arrow>
+              {t.viewGallery}
             </ButtonLink>
           </div>
           {albums.length > 0 ? (
@@ -175,7 +175,7 @@ export default async function Page() {
               ))}
             </ul>
           ) : (
-            <p className="mt-6 text-ink-muted">Photo albums from our sessions will appear here soon.</p>
+            <p className="mt-6 text-ink-muted">{t.albumsSoon}</p>
           )}
         </Container>
       </section>

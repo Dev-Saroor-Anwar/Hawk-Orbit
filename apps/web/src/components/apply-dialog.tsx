@@ -4,11 +4,31 @@ import { useId, useRef, useState, type FormEvent } from "react";
 
 import { ButtonArrow, buttonClasses } from "@/components/button-link";
 import { Field, HoneypotField, inputClass, sendApplication, type FormStatus } from "@/components/form-parts";
-import { applicationForms, type ApplicationKind } from "@/content/applications";
+import type { ApplicationForm, ApplicationKind, Content } from "@/content";
 
-/** A button that opens the application form for one way of getting involved. */
-export function ApplyDialog({ kind, cta }: { kind: ApplicationKind; cta: string }) {
-  const form = applicationForms[kind];
+/**
+ * A button that opens the application form for one way of getting involved.
+ *
+ * `form` is the form in the page's language. `reference` is the same form in English: the
+ * team's email and the admin panel always get English question labels and answers, so an
+ * application reads the same whichever language it was sent in. `language` names the
+ * applicant's language when it is not English, so the team knows how to reply.
+ */
+export function ApplyDialog({
+  kind,
+  cta,
+  form,
+  reference,
+  language,
+  labels,
+}: {
+  kind: ApplicationKind;
+  cta: string;
+  form: ApplicationForm;
+  reference: ApplicationForm;
+  language: string;
+  labels: Content["ui"]["forms"];
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const [status, setStatus] = useState<FormStatus>({ state: "idle" });
@@ -23,18 +43,25 @@ export function ApplyDialog({ kind, cta }: { kind: ApplicationKind; cta: string 
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const text = (name: string) => String(data.get(name) ?? "").trim();
-    const answers = Object.fromEntries(form.questions.map((q, i) => [q.label, text(`q${i}`)]));
+    const answers: Record<string, string> = Object.fromEntries(
+      reference.questions.map((q, i) => [q.label, text(`q${i}`)]),
+    );
+    if (language) answers["Language"] = language;
 
     setStatus({ state: "sending" });
-    const result = await sendApplication({
-      kind,
-      name: text("name"),
-      email: text("email"),
-      phone: text("phone"),
-      answers,
-      message: text("message"),
-      website: text("website"),
-    });
+    const result = await sendApplication(
+      {
+        kind,
+        name: text("name"),
+        email: text("email"),
+        phone: text("phone"),
+        answers,
+        message: text("message"),
+        website: text("website"),
+      },
+      labels.errors,
+      !language,
+    );
     if (result.state === "sent") formRef.current?.reset();
     setStatus(result);
   }
@@ -63,7 +90,7 @@ export function ApplyDialog({ kind, cta }: { kind: ApplicationKind; cta: string 
           <button
             type="button"
             onClick={() => dialog.current?.close()}
-            aria-label="Close"
+            aria-label={labels.close}
             className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-navy-900 transition hover:bg-sky-100 active:scale-95 focus-visible:outline-2 focus-visible:outline-sky-500"
           >
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2">
@@ -79,29 +106,29 @@ export function ApplyDialog({ kind, cta }: { kind: ApplicationKind; cta: string 
                 <path d="m5 12 5 5L20 7" />
               </svg>
             </span>
-            <h3 className="mt-5 font-display text-xl font-extrabold text-navy-900">Thank you, we&apos;ve got it.</h3>
+            <h3 className="mt-5 font-display text-xl font-extrabold text-navy-900">{labels.applicationSent.title}</h3>
             <p className="mx-auto mt-2 max-w-sm text-ink-muted">
-              Our team will read your application and get back to you by email soon.
+              {labels.applicationSent.body}
             </p>
             <button
               type="button"
               onClick={() => dialog.current?.close()}
               className={buttonClasses("secondary", "mt-6 cursor-pointer")}
             >
-              Close
+              {labels.close}
             </button>
           </div>
         ) : (
           <form ref={formRef} onSubmit={submit} className="grid gap-5 px-6 py-6 sm:px-8">
             <div className="grid gap-5 sm:grid-cols-2">
-              <Field id={`${id}-name`} label="Full name">
+              <Field id={`${id}-name`} label={labels.fullName}>
                 <input id={`${id}-name`} name="name" required maxLength={120} autoComplete="name" className={inputClass} />
               </Field>
-              <Field id={`${id}-email`} label="Email">
+              <Field id={`${id}-email`} label={labels.email}>
                 <input id={`${id}-email`} name="email" type="email" required maxLength={255} autoComplete="email" className={inputClass} />
               </Field>
             </div>
-            <Field id={`${id}-phone`} label="Phone number" optional>
+            <Field id={`${id}-phone`} label={labels.phone} optional optionalLabel={labels.optional}>
               <input id={`${id}-phone`} name="phone" type="tel" maxLength={30} autoComplete="tel" placeholder="+91" className={inputClass} />
             </Field>
 
@@ -115,14 +142,22 @@ export function ApplyDialog({ kind, cta }: { kind: ApplicationKind; cta: string 
                   className: inputClass,
                 };
                 return (
-                  <Field key={question.label} id={fieldId} label={question.label} optional={question.optional}>
+                  <Field
+                    key={question.label}
+                    id={fieldId}
+                    label={question.label}
+                    optional={question.optional}
+                    optionalLabel={labels.optional}
+                  >
                     {question.type === "select" ? (
                       <select {...common} defaultValue="">
                         <option value="" disabled>
-                          Choose one
+                          {labels.chooseOne}
                         </option>
-                        {question.options?.map((option) => (
-                          <option key={option}>{option}</option>
+                        {question.options?.map((option, optionIndex) => (
+                          <option key={option} value={reference.questions[index]?.options?.[optionIndex] ?? option}>
+                            {option}
+                          </option>
                         ))}
                       </select>
                     ) : (
@@ -141,7 +176,7 @@ export function ApplyDialog({ kind, cta }: { kind: ApplicationKind; cta: string 
               })}
             </div>
 
-            <Field id={`${id}-message`} label={form.messageLabel} optional>
+            <Field id={`${id}-message`} label={form.messageLabel} optional optionalLabel={labels.optional}>
               <textarea
                 id={`${id}-message`}
                 name="message"
@@ -152,7 +187,7 @@ export function ApplyDialog({ kind, cta }: { kind: ApplicationKind; cta: string 
               />
             </Field>
 
-            <HoneypotField id={`${id}-website`} />
+            <HoneypotField id={`${id}-website`} label={labels.honeypot} />
 
             {status.state === "error" ? (
               <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -161,9 +196,9 @@ export function ApplyDialog({ kind, cta }: { kind: ApplicationKind; cta: string 
             ) : null}
 
             <div className="flex flex-wrap items-center justify-between gap-4 border-t border-navy-900/10 pt-5">
-              <p className="text-sm text-ink-muted">We only use these details to reply to you.</p>
+              <p className="text-sm text-ink-muted">{labels.privacyNote}</p>
               <button type="submit" disabled={sending} className={buttonClasses("primary", "cursor-pointer disabled:cursor-wait disabled:opacity-70")}>
-                {sending ? "Sending…" : form.submit}
+                {sending ? labels.sending : form.submit}
               </button>
             </div>
           </form>

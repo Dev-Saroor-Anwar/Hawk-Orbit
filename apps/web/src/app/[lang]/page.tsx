@@ -11,20 +11,12 @@ import { SectionDivider } from "@/components/section-divider";
 import { SectionHeading } from "@/components/section-heading";
 import { SiteImage } from "@/components/site-image";
 import { TeamSection } from "@/components/team-section";
-import {
-  foundingBatch,
-  galleryPreview,
-  impactStats,
-  involvement,
-  latestUpdates,
-  mission,
-  site,
-  vision,
-  whatWeDo,
-} from "@/content/site";
+import { contentFor, fill } from "@/content";
+import { localizePath } from "@/i18n/config";
+import { getLocale } from "@/i18n/server";
 import { mediaUrl, photoAlt } from "@/lib/api";
 import { getGalleryPhotos } from "@/lib/gallery";
-import { pageMetadata, siteDescription } from "@/lib/seo";
+import { pageMetadata } from "@/lib/seo";
 import { getSiteImages } from "@/lib/site-images";
 import { getTeam } from "@/lib/team";
 
@@ -32,9 +24,17 @@ import { getTeam } from "@/lib/team";
 /** A white card that lifts on hover. */
 const card =
   "rounded-2xl border border-navy-900/10 bg-paper p-7 transition duration-300 hover:-translate-y-1 hover:border-navy-900/25 shadow-card hover:shadow-card-hover"
-export const metadata: Metadata = pageMetadata({ description: siteDescription, path: "/" });
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getLocale();
+  return pageMetadata({ locale, description: contentFor(locale).seo.siteDescription, path: "/" });
+}
 
 export default async function Home() {
+  const locale = await getLocale();
+  const { foundingBatch, galleryPreview, impactStats, involvement, latestUpdates, mission, site, vision, whatWeDo, ui } =
+    contentFor(locale);
+  const t = ui.home;
+  const to = (path: string) => localizePath(locale, path);
   const [images, team, featured, latest] = await Promise.all([
     getSiteImages(),
     getTeam(),
@@ -53,24 +53,24 @@ export default async function Home() {
         <FloatingDots />
         <Container className="relative grid items-center gap-10 pt-8 pb-14 sm:pt-12 sm:pb-16 lg:grid-cols-[1.05fr_1fr] lg:pt-14 lg:pb-20">
           <div>
-            <p className="text-sm font-semibold tracking-wide text-sky-600 uppercase">Education without barriers</p>
+            <p className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{t.heroEyebrow}</p>
             <h1 className="mt-4 font-display text-4xl leading-[1.05] font-extrabold tracking-tight text-navy-900 sm:text-6xl">
-              Bridging the Gap Between Potential and Opportunity.
+              {t.heroTitle}
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-ink-muted">{site.description}</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <ButtonLink href="/our-work" arrow>
-                Explore Our Work
+              <ButtonLink href={to("/our-work")} arrow>
+                {t.exploreWork}
               </ButtonLink>
-              <ButtonLink href="/get-involved" variant="secondary">
-                Become a Part of Hawk Orbit
+              <ButtonLink href={to("/get-involved")} variant="secondary">
+                {t.becomePart}
               </ButtonLink>
             </div>
           </div>
           <div className="grid grid-cols-6 grid-rows-6 gap-3 sm:gap-4">
-            <SiteImage image={images.home_hero_main} label="Founding Batch 2026" priority className="col-span-4 row-span-6 aspect-[4/5] h-full" />
-            <SiteImage image={images.home_hero_top} label="Classroom" tone="navy" priority className="col-span-2 row-span-3" />
-            <SiteImage image={images.home_hero_bottom} label="Workshop" tone="sand" priority className="col-span-2 row-span-3" />
+            <SiteImage image={images.home_hero_main} label={t.heroImages.main} priority className="col-span-4 row-span-6 aspect-[4/5] h-full" />
+            <SiteImage image={images.home_hero_top} label={t.heroImages.top} tone="navy" priority className="col-span-2 row-span-3" />
+            <SiteImage image={images.home_hero_bottom} label={t.heroImages.bottom} tone="sand" priority className="col-span-2 row-span-3" />
           </div>
         </Container>
       </section>
@@ -82,24 +82,24 @@ export default async function Home() {
         <LogoWatermark className="-bottom-16 -left-24 w-[36rem]" />
         <Container className="relative grid gap-12 py-14 lg:grid-cols-2 lg:py-16">
           <SectionHeading
-            eyebrow="About Hawk Orbit"
-            title="Financial circumstances should never decide who gets to learn."
-            intro="Hawk Orbit is an education initiative for people who deserve access to learning but face financial barriers. We create accessible learning spaces where people build practical skills, discover their potential and reach real opportunities."
+            eyebrow={t.aboutEyebrow}
+            title={t.aboutTitle}
+            intro={t.aboutIntro}
           />
           <div className="grid content-start gap-6 sm:grid-cols-2">
             <div className={`${card} border-t-4 border-t-sky-500`}>
-              <h3 className="font-display text-xl font-extrabold text-navy-900">Our Mission</h3>
+              <h3 className="font-display text-xl font-extrabold text-navy-900">{t.mission}</h3>
               <p className="mt-3 leading-relaxed text-ink-muted">{mission}</p>
             </div>
             <div className={`${card} border-t-4 border-t-navy-900`}>
-              <h3 className="font-display text-xl font-extrabold text-navy-900">Our Vision</h3>
+              <h3 className="font-display text-xl font-extrabold text-navy-900">{t.vision}</h3>
               <p className="mt-3 leading-relaxed text-ink-muted">{vision}</p>
             </div>
             <Link
-              href="/about"
+              href={to("/about")}
               className="group inline-flex min-h-11 items-center gap-2 justify-self-start font-semibold text-navy-900 underline decoration-sky-500 decoration-2 underline-offset-6 transition-colors hover:text-sky-600 active:text-navy-950 sm:col-span-2"
             >
-              Read our story{" "}
+              {t.readStory}{" "}
               <span aria-hidden="true" className="transition-transform duration-200 group-hover:translate-x-1">
                 →
               </span>
@@ -113,7 +113,7 @@ export default async function Home() {
       {/* 4. What we do */}
       <section>
         <Container className="py-14 lg:py-16">
-          <SectionHeading eyebrow="What we do" title="Practical learning that leads somewhere." />
+          <SectionHeading eyebrow={t.whatWeDoEyebrow} title={t.whatWeDoTitle} />
           <ol className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {whatWeDo.map((item, index) => (
               <li key={item.title} className={`${card} group relative overflow-hidden`}>
@@ -150,7 +150,7 @@ export default async function Home() {
                 </div>
               ))}
             </dl>
-            <h3 className="mt-10 text-sm font-semibold tracking-wide text-sky-100 uppercase">Topics covered</h3>
+            <h3 className="mt-10 text-sm font-semibold tracking-wide text-sky-100 uppercase">{t.topicsCovered}</h3>
             <ul className="mt-4 flex flex-wrap gap-2">
               {foundingBatch.topics.map((topic) => (
                 <li key={topic} className="rounded-full border border-white/25 px-4 py-2 text-sm transition-colors hover:border-white hover:bg-white/10">
@@ -159,15 +159,15 @@ export default async function Home() {
               ))}
             </ul>
             <div className="mt-10">
-              <ButtonLink href="/our-work#programmes" variant="light" arrow>
-                See the programme
+              <ButtonLink href={to("/our-work#programmes")} variant="light" arrow>
+                {t.seeProgramme}
               </ButtonLink>
             </div>
           </div>
           <div className="grid min-h-[26rem] grid-cols-2 grid-rows-2 gap-3 sm:gap-4">
-            <SiteImage image={images.home_batch_main} label="Students at work" tone="navy" className="row-span-2 h-full" />
-            <SiteImage image={images.home_batch_top} label="Project showcase" tone="navy" className="h-full" />
-            <SiteImage image={images.home_batch_bottom} label="Certificate day" tone="navy" className="h-full" />
+            <SiteImage image={images.home_batch_main} label={t.batchImages.main} tone="navy" className="row-span-2 h-full" />
+            <SiteImage image={images.home_batch_top} label={t.batchImages.top} tone="navy" className="h-full" />
+            <SiteImage image={images.home_batch_bottom} label={t.batchImages.bottom} tone="navy" className="h-full" />
           </div>
         </Container>
       </section>
@@ -179,12 +179,12 @@ export default async function Home() {
         <Container className="py-14 lg:py-16">
           <div className="flex flex-wrap items-end justify-between gap-6">
             <SectionHeading
-              eyebrow="Moments from our work"
-              title="The people and sessions behind Hawk Orbit."
-              intro="Photographs from the Founding Batch: classrooms, workshops, presentations and the team that made it happen."
+              eyebrow={t.momentsEyebrow}
+              title={t.momentsTitle}
+              intro={t.momentsIntro}
             />
-            <ButtonLink href="/gallery" variant="secondary" arrow>
-              View the full gallery
+            <ButtonLink href={to("/gallery")} variant="secondary" arrow>
+              {t.viewGallery}
             </ButtonLink>
           </div>
           <ul className="mt-12 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:grid-rows-2">
@@ -192,14 +192,14 @@ export default async function Home() {
               ? moments.map((photo, index) => (
                   <li key={photo.id} className={index === 0 ? "col-span-2 row-span-2" : ""}>
                     <Link
-                      href={photo.album ? `/gallery/albums/${photo.album.slug}` : "/gallery"}
-                      aria-label={`${photo.caption || photoAlt(photo)}: open in the gallery`}
+                      href={to(photo.album ? `/gallery/albums/${photo.album.slug}` : "/gallery")}
+                      aria-label={fill(t.openInGallery, { name: photo.caption || photoAlt(photo, ui.gallery.photoFrom) })}
                       className={`group block overflow-hidden rounded-2xl bg-sky-100 shadow-photo transition duration-300 hover:shadow-card-hover active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${index === 0 ? "aspect-square h-full" : "aspect-square"}`}
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={mediaUrl(index === 0 ? photo.image_url : photo.thumb_url) ?? ""}
-                        alt={photoAlt(photo)}
+                        alt={photoAlt(photo, ui.gallery.photoFrom)}
                         loading="lazy"
                         decoding="async"
                         className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
@@ -225,7 +225,7 @@ export default async function Home() {
       {/* 7. Impact */}
       <section className="bg-sky-50">
         <Container className="py-14 lg:py-16">
-          <SectionHeading eyebrow="Our impact" title="What the Founding Batch achieved." />
+          <SectionHeading eyebrow={t.impactEyebrow} title={t.impactTitle} />
           <dl className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             {impactStats.map((stat) => (
               <div key={stat.label} className="group border-t-2 border-navy-900 pt-5 transition-colors hover:border-sky-500">
@@ -240,15 +240,15 @@ export default async function Home() {
       <SectionDivider from="bg-sky-50" to="text-paper" shape="tilt" flip />
 
       {/* Team (shown once members are added in the admin panel) */}
-      <TeamSection members={team} />
+      <TeamSection members={team} {...ui.team} />
 
       {/* 8. Get involved */}
       <section>
         <Container className="py-14 lg:py-16">
           <SectionHeading
-            eyebrow="Get involved"
-            title="Become a part of Hawk Orbit."
-            intro="Whether you want to learn, teach, help or partner with us, there is a place for you."
+            eyebrow={t.involvedEyebrow}
+            title={t.involvedTitle}
+            intro={t.involvedIntro}
           />
           <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {involvement.map((item) => (
@@ -256,7 +256,7 @@ export default async function Home() {
                 <h3 className="font-display text-lg font-extrabold text-navy-900">{item.title}</h3>
                 <p className="mt-3 flex-1 leading-relaxed text-ink-muted">{item.body}</p>
                 <Link
-                  href={`/get-involved#${item.slug}`}
+                  href={to(`/get-involved#${item.slug}`)}
                   className="mt-6 inline-flex min-h-11 items-center gap-2 self-start font-semibold text-sky-600 transition-colors after:absolute after:inset-0 after:rounded-2xl hover:text-navy-900 active:text-navy-950"
                 >
                   {item.cta}{" "}
@@ -275,7 +275,7 @@ export default async function Home() {
       {/* 9. Latest updates */}
       <section className="bg-sand">
         <Container className="py-14 lg:py-16">
-          <SectionHeading eyebrow="Latest updates" title="News from Hawk Orbit." />
+          <SectionHeading eyebrow={t.updatesEyebrow} title={t.updatesTitle} />
           <ul className="mt-12 grid gap-6 lg:grid-cols-3">
             {latestUpdates.map((update) => (
               <li key={update.title} className={card}>
@@ -302,11 +302,11 @@ export default async function Home() {
             {site.centralMessage}
           </p>
           <div className="flex flex-wrap gap-3">
-            <ButtonLink href="/get-involved" variant="light" arrow>
-              Join Us
+            <ButtonLink href={to("/get-involved")} variant="light" arrow>
+              {t.joinUs}
             </ButtonLink>
-            <ButtonLink href="/contact" variant="ghostLight">
-              Contact
+            <ButtonLink href={to("/contact")} variant="ghostLight">
+              {t.contact}
             </ButtonLink>
           </div>
         </Container>

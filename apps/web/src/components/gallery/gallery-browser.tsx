@@ -6,18 +6,42 @@ import { formatDate, mediaUrl, photoAlt, type GalleryCategory, type GalleryPhoto
 
 import { Lightbox } from "./lightbox";
 
-export function GalleryBrowser({ photos, categories }: { photos: GalleryPhoto[]; categories: GalleryCategory[] }) {
+/** The gallery's wording in the page's language. Placeholders such as {count} are filled in here. */
+export type GalleryLabels = {
+  filterLabel: string;
+  all: string;
+  showing: string;
+  openPhoto: string;
+  photo: string;
+  photos: string;
+  photoFrom: string;
+  close: string;
+  previous: string;
+  next: string;
+  position: string;
+  dateLocale: string;
+};
+
+export function GalleryBrowser({
+  photos,
+  categories,
+  labels,
+}: {
+  photos: GalleryPhoto[];
+  categories: GalleryCategory[];
+  labels: GalleryLabels;
+}) {
   const [active, setActive] = useState<string>("all");
   const [openIndex, setOpenIndex] = useState<number | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
 
   const visible = active === "all" ? photos : photos.filter((photo) => photo.category?.slug === active);
-  const filters = [{ slug: "all", name: "All", photo_count: photos.length }, ...categories];
+  const filters = [{ slug: "all", name: labels.all, photo_count: photos.length }, ...categories];
 
   return (
     <>
       {categories.length > 0 ? (
-        <div role="group" aria-label="Filter photos by category" className="flex flex-wrap gap-2">
+        <div role="group" aria-label={labels.filterLabel} className="flex flex-wrap gap-2">
           {filters.map((category) => (
             <button
               key={category.slug}
@@ -33,12 +57,12 @@ export function GalleryBrowser({ photos, categories }: { photos: GalleryPhoto[];
       ) : null}
 
       <p className="sr-only" aria-live="polite">
-        Showing {visible.length} {visible.length === 1 ? "photo" : "photos"}
+        {labels.showing.replace("{count}", `${visible.length} ${visible.length === 1 ? labels.photo : labels.photos}`)}
       </p>
 
       <ul className={`${categories.length > 0 ? "mt-10" : ""} columns-1 gap-5 sm:columns-2 lg:columns-3`}>
         {visible.map((photo, index) => {
-          const meta = [photo.category?.name, formatDate(photo.taken_on)].filter(Boolean).join(" · ");
+          const meta = [photo.category?.name, formatDate(photo.taken_on, labels.dateLocale)].filter(Boolean).join(" · ");
           return (
             <li key={photo.id} className="mb-5 break-inside-avoid">
               <figure>
@@ -49,12 +73,12 @@ export function GalleryBrowser({ photos, categories }: { photos: GalleryPhoto[];
                     setOpenIndex(index);
                   }}
                   className="group block w-full overflow-hidden rounded-2xl bg-sky-100 shadow-photo transition duration-300 hover:shadow-card-hover active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
-                  aria-label={`Open photo: ${photo.caption || photoAlt(photo)}`}
+                  aria-label={labels.openPhoto.replace("{name}", photo.caption || photoAlt(photo, labels.photoFrom))}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={mediaUrl(photo.thumb_url) ?? ""}
-                    alt={photoAlt(photo)}
+                    alt={photoAlt(photo, labels.photoFrom)}
                     width={photo.thumb_width}
                     height={photo.thumb_height}
                     loading="lazy"
@@ -77,6 +101,7 @@ export function GalleryBrowser({ photos, categories }: { photos: GalleryPhoto[];
       {openIndex !== null && visible[openIndex] ? (
         <Lightbox
           photos={visible}
+          labels={labels}
           index={openIndex}
           onIndexChange={setOpenIndex}
           onClose={() => {

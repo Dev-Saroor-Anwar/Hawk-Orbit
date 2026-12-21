@@ -11,18 +11,20 @@ export function Field({
   id,
   label,
   optional,
+  optionalLabel = "(optional)",
   children,
 }: {
   id: string;
   label: string;
   optional?: boolean;
+  optionalLabel?: string;
   children: ReactNode;
 }) {
   return (
     <div className="grid content-start gap-1.5">
       <label htmlFor={id} className="text-sm font-semibold text-navy-900">
         {label}
-        {optional ? <span className="ml-1 font-normal text-ink-muted">(optional)</span> : null}
+        {optional ? <span className="ml-1 font-normal text-ink-muted">{optionalLabel}</span> : null}
       </label>
       {children}
     </div>
@@ -30,10 +32,10 @@ export function Field({
 }
 
 /** A field hidden from people. Bots that fill in every field fill this too. */
-export function HoneypotField({ id }: { id: string }) {
+export function HoneypotField({ id, label = "Leave this empty" }: { id: string; label?: string }) {
   return (
     <div aria-hidden="true" className="absolute -left-[9999px] size-px overflow-hidden">
-      <label htmlFor={id}>Leave this empty</label>
+      <label htmlFor={id}>{label}</label>
       <input id={id} name="website" tabIndex={-1} autoComplete="off" />
     </div>
   );
@@ -51,32 +53,49 @@ export type ApplicationPayload = {
   website: string;
 };
 
-async function errorMessage(response: Response): Promise<string> {
+/** Error messages shown under a form, in the page's language. */
+export type FormErrors = { email: string; general: string; network: string };
+
+const englishErrors: FormErrors = {
+  email: "Please check your email address.",
+  general: "Something went wrong. Please try again.",
+  network: "We couldn't reach the server. Check your connection and try again.",
+};
+
+/**
+ * The message to show for a failed request. The server writes its messages in English,
+ * so other languages show their own general message instead.
+ */
+async function errorMessage(response: Response, errors: FormErrors, english: boolean): Promise<string> {
   try {
     const body = await response.json();
+    if (Array.isArray(body.detail) && body.detail[0]?.loc?.at(-1) === "email") return errors.email;
+    if (!english) return errors.general;
     if (typeof body.detail === "string") return body.detail;
     if (Array.isArray(body.detail) && body.detail[0]?.msg) {
-      const field = body.detail[0].loc?.at(-1);
-      if (field === "email") return "Please check your email address.";
       return String(body.detail[0].msg).replace(/^Value error, /, "");
     }
   } catch {
     // Fall through to the general message.
   }
-  return "Something went wrong. Please try again.";
+  return errors.general;
 }
 
 /** Send an application or contact message. Resolves to the status to show next. */
-export async function sendApplication(payload: ApplicationPayload): Promise<FormStatus> {
+export async function sendApplication(
+  payload: ApplicationPayload,
+  errors: FormErrors = englishErrors,
+  english = true,
+): Promise<FormStatus> {
   try {
     const response = await fetch(`${API_URL}/applications`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
-    if (!response.ok) return { state: "error", message: await errorMessage(response) };
+    if (!response.ok) return { state: "error", message: await errorMessage(response, errors, english) };
     return { state: "sent" };
   } catch {
-    return { state: "error", message: "We couldn't reach the server. Check your connection and try again." };
+    return { state: "error", message: errors.network };
   }
 }

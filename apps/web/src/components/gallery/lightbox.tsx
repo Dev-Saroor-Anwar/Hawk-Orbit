@@ -4,13 +4,17 @@ import { useEffect, useRef } from "react";
 
 import { formatDate, mediaUrl, photoAlt, type GalleryPhoto } from "@/lib/api";
 
+import type { GalleryLabels } from "./gallery-browser";
+
 export function Lightbox({
   photos,
+  labels,
   index,
   onClose,
   onIndexChange,
 }: {
   photos: GalleryPhoto[];
+  labels: GalleryLabels;
   index: number;
   onClose: () => void;
   onIndexChange: (index: number) => void;
@@ -28,12 +32,12 @@ export function Lightbox({
     onIndexChange((index + step + count) % count);
   }
 
-  const meta = [photo.category?.name, photo.programme, formatDate(photo.taken_on)].filter(Boolean).join(" · ");
+  const meta = [photo.category?.name, photo.programme, formatDate(photo.taken_on, labels.dateLocale)].filter(Boolean).join(" · ");
 
   return (
     <dialog
       ref={dialog}
-      aria-label={photo.caption || "Photo"}
+      aria-label={photo.caption || labels.photo}
       onClose={onClose}
       onKeyDown={(event) => {
         if (event.key === "ArrowRight") go(1);
@@ -47,12 +51,12 @@ export function Lightbox({
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <p className="text-sm text-white/70" aria-live="polite">
-            {index + 1} of {count}
+            {labels.position.replace("{index}", String(index + 1)).replace("{count}", String(count))}
           </p>
           <button
             type="button"
             onClick={() => dialog.current?.close()}
-            aria-label="Close"
+            aria-label={labels.close}
             autoFocus
             className="inline-flex size-11 items-center justify-center rounded-full text-white hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
           >
@@ -67,7 +71,7 @@ export function Lightbox({
           <img
             key={photo.id}
             src={mediaUrl(photo.image_url) ?? ""}
-            alt={photoAlt(photo)}
+            alt={photoAlt(photo, labels.photoFrom)}
             width={photo.width}
             height={photo.height}
             className="max-h-full w-auto max-w-full rounded-lg object-contain"
@@ -77,7 +81,7 @@ export function Lightbox({
               <button
                 type="button"
                 onClick={() => go(-1)}
-                aria-label="Previous photo"
+                aria-label={labels.previous}
                 className="absolute left-2 inline-flex size-12 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white sm:left-5"
               >
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2">
@@ -87,7 +91,7 @@ export function Lightbox({
               <button
                 type="button"
                 onClick={() => go(1)}
-                aria-label="Next photo"
+                aria-label={labels.next}
                 className="absolute right-2 inline-flex size-12 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white sm:right-5"
               >
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2">
