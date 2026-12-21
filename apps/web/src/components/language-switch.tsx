@@ -9,7 +9,7 @@ import { localeInfo, localizePath, splitLocale, type Locale } from "@/i18n/confi
 type Props = { locale: Locale; label: string; switchTo: string; className?: string; onSwitch?: () => void };
 
 const classes =
-  "group inline-flex min-h-11 items-center gap-2 rounded-full border border-navy-900/15 bg-paper px-3.5 text-sm font-semibold text-navy-900 shadow-card transition hover:-translate-y-0.5 hover:border-navy-900/40 hover:bg-sky-50 hover:shadow-card-hover active:translate-y-0 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
+  "group inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full whitespace-nowrap border border-navy-900/15 bg-paper px-3.5 text-sm font-semibold text-navy-900 shadow-card transition hover:-translate-y-0.5 hover:border-navy-900/40 hover:bg-sky-50 hover:shadow-card-hover active:translate-y-0 active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500";
 
 function GlobeIcon() {
   return (
@@ -33,7 +33,8 @@ function SwitchLink({ locale, label, switchTo, className = "", onSwitch, target 
       className={`${classes} ${className}`}
     >
       <GlobeIcon />
-      <span>{localeInfo[other].label}</span>
+      <span className="hidden sm:inline">{localeInfo[other].label}</span>
+      <span className="sm:hidden">{localeInfo[other].short}</span>
     </Link>
   );
 }

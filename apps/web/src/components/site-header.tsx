@@ -73,7 +73,7 @@ export function SiteHeader({ locale, labels, navLinks }: Props) {
 
         <div className="flex items-center gap-2">
           <LanguageSwitch locale={locale} label={labels.language} switchTo={labels.switchTo} />
-          <ButtonLink href={to("/get-involved")} className="hidden sm:inline-flex">
+          <ButtonLink href={to("/get-involved")} className="whitespace-nowrap max-sm:hidden">
             {labels.joinUs}
           </ButtonLink>
           <button
