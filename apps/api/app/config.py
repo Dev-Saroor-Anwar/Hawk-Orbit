@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     # api.example.org). Use "none" when they are on different domains, such as
     # *.vercel.app and *.up.railway.app; that also needs COOKIE_SECURE=true.
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    # Student sign-ins on the public website last longer than admin ones.
+    student_cookie_name: str = "ho_student_session"
+    student_session_days: int = 30
 
     # Uploaded media. "local" keeps files in MEDIA_DIR, served by the API at
     # MEDIA_URL_PREFIX. "s3" keeps them in an S3-compatible bucket such as
@@ -61,6 +64,14 @@ class Settings(BaseSettings):
     mail_from_name: str = "Hawk Orbit website"
     # Where new applications are sent.
     applications_email: str = ""
+
+    # Razorpay, for paid courses. Without both keys, paid courses can't be bought online
+    # and their page asks visitors to get in touch instead. Use test keys (rzp_test_…)
+    # until the account is activated. The webhook secret is optional but recommended: it
+    # lets Razorpay confirm a payment even if the buyer closes the tab before returning.
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
 
     @field_validator("database_url")
     @classmethod
@@ -103,6 +114,10 @@ class Settings(BaseSettings):
     @property
     def sender_email(self) -> str:
         return self.mail_from or self.smtp_username or self.applications_email
+
+    @property
+    def payments_enabled(self) -> bool:
+        return bool(self.razorpay_key_id and self.razorpay_key_secret)
 
     @property
     def is_production(self) -> bool:

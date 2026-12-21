@@ -1,0 +1,217 @@
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, EmailStr, Field
+
+from app.constants import MIN_PASSWORD_LENGTH, NAME_MAX_LENGTH
+
+VideoProvider = Literal["youtube", "vimeo", "drive", "file"]
+
+
+@dataclass(frozen=True)
+class CourseCategoryInput:
+    name: str
+    description: str = ""
+    sort_order: int = 0
+
+
+@dataclass(frozen=True)
+class CourseInput:
+    """A course's details as sent by the admin form, before cleaning."""
+
+    title: str
+    category_id: int | None = None
+    summary: str = ""
+    description: str = ""
+    instructor: str = ""
+    level: str = ""
+    language: str = ""
+    price_inr: int = 0
+    is_published: bool = False
+    sort_order: int = 0
+
+
+@dataclass(frozen=True)
+class LessonInput:
+    title: str
+    video_url: str
+    description: str = ""
+    duration_minutes: int = 0
+    is_preview: bool = False
+    is_published: bool = True
+
+
+class CourseCategoryOut(BaseModel):
+    id: int
+    name: str
+    slug: str
+    description: str
+    sort_order: int
+    course_count: int
+
+
+class CourseCategoryRef(BaseModel):
+    id: int
+    name: str
+    slug: str
+
+
+class Video(BaseModel):
+    """How to play a lesson's video: in an embedded player, or as a plain video file."""
+
+    provider: VideoProvider
+    embed_url: str
+
+
+class LessonOut(BaseModel):
+    """A lesson as the public course page lists it. ``video`` is only filled for previews,
+    for enrolled students, and for admins."""
+
+    id: int
+    title: str
+    description: str
+    duration_minutes: int
+    is_preview: bool
+    video: Video | None = None
+
+
+class AdminLessonOut(LessonOut):
+    video_url: str
+    is_published: bool
+    sort_order: int
+
+
+class CourseOut(BaseModel):
+    id: int
+    title: str
+    slug: str
+    summary: str
+    instructor: str
+    level: str
+    language: str
+    cover_url: str | None
+    price_inr: int
+    category: CourseCategoryRef | None
+    lesson_count: int
+    total_minutes: int
+    is_published: bool
+    sort_order: int
+    updated_at: datetime
+
+
+class CourseDetailOut(CourseOut):
+    description: str
+    lessons: list[LessonOut]
+    # Whether paid courses can be bought online right now (Razorpay keys are set).
+    payments_enabled: bool
+
+
+class AdminCourseDetailOut(CourseOut):
+    description: str
+    category_id: int | None
+    lessons: list[AdminLessonOut]
+    enrollment_count: int
+
+
+class CourseStudentOut(BaseModel):
+    """One enrolled student, for the admin panel."""
+
+    student_id: int
+    name: str
+    email: str
+    enrolled_at: datetime
+    lessons_done: int
+    completed_at: datetime | None
+    certificate_code: str | None
+
+
+# Students
+
+
+class StudentSignup(BaseModel):
+    name: str = Field(min_length=1, max_length=NAME_MAX_LENGTH)
+    email: EmailStr
+    password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=200)
+
+
+class StudentLogin(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class StudentOut(BaseModel):
+    id: int
+    name: str
+    email: str
+
+
+class CertificateOut(BaseModel):
+    code: str
+    student_name: str
+    course_title: str
+    course_slug: str | None
+    issued_at: datetime
+
+
+class ProgressOut(BaseModel):
+    lessons_done: int
+    lesson_count: int
+    completed_at: datetime | None
+    certificate: CertificateOut | None
+
+
+class LearnLessonOut(LessonOut):
+    is_done: bool
+
+
+class LearnCourseOut(CourseOut):
+    """A course as an enrolled student sees it, with every video and their progress."""
+
+    description: str
+    lessons: list[LearnLessonOut]
+    progress: ProgressOut
+
+
+class MyCourseOut(BaseModel):
+    course: CourseOut
+    enrolled_at: datetime
+    progress: ProgressOut
+
+
+class EnrollmentStatusOut(BaseModel):
+    enrolled: bool
+    progress: ProgressOut | None = None
+
+
+class CheckoutOut(BaseModel):
+    """What the website needs to open Razorpay Checkout for one course."""
+
+    key_id: str
+    order_id: str
+    amount_paise: int
+    currency: str
+    course_title: str
+    student_name: str
+    student_email: str
+
+
+class PaymentConfirmation(BaseModel):
+    razorpay_order_id: str = Field(max_length=64)
+    razorpay_payment_id: str = Field(max_length=64)
+    razorpay_signature: str = Field(max_length=200)
+
+
+class PaymentOut(BaseModel):
+    """A payment, for the admin panel."""
+
+    id: int
+    student_name: str
+    student_email: str
+    course_title: str
+    amount_inr: float
+    status: str
+    razorpay_order_id: str
+    razorpay_payment_id: str | None
+    created_at: datetime
+    paid_at: datetime | None

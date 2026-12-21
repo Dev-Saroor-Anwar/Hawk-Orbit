@@ -84,6 +84,31 @@ INSIGHTS_MAX_DAYS = 365
 INSIGHTS_TOP_PAGES = 8
 BOT_MARKERS = ("bot", "crawl", "spider", "slurp", "preview", "headless", "lighthouse")
 
+# Courses: categories, courses and their video lessons, managed in the admin panel.
+COURSE_TITLE_MAX_LENGTH = 150
+COURSE_SLUG_MAX_LENGTH = 160
+COURSE_SUMMARY_MAX_LENGTH = 300
+COURSE_LEVEL_MAX_LENGTH = 40
+COURSE_LANGUAGE_MAX_LENGTH = 40
+COURSE_DESCRIPTION_MAX_LENGTH = 10000
+COURSE_COVER_FOLDER = "courses"
+COURSE_COVER_MAX_SIZE = 1600
+COURSE_PRICE_MAX_INR = 1_000_000
+LESSON_TITLE_MAX_LENGTH = 150
+VIDEO_URL_MAX_LENGTH = 500
+LESSON_DURATION_MAX_MINUTES = 1000
+
+# Student accounts, which keep track of lessons watched and certificates earned.
+STUDENT_TOKEN_TYPE = "student"
+ADMIN_TOKEN_TYPE = "admin"
+CERTIFICATE_CODE_LENGTH = 10
+# Letters and digits that can't be mistaken for each other when typed from a printout.
+CERTIFICATE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+CERTIFICATE_CODE_PREFIX = "HO"
+# Each visitor may try to sign in or sign up this many times per window.
+STUDENT_AUTH_RATE_LIMIT = 10
+STUDENT_AUTH_RATE_WINDOW_SECONDS = 600
+
 # Database constraint names, so Alembic migrations get predictable names
 DB_NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",

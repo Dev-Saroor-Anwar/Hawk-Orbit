@@ -2,18 +2,28 @@
 
 from app.models.admin_user import AdminUser
 from app.models.application import Application
+from app.models.course import Course, CourseCategory, Lesson
 from app.models.gallery import GalleryAlbum, GalleryCategory, GalleryPhoto
 from app.models.page_view import PageView
 from app.models.site_image import SiteImage
+from app.models.student import Certificate, Enrollment, LessonProgress, Payment, Student
 from app.models.team_member import TeamMember
 
 __all__ = [
     "AdminUser",
     "Application",
+    "Certificate",
+    "Course",
+    "CourseCategory",
+    "Enrollment",
     "GalleryAlbum",
     "GalleryCategory",
     "GalleryPhoto",
+    "Lesson",
+    "LessonProgress",
     "PageView",
+    "Payment",
     "SiteImage",
+    "Student",
     "TeamMember",
 ]

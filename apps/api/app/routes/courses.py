@@ -1,0 +1,317 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Body, Form, Header, Request, UploadFile, status
+
+from app.constants import (
+    CATEGORY_NAME_MAX_LENGTH,
+    COURSE_DESCRIPTION_MAX_LENGTH,
+    COURSE_LANGUAGE_MAX_LENGTH,
+    COURSE_LEVEL_MAX_LENGTH,
+    COURSE_SUMMARY_MAX_LENGTH,
+    COURSE_TITLE_MAX_LENGTH,
+    DESCRIPTION_MAX_LENGTH,
+    LESSON_TITLE_MAX_LENGTH,
+    NAME_MAX_LENGTH,
+    VIDEO_URL_MAX_LENGTH,
+)
+from app.dependencies import CurrentAdmin, SessionDep
+from app.schemas.course import (
+    AdminCourseDetailOut,
+    CertificateOut,
+    CourseCategoryInput,
+    CourseCategoryOut,
+    CourseDetailOut,
+    CourseInput,
+    CourseOut,
+    CourseStudentOut,
+    LessonInput,
+    PaymentOut,
+)
+from app.services import courses as course_service
+from app.services import learning as learning_service
+from app.services import payments as payment_service
+
+public_router = APIRouter(tags=["courses"])
+admin_router = APIRouter(prefix="/admin/courses", tags=["admin: courses"])
+payments_admin_router = APIRouter(prefix="/admin/payments", tags=["admin: courses"])
+
+BoolField = Annotated[bool, Form()]
+IntField = Annotated[int, Form()]
+CategoryNameField = Annotated[str, Form(max_length=CATEGORY_NAME_MAX_LENGTH)]
+DescriptionField = Annotated[str, Form(max_length=DESCRIPTION_MAX_LENGTH)]
+
+
+# Public
+
+
+@public_router.get("/courses/categories", response_model=list[CourseCategoryOut])
+async def list_public_categories(session: SessionDep) -> list[CourseCategoryOut]:
+    """Categories that have at least one published course."""
+    return await course_service.list_categories(session, published_only=True)
+
+
+@public_router.get("/courses", response_model=list[CourseOut])
+async def list_public_courses(session: SessionDep, category: str | None = None) -> list[CourseOut]:
+    return await course_service.list_courses(session, published_only=True, category_slug=category)
+
+
+@public_router.get("/courses/{slug}", response_model=CourseDetailOut)
+async def get_public_course(slug: str, session: SessionDep) -> CourseDetailOut:
+    """A published course and its lessons. Videos are only included for preview lessons."""
+    return await course_service.public_course(session, slug)
+
+
+@public_router.get("/certificates/{code}", response_model=CertificateOut)
+async def verify_certificate(code: str, session: SessionDep) -> CertificateOut:
+    """Look up a certificate by the code printed on it, so anyone can check it is real."""
+    return await learning_service.public_certificate(session, code)
+
+
+@public_router.post("/payments/razorpay/webhook", status_code=status.HTTP_204_NO_CONTENT)
+async def razorpay_webhook(
+    request: Request,
+    session: SessionDep,
+    x_razorpay_signature: Annotated[str | None, Header()] = None,
+) -> None:
+    """Razorpay calls this when a payment is captured. Set its address and secret in the
+    Razorpay dashboard under Webhooks, with the ``payment.captured`` event."""
+    await payment_service.handle_webhook(session, await request.body(), x_razorpay_signature)
+
+
+@payments_admin_router.get("", response_model=list[PaymentOut])
+async def list_payments(session: SessionDep, _: CurrentAdmin) -> list[PaymentOut]:
+    """Course payments, newest first."""
+    return await payment_service.list_payments(session)
+
+
+# Admin: categories
+
+
+@admin_router.get("/categories", response_model=list[CourseCategoryOut])
+async def list_categories(session: SessionDep, _: CurrentAdmin) -> list[CourseCategoryOut]:
+    return await course_service.list_categories(session)
+
+
+@admin_router.post(
+    "/categories", response_model=CourseCategoryOut, status_code=status.HTTP_201_CREATED
+)
+async def create_category(
+    session: SessionDep,
+    _: CurrentAdmin,
+    name: CategoryNameField,
+    description: DescriptionField = "",
+    sort_order: IntField = 0,
+) -> CourseCategoryOut:
+    return await course_service.save_category(
+        session, CourseCategoryInput(name, description, sort_order)
+    )
+
+
+@admin_router.put("/categories/{category_id}", response_model=CourseCategoryOut)
+async def update_category(
+    category_id: int,
+    session: SessionDep,
+    _: CurrentAdmin,
+    name: CategoryNameField,
+    description: DescriptionField = "",
+    sort_order: IntField = 0,
+) -> CourseCategoryOut:
+    return await course_service.save_category(
+        session, CourseCategoryInput(name, description, sort_order), category_id
+    )
+
+
+@admin_router.delete("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_category(category_id: int, session: SessionDep, _: CurrentAdmin) -> None:
+    """Delete a category. Its courses are kept, without a category."""
+    await course_service.delete_category(session, category_id)
+
+
+# Admin: courses
+
+
+def _course_input(
+    title: str,
+    category_id: int | None,
+    summary: str,
+    description: str,
+    instructor: str,
+    level: str,
+    language: str,
+    price_inr: int,
+    is_published: bool,
+    sort_order: int,
+) -> CourseInput:
+    return CourseInput(
+        title=title,
+        category_id=category_id,
+        summary=summary,
+        description=description,
+        instructor=instructor,
+        level=level,
+        language=language,
+        price_inr=price_inr,
+        is_published=is_published,
+        sort_order=sort_order,
+    )
+
+
+TitleField = Annotated[str, Form(max_length=COURSE_TITLE_MAX_LENGTH)]
+CategoryIdField = Annotated[int | None, Form()]
+SummaryField = Annotated[str, Form(max_length=COURSE_SUMMARY_MAX_LENGTH)]
+CourseDescriptionField = Annotated[str, Form(max_length=COURSE_DESCRIPTION_MAX_LENGTH)]
+InstructorField = Annotated[str, Form(max_length=NAME_MAX_LENGTH)]
+LevelField = Annotated[str, Form(max_length=COURSE_LEVEL_MAX_LENGTH)]
+LanguageField = Annotated[str, Form(max_length=COURSE_LANGUAGE_MAX_LENGTH)]
+
+
+@admin_router.get("", response_model=list[CourseOut])
+async def list_courses(session: SessionDep, _: CurrentAdmin) -> list[CourseOut]:
+    return await course_service.list_courses(session)
+
+
+@admin_router.get("/{course_id}", response_model=AdminCourseDetailOut)
+async def get_course(course_id: int, session: SessionDep, _: CurrentAdmin) -> AdminCourseDetailOut:
+    return await course_service.admin_course(session, course_id)
+
+
+@admin_router.post("", response_model=AdminCourseDetailOut, status_code=status.HTTP_201_CREATED)
+async def create_course(
+    session: SessionDep,
+    _: CurrentAdmin,
+    title: TitleField,
+    category_id: CategoryIdField = None,
+    summary: SummaryField = "",
+    description: CourseDescriptionField = "",
+    instructor: InstructorField = "",
+    level: LevelField = "",
+    language: LanguageField = "",
+    price_inr: IntField = 0,
+    is_published: BoolField = False,
+    sort_order: IntField = 0,
+    cover: UploadFile | None = None,
+) -> AdminCourseDetailOut:
+    """Create a course. New courses stay hidden until ``is_published`` is set."""
+    data = _course_input(
+        title,
+        category_id,
+        summary,
+        description,
+        instructor,
+        level,
+        language,
+        price_inr,
+        is_published,
+        sort_order,
+    )
+    return await course_service.create_course(session, data, cover)
+
+
+@admin_router.put("/{course_id}", response_model=AdminCourseDetailOut)
+async def update_course(
+    course_id: int,
+    session: SessionDep,
+    _: CurrentAdmin,
+    title: TitleField,
+    category_id: CategoryIdField = None,
+    summary: SummaryField = "",
+    description: CourseDescriptionField = "",
+    instructor: InstructorField = "",
+    level: LevelField = "",
+    language: LanguageField = "",
+    price_inr: IntField = 0,
+    is_published: BoolField = False,
+    sort_order: IntField = 0,
+    cover: UploadFile | None = None,
+    remove_cover: BoolField = False,
+) -> AdminCourseDetailOut:
+    """Replace a course's details. Send a new ``cover`` to change the image, or
+    ``remove_cover`` to clear it; send neither to keep it."""
+    data = _course_input(
+        title,
+        category_id,
+        summary,
+        description,
+        instructor,
+        level,
+        language,
+        price_inr,
+        is_published,
+        sort_order,
+    )
+    return await course_service.update_course(session, course_id, data, cover, remove_cover)
+
+
+@admin_router.delete("/{course_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_course(course_id: int, session: SessionDep, _: CurrentAdmin) -> None:
+    """Delete a course and its lessons. Certificates already issued stay valid."""
+    await course_service.delete_course(session, course_id)
+
+
+@admin_router.get("/{course_id}/students", response_model=list[CourseStudentOut])
+async def list_course_students(
+    course_id: int, session: SessionDep, _: CurrentAdmin
+) -> list[CourseStudentOut]:
+    return await learning_service.course_students(session, course_id)
+
+
+# Admin: lessons
+
+LessonTitleField = Annotated[str, Form(max_length=LESSON_TITLE_MAX_LENGTH)]
+VideoUrlField = Annotated[str, Form(max_length=VIDEO_URL_MAX_LENGTH)]
+LessonDescriptionField = Annotated[str, Form(max_length=COURSE_DESCRIPTION_MAX_LENGTH)]
+
+
+@admin_router.post(
+    "/{course_id}/lessons",
+    response_model=AdminCourseDetailOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def add_lesson(
+    course_id: int,
+    session: SessionDep,
+    _: CurrentAdmin,
+    title: LessonTitleField,
+    video_url: VideoUrlField,
+    description: LessonDescriptionField = "",
+    duration_minutes: IntField = 0,
+    is_preview: BoolField = False,
+    is_published: BoolField = True,
+) -> AdminCourseDetailOut:
+    """Add a video lesson at the end of the course."""
+    data = LessonInput(title, video_url, description, duration_minutes, is_preview, is_published)
+    return await course_service.add_lesson(session, course_id, data)
+
+
+@admin_router.put("/lessons/{lesson_id}", response_model=AdminCourseDetailOut)
+async def update_lesson(
+    lesson_id: int,
+    session: SessionDep,
+    _: CurrentAdmin,
+    title: LessonTitleField,
+    video_url: VideoUrlField,
+    description: LessonDescriptionField = "",
+    duration_minutes: IntField = 0,
+    is_preview: BoolField = False,
+    is_published: BoolField = True,
+) -> AdminCourseDetailOut:
+    data = LessonInput(title, video_url, description, duration_minutes, is_preview, is_published)
+    return await course_service.update_lesson(session, lesson_id, data)
+
+
+@admin_router.delete("/lessons/{lesson_id}", response_model=AdminCourseDetailOut)
+async def delete_lesson(
+    lesson_id: int, session: SessionDep, _: CurrentAdmin
+) -> AdminCourseDetailOut:
+    return await course_service.delete_lesson(session, lesson_id)
+
+
+@admin_router.put("/{course_id}/lessons/order", response_model=AdminCourseDetailOut)
+async def reorder_lessons(
+    course_id: int,
+    session: SessionDep,
+    _: CurrentAdmin,
+    lesson_ids: Annotated[list[int], Body(embed=True)],
+) -> AdminCourseDetailOut:
+    """Put the course's lessons in this order. List every lesson id once."""
+    return await course_service.reorder_lessons(session, course_id, lesson_ids)

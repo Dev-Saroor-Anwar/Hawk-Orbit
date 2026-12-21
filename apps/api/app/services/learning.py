@@ -1,0 +1,360 @@
+"""Student accounts, enrolment, lesson progress and certificates."""
+
+import secrets
+import time
+from collections import defaultdict, deque
+from datetime import timedelta
+
+from fastapi import HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import get_settings
+from app.constants import (
+    CERTIFICATE_CODE_ALPHABET,
+    CERTIFICATE_CODE_LENGTH,
+    CERTIFICATE_CODE_PREFIX,
+    STUDENT_AUTH_RATE_LIMIT,
+    STUDENT_AUTH_RATE_WINDOW_SECONDS,
+    STUDENT_TOKEN_TYPE,
+)
+from app.database import utcnow
+from app.models import Certificate, Course, Enrollment, LessonProgress, Student
+from app.schemas.course import (
+    CertificateOut,
+    CourseStudentOut,
+    LearnCourseOut,
+    LearnLessonOut,
+    MyCourseOut,
+    ProgressOut,
+    StudentOut,
+)
+from app.services.auth import DUMMY_HASH, create_token, hash_password, read_token, verify_password
+from app.services.courses import (
+    course_out,
+    get_course_or_404,
+    get_published_course_by_slug,
+    lesson_out,
+)
+from app.services.gallery import not_found
+
+# Accounts
+
+
+_attempts: dict[str, deque[float]] = defaultdict(deque)
+
+
+def check_rate_limit(visitor: str) -> None:
+    now = time.monotonic()
+    times = _attempts[visitor]
+    while times and now - times[0] > STUDENT_AUTH_RATE_WINDOW_SECONDS:
+        times.popleft()
+    if len(times) >= STUDENT_AUTH_RATE_LIMIT:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many attempts. Please wait a few minutes and try again.",
+        )
+    times.append(now)
+
+
+def reset_rate_limit() -> None:
+    _attempts.clear()
+
+
+def student_out(student: Student) -> StudentOut:
+    return StudentOut(id=student.id, name=student.name, email=student.email)
+
+
+def create_student_token(student_id: int) -> str:
+    days = get_settings().student_session_days
+    return create_token(student_id, STUDENT_TOKEN_TYPE, timedelta(days=days))
+
+
+def read_student_token(token: str) -> int | None:
+    return read_token(token, STUDENT_TOKEN_TYPE)
+
+
+async def _student_by_email(session: AsyncSession, email: str) -> Student | None:
+    return await session.scalar(select(Student).where(func.lower(Student.email) == email.lower()))
+
+
+async def sign_up(session: AsyncSession, name: str, email: str, password: str) -> Student:
+    name = name.strip()
+    if not name:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Please enter your name.")
+    if await _student_by_email(session, email) is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "An account with this email already exists. Sign in instead.",
+        )
+    student = Student(name=name, email=email.strip().lower(), password_hash=hash_password(password))
+    session.add(student)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "An account with this email already exists. Sign in instead.",
+        ) from None
+    await session.refresh(student)
+    return student
+
+
+async def sign_in(session: AsyncSession, email: str, password: str) -> Student | None:
+    student = await _student_by_email(session, email)
+    if student is None:
+        verify_password(password, DUMMY_HASH)
+        return None
+    if not student.is_active or not verify_password(password, student.password_hash):
+        return None
+    return student
+
+
+# Progress and certificates
+
+
+def certificate_out(certificate: Certificate, course_slug: str | None) -> CertificateOut:
+    return CertificateOut(
+        code=certificate.code,
+        student_name=certificate.student_name,
+        course_title=certificate.course_title,
+        course_slug=course_slug,
+        issued_at=certificate.issued_at,
+    )
+
+
+def _new_code() -> str:
+    body = "".join(
+        secrets.choice(CERTIFICATE_CODE_ALPHABET) for _ in range(CERTIFICATE_CODE_LENGTH)
+    )
+    return f"{CERTIFICATE_CODE_PREFIX}-{body[:5]}-{body[5:]}"
+
+
+async def _done_lesson_ids(session: AsyncSession, student_id: int, course: Course) -> set[int]:
+    lesson_ids = [lesson.id for lesson in course.lessons]
+    if not lesson_ids:
+        return set()
+    rows = await session.scalars(
+        select(LessonProgress.lesson_id).where(
+            LessonProgress.student_id == student_id, LessonProgress.lesson_id.in_(lesson_ids)
+        )
+    )
+    return set(rows)
+
+
+async def _certificate(session: AsyncSession, student_id: int, course_id: int):
+    return await session.scalar(
+        select(Certificate).where(
+            Certificate.student_id == student_id, Certificate.course_id == course_id
+        )
+    )
+
+
+async def _progress(
+    session: AsyncSession, student_id: int, course: Course, enrollment: Enrollment
+) -> tuple[ProgressOut, set[int]]:
+    done = await _done_lesson_ids(session, student_id, course)
+    published = [lesson for lesson in course.lessons if lesson.is_published]
+    certificate = await _certificate(session, student_id, course.id)
+    progress = ProgressOut(
+        lessons_done=sum(1 for lesson in published if lesson.id in done),
+        lesson_count=len(published),
+        completed_at=enrollment.completed_at,
+        certificate=certificate_out(certificate, course.slug) if certificate else None,
+    )
+    return progress, done
+
+
+async def _get_enrollment(
+    session: AsyncSession, student_id: int, course_id: int
+) -> Enrollment | None:
+    return await session.scalar(
+        select(Enrollment).where(
+            Enrollment.student_id == student_id, Enrollment.course_id == course_id
+        )
+    )
+
+
+async def _require_enrollment(session: AsyncSession, student: Student, course: Course):
+    enrollment = await _get_enrollment(session, student.id, course.id)
+    if enrollment is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Enrol in this course to watch its lessons.")
+    return enrollment
+
+
+async def enrollment_status(
+    session: AsyncSession, student: Student, slug: str
+) -> tuple[bool, ProgressOut | None]:
+    course = await get_published_course_by_slug(session, slug)
+    enrollment = await _get_enrollment(session, student.id, course.id)
+    if enrollment is None:
+        return False, None
+    progress, _ = await _progress(session, student.id, course, enrollment)
+    return True, progress
+
+
+async def enroll(session: AsyncSession, student: Student, slug: str) -> LearnCourseOut:
+    """Enrol a student in a free course. Enrolling twice is harmless."""
+    course = await get_published_course_by_slug(session, slug)
+    if await _get_enrollment(session, student.id, course.id) is None:
+        if course.price_inr > 0:
+            raise HTTPException(
+                status.HTTP_402_PAYMENT_REQUIRED,
+                "This is a paid course. Buy it to join.",
+            )
+        session.add(Enrollment(student_id=student.id, course_id=course.id))
+        try:
+            await session.commit()
+        except IntegrityError:
+            await session.rollback()
+    return await learn_course(session, student, slug)
+
+
+async def learn_course(session: AsyncSession, student: Student, slug: str) -> LearnCourseOut:
+    course = await get_published_course_by_slug(session, slug)
+    enrollment = await _require_enrollment(session, student, course)
+    progress, done = await _progress(session, student.id, course, enrollment)
+    return LearnCourseOut(
+        **course_out(course).model_dump(),
+        description=course.description,
+        lessons=[
+            LearnLessonOut(**lesson_out(lesson, True).model_dump(), is_done=lesson.id in done)
+            for lesson in course.lessons
+            if lesson.is_published
+        ],
+        progress=progress,
+    )
+
+
+async def _issue_certificate_if_complete(
+    session: AsyncSession, student: Student, course: Course, enrollment: Enrollment
+) -> None:
+    published = [lesson.id for lesson in course.lessons if lesson.is_published]
+    if not published:
+        return
+    done = await _done_lesson_ids(session, student.id, course)
+    if not set(published) <= done:
+        return
+    if enrollment.completed_at is None:
+        enrollment.completed_at = utcnow()
+    if await _certificate(session, student.id, course.id) is None:
+        while True:
+            code = _new_code()
+            taken = await session.scalar(select(Certificate.id).where(Certificate.code == code))
+            if taken is None:
+                break
+        session.add(
+            Certificate(
+                code=code,
+                student_id=student.id,
+                course_id=course.id,
+                student_name=student.name,
+                course_title=course.title,
+            )
+        )
+    await session.commit()
+
+
+async def complete_lesson(
+    session: AsyncSession, student: Student, slug: str, lesson_id: int
+) -> LearnCourseOut:
+    """Mark a lesson as watched. Finishing the last one issues the certificate."""
+    course = await get_published_course_by_slug(session, slug)
+    enrollment = await _require_enrollment(session, student, course)
+    lesson = next(
+        (item for item in course.lessons if item.id == lesson_id and item.is_published), None
+    )
+    if lesson is None:
+        raise not_found("Lesson")
+    exists = await session.scalar(
+        select(LessonProgress.id).where(
+            LessonProgress.student_id == student.id, LessonProgress.lesson_id == lesson.id
+        )
+    )
+    if exists is None:
+        session.add(LessonProgress(student_id=student.id, lesson_id=lesson.id))
+        await session.commit()
+    await _issue_certificate_if_complete(session, student, course, enrollment)
+    return await learn_course(session, student, slug)
+
+
+async def my_courses(session: AsyncSession, student: Student) -> list[MyCourseOut]:
+    enrollments = await session.scalars(
+        select(Enrollment)
+        .where(Enrollment.student_id == student.id)
+        .order_by(Enrollment.created_at.desc())
+    )
+    result = []
+    for enrollment in enrollments.unique():
+        course = await get_course_or_404(session, enrollment.course_id)
+        if not course.is_published:
+            continue
+        progress, _ = await _progress(session, student.id, course, enrollment)
+        out = MyCourseOut(
+            course=course_out(course), enrolled_at=enrollment.created_at, progress=progress
+        )
+        result.append(out)
+    return result
+
+
+async def my_certificates(session: AsyncSession, student: Student) -> list[CertificateOut]:
+    rows = await session.execute(
+        select(Certificate, Course.slug)
+        .outerjoin(Course, Course.id == Certificate.course_id)
+        .where(Certificate.student_id == student.id)
+        .order_by(Certificate.issued_at.desc())
+    )
+    return [certificate_out(certificate, slug) for certificate, slug in rows]
+
+
+async def public_certificate(session: AsyncSession, code: str) -> CertificateOut:
+    row = (
+        await session.execute(
+            select(Certificate, Course.slug, Course.is_published)
+            .outerjoin(Course, Course.id == Certificate.course_id)
+            .where(Certificate.code == code.strip().upper())
+        )
+    ).first()
+    if row is None:
+        raise not_found("Certificate")
+    certificate, slug, is_published = row
+    return certificate_out(certificate, slug if is_published else None)
+
+
+async def course_students(session: AsyncSession, course_id: int) -> list[CourseStudentOut]:
+    """Everyone enrolled in a course, with how far they've got. For the admin panel."""
+    course = await get_course_or_404(session, course_id)
+    lesson_ids = [lesson.id for lesson in course.lessons if lesson.is_published]
+    enrollments = (
+        await session.scalars(
+            select(Enrollment)
+            .where(Enrollment.course_id == course.id)
+            .order_by(Enrollment.created_at.desc())
+        )
+    ).unique()
+    done_counts: dict[int, int] = {}
+    if lesson_ids:
+        rows = await session.execute(
+            select(LessonProgress.student_id, func.count())
+            .where(LessonProgress.lesson_id.in_(lesson_ids))
+            .group_by(LessonProgress.student_id)
+        )
+        done_counts = {student_id: count for student_id, count in rows}
+    code_rows = await session.execute(
+        select(Certificate.student_id, Certificate.code).where(Certificate.course_id == course.id)
+    )
+    codes = {student_id: code for student_id, code in code_rows}
+    return [
+        CourseStudentOut(
+            student_id=enrollment.student_id,
+            name=enrollment.student.name,
+            email=enrollment.student.email,
+            enrolled_at=enrollment.created_at,
+            lessons_done=done_counts.get(enrollment.student_id, 0),
+            completed_at=enrollment.completed_at,
+            certificate_code=codes.get(enrollment.student_id),
+        )
+        for enrollment in enrollments
+    ]
