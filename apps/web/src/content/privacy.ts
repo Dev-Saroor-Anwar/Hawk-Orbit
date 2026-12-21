@@ -296,22 +296,36 @@ export const privacySections: PolicySection[] = [
     id: "your-rights",
     title: "Your rights",
     paragraphs: [
-      "Under the Digital Personal Data Protection Act, 2023 you have the following rights over your personal data. You can use any of them free of charge by writing to us using the details in the contact section below.",
+      "The Digital Personal Data Protection Act, 2023 gives you clear rights over your personal data. You can use any of them at any time, free of charge, and you do not need to give a reason. Using your rights will never affect whether you can take part in our programmes, except where we genuinely need certain information to run a programme for you.",
     ],
     points: [
-      "Right to information: to ask for a summary of the personal data we hold about you, how we use it, and who we have shared it with.",
-      "Right to correction and completion: to ask us to correct information that is wrong or out of date, or to complete information that is missing.",
-      "Right to erasure: to ask us to delete your personal data when it is no longer needed, or when you withdraw your consent.",
-      "Right to withdraw consent: to withdraw consent at any time, as easily as you gave it. This does not affect anything we did with your data before you withdrew it.",
-      "Right to grievance redressal: to complain to us about how we have handled your data, and to receive a response.",
-      "Right to nominate: to name another person who can exercise these rights for you in the event of your death or incapacity.",
+      "Right to information: you can ask for a summary of the personal data we hold about you, what we use it for, and the names of the organisations we have shared it with.",
+      "Right to correction, completion and updating: if anything we hold about you is wrong, incomplete or out of date, you can ask us to fix it.",
+      "Right to erasure: you can ask us to delete your personal data when it is no longer needed for the purpose you gave it for, or when you withdraw your consent, unless the law requires us to keep it.",
+      "Right to withdraw consent: you can withdraw your consent at any time, as easily as you gave it, by writing to us. We will then stop using your data for that purpose. This does not affect anything we did with your data before you withdrew it.",
+      "Right to grievance redressal: you can complain to us about how we have handled your data, and we must respond to your complaint.",
+      "Right to nominate: you can name another person who can exercise these rights on your behalf if you die or become unable to act for yourself.",
     ],
     subsections: [
       {
-        title: "How we handle requests",
+        title: "How to make a request",
+        points: [
+          "Write to us using the email address or phone number in the \"Contact and grievances\" section below, or use our contact page.",
+          "Tell us your name, the email address or phone number you used with us, and which right you would like to use.",
+          "We may ask you to confirm your identity before we act, so that we never give your information to, or delete it for, someone else.",
+          "We will acknowledge your request, act on it, and tell you what we have done. We aim to respond within 30 days, and in any case within the time the law allows. If we cannot do what you have asked, we will explain why.",
+        ],
+      },
+      {
+        title: "If you are not satisfied",
         paragraphs: [
-          "We may ask you to confirm your identity before acting on a request, so that we never give your information to someone else. We aim to respond within 30 days, and in any case within the time the law allows.",
-          "If you are not satisfied with our response, you can take your complaint to the Data Protection Board of India once you have raised it with us.",
+          "Please contact us first, so we have the chance to put things right. If you are still not satisfied with our response, you have the right to complain to the Data Protection Board of India, the authority set up under the Digital Personal Data Protection Act, 2023.",
+        ],
+      },
+      {
+        title: "Your responsibilities",
+        paragraphs: [
+          "The law also asks you to give us information that is true and accurate, not to pretend to be someone else, and not to make complaints that are false or frivolous. Please keep the information you give us up to date by letting us know if it changes.",
         ],
       },
     ],
@@ -320,17 +334,34 @@ export const privacySections: PolicySection[] = [
     id: "children",
     title: "Children and young learners",
     paragraphs: [
-      "Some of our learners are under 18. Indian law treats anyone under 18 as a child and requires the consent of a parent or lawful guardian before we process a child's personal data.",
-      "If you are under 18, please ask your parent or guardian to read this policy and to send the application with you, or to confirm their consent when we contact you. If we find we have received a child's data without that consent, we will contact the parent or guardian or delete it.",
-      "We never use children's data for tracking, behavioural monitoring or targeted advertising. A parent or guardian can contact us at any time to see, correct or delete their child's information.",
+      "Many of the people we work with are young, and some of our learners are under 18. Indian law treats anyone under 18 as a child, and it gives children's data extra protection. We take that responsibility seriously.",
+    ],
+    subsections: [
+      {
+        title: "Consent from a parent or guardian",
+        paragraphs: [
+          "Before we use the personal data of a child, we need the consent of their parent or lawful guardian. If you are under 18, please ask your parent or guardian to read this policy and to fill in the application with you. When we reply to an application from someone under 18, we will contact the parent or guardian to confirm their consent and, where needed, check that they are who they say they are, before the child takes part.",
+          "If we learn that we have received a child's personal data without that consent, we will contact the parent or guardian, or delete the data.",
+        ],
+      },
+      {
+        title: "Extra protections for children",
+        points: [
+          "We never use children's data for tracking, behavioural monitoring or targeted advertising.",
+          "We collect only what we need to include a child safely in a programme.",
+          "We share a child's photograph only with the permission of their parent or guardian.",
+          "A parent or guardian can contact us at any time to see, correct or delete their child's information, or to withdraw their consent.",
+        ],
+      },
     ],
   },
   {
     id: "photos",
     title: "Photographs and media",
     paragraphs: [
-      "We share photographs from our sessions on this website and on our social media to show our work honestly. We ask participants for permission before sharing photographs in which they can be recognised, and for children we ask a parent or guardian.",
-      "If you appear in a photograph and would like it removed, write to us and we will take it down from this website promptly.",
+      "We share photographs and short descriptions from our sessions on this website, in our gallery and on our social media pages. They show our work honestly, help others understand what we do, and encourage more people to join or support us.",
+      "Before we publish a photograph in which someone can be clearly recognised, we ask for their permission, and for children we ask a parent or guardian. We avoid publishing full names, contact details or other personal details alongside photographs, and we do not tag people on social media without their agreement.",
+      "If you appear in a photograph and would like it removed, write to us and tell us which photograph it is. We will take it down from this website promptly, and remove it from our own social media pages. Please note that we cannot control copies that others may already have shared.",
     ],
   },
   {
