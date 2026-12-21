@@ -198,4 +198,59 @@ export const privacySections: PolicySection[] = [
       },
     ],
   },
+  {
+    id: "your-rights",
+    title: "Your rights",
+    paragraphs: [
+      "Under the Digital Personal Data Protection Act, 2023 you have the following rights over your personal data. You can use any of them free of charge by writing to us using the details in the contact section below.",
+    ],
+    points: [
+      "Right to information: to ask for a summary of the personal data we hold about you, how we use it, and who we have shared it with.",
+      "Right to correction and completion: to ask us to correct information that is wrong or out of date, or to complete information that is missing.",
+      "Right to erasure: to ask us to delete your personal data when it is no longer needed, or when you withdraw your consent.",
+      "Right to withdraw consent: to withdraw consent at any time, as easily as you gave it. This does not affect anything we did with your data before you withdrew it.",
+      "Right to grievance redressal: to complain to us about how we have handled your data, and to receive a response.",
+      "Right to nominate: to name another person who can exercise these rights for you in the event of your death or incapacity.",
+    ],
+    subsections: [
+      {
+        title: "How we handle requests",
+        paragraphs: [
+          "We may ask you to confirm your identity before acting on a request, so that we never give your information to someone else. We aim to respond within 30 days, and in any case within the time the law allows.",
+          "If you are not satisfied with our response, you can take your complaint to the Data Protection Board of India once you have raised it with us.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "children",
+    title: "Children and young learners",
+    paragraphs: [
+      "Some of our learners are under 18. Indian law treats anyone under 18 as a child and requires the consent of a parent or lawful guardian before we process a child's personal data.",
+      "If you are under 18, please ask your parent or guardian to read this policy and to send the application with you, or to confirm their consent when we contact you. If we find we have received a child's data without that consent, we will contact the parent or guardian or delete it.",
+      "We never use children's data for tracking, behavioural monitoring or targeted advertising. A parent or guardian can contact us at any time to see, correct or delete their child's information.",
+    ],
+  },
+  {
+    id: "photos",
+    title: "Photographs and media",
+    paragraphs: [
+      "We share photographs from our sessions on this website and on our social media to show our work honestly. We ask participants for permission before sharing photographs in which they can be recognised, and for children we ask a parent or guardian.",
+      "If you appear in a photograph and would like it removed, write to us and we will take it down from this website promptly.",
+    ],
+  },
+  {
+    id: "third-party-links",
+    title: "Links to other websites",
+    paragraphs: [
+      "Our website links to other websites and services, such as our social media pages. Those websites have their own privacy policies, and we are not responsible for how they handle your data. Please read their policies before sharing information with them.",
+    ],
+  },
+  {
+    id: "changes",
+    title: "Changes to this policy",
+    paragraphs: [
+      "We may update this policy when our work, our services or the law changes. When we do, we will change the \"last updated\" date at the top of this page. If a change significantly affects how we use data you have already given us, we will tell you directly and, where required, ask for your consent again.",
+    ],
+  },
 ];
