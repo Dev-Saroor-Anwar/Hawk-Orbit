@@ -48,9 +48,6 @@ export default async function Home() {
     <>
       {/* 1. Hero */}
       <section className="relative overflow-hidden">
-        <OrbitRings className="-top-48 -left-56 size-[38rem]" />
-        <LogoWatermark className="top-1/2 left-[28%] w-[46rem] -translate-y-1/2" />
-        <FloatingDots />
         <Container className="relative grid items-center gap-10 pt-8 pb-14 sm:pt-12 sm:pb-16 lg:grid-cols-[1.05fr_1fr] lg:pt-14 lg:pb-20">
           <div>
             <p className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{t.heroEyebrow}</p>
