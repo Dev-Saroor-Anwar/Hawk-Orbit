@@ -3,7 +3,13 @@ import Link from "next/link";
 
 import { Container } from "@/components/container";
 import { PageIntro } from "@/components/page-intro";
-import { type PolicyBlock, privacyLastUpdated, privacySections } from "@/content/privacy";
+import {
+  type PolicyBlock,
+  privacyEffectiveFrom,
+  privacyLastUpdated,
+  privacySections,
+  privacySummary,
+} from "@/content/privacy";
 import { site } from "@/content/site";
 import { pageMetadata } from "@/lib/seo";
 
@@ -20,7 +26,7 @@ export default function Page() {
       <PageIntro
         eyebrow="Privacy Policy"
         title="Your information, handled with care."
-        intro={`What we collect, why we collect it and how to reach us about it. Last updated ${privacyLastUpdated}.`}
+        intro="How Hawk Orbit collects, uses, shares and protects your personal data, and the rights you have over it."
       />
       <section>
         <Container className="grid gap-12 py-14 lg:grid-cols-[16rem_1fr] lg:py-16">
@@ -50,6 +56,36 @@ export default function Page() {
           </nav>
 
           <div className="max-w-3xl">
+            <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm text-ink-muted">
+              <div className="flex gap-2">
+                <dt className="font-semibold text-navy-900">Effective from</dt>
+                <dd>{privacyEffectiveFrom}</dd>
+              </div>
+              <div className="flex gap-2">
+                <dt className="font-semibold text-navy-900">Last updated</dt>
+                <dd>{privacyLastUpdated}</dd>
+              </div>
+            </dl>
+
+            <aside aria-labelledby="privacy-summary" className="mt-6 mb-12 rounded-2xl border border-sky-100 bg-sky-50 p-8 shadow-card">
+              <h2 id="privacy-summary" className="font-display text-xl font-extrabold text-navy-900">
+                The short version
+              </h2>
+              <ul className="mt-4 grid gap-3">
+                {privacySummary.map((point) => (
+                  <li key={point} className="flex gap-3 leading-relaxed text-ink">
+                    <svg aria-hidden="true" viewBox="0 0 20 20" className="mt-1 size-4 shrink-0 text-sky-600" fill="none" stroke="currentColor" strokeWidth="2.5">
+                      <path d="m4 10.5 4 4 8-9" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-5 text-sm text-ink-muted">
+                This summary is here to help. The full policy below is what applies.
+              </p>
+            </aside>
+
             {privacySections.map((section, index) => (
               <section key={section.id} id={section.id} className="scroll-mt-28 border-b border-navy-900/10 py-10 first:pt-0">
                 <h2 className="flex items-baseline gap-3 font-display text-2xl font-extrabold text-navy-900">
