@@ -22,15 +22,12 @@
   --shadow-button-hover: 0 12px 28px -8px rgb(3 54 122 / 0.55);
   --shadow-input: inset 0 1px 2px rgb(3 54 122 / 0.06);
 
-  --animate-float: float 7s ease-in-out infinite;
-  --animate-twinkle: twinkle 4s ease-in-out infinite;
   --animate-wave: wave-flow 16s linear infinite;
   --animate-wave-mid: wave-flow 21s linear infinite reverse;
   --animate-wave-slow: wave-flow 30s linear infinite;
   --animate-sway: sway 9s ease-in-out infinite;
   --animate-sway-mid: sway 11s ease-in-out -3s infinite reverse;
   --animate-sway-slow: sway 14s ease-in-out -6s infinite;
-  --animate-drift: drift 18s ease-in-out infinite;
 
   --font-sans: var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-archivo), var(--font-inter), var(--font-devanagari), ui-sans-serif, sans-serif;
@@ -38,38 +35,6 @@
 
 html {
   scroll-behavior: smooth;
-}
-
-@keyframes float {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(0, -14px, 0);
-  }
-}
-
-@keyframes twinkle {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: scale(0.8);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.15);
-  }
-}
-
-@keyframes drift {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(-4deg);
-  }
-  50% {
-    transform: translate3d(12px, -10px, 0) rotate(2deg);
-  }
 }
 
 /* Slides a two-period wave left by one period, so the loop has no visible jump. */
