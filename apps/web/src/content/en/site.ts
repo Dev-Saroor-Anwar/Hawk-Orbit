@@ -11,7 +11,7 @@ export const site = {
   centralMessage:
     "Opportunities should reach those who deserve them, not just those who can afford them.",
   // Placeholder contact details until official ones are ready.
-  email: "sururanwer@gmail.com",
+  email: "hawkorbitoffice@gmail.com",
   phone: "+91 73698 87326",
   phoneHref: "tel:+917369887326",
   location: "",
