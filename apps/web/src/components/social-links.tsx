@@ -21,7 +21,7 @@ const icons: Record<string, React.ReactNode> = {
 
 /**
  * Social icons from `site.socials`. An entry without a link still shows its
- * icon, but it is not clickable until the link is added in `content/site.ts`.
+ * icon, but it is not clickable until the link is added in `content/en/site.ts`.
  */
 export async function SocialLinks({ tone = "dark", className = "" }: { tone?: "dark" | "light"; className?: string }) {
   const ring =

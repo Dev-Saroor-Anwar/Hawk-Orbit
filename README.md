@@ -65,6 +65,15 @@ pnpm dev:web
 
 Home, About Us, Our Work, Programmes, Gallery, Get Involved and Contact, plus an admin panel to add programmes, upload and categorise photos, publish updates, edit homepage content, update impact statistics and manage enquiries.
 
+## Languages
+
+The public website is available in English and Hindi. A language button in the header switches between them and stays on the same page.
+
+- English pages keep their plain addresses (`/about`); Hindi pages live under `/hi` (`/hi/about`). `src/proxy.ts` serves English from the `[lang]` route without showing `/en`.
+- All wording lives in `apps/web/src/content/en/` and `apps/web/src/content/hi/`. Each Hindi file has the same shape as its English twin, and the type checker fails the build if a Hindi text is missing. Change both when you edit the wording.
+- Text added in the admin panel (team members, albums, captions) shows as it was typed, in both languages.
+- Applications sent from the Hindi website reach the team with English questions and answers, plus `Language: Hindi`, so the team knows to reply in Hindi.
+
 ## Admin panel
 
 Sign in at `/admin`. Admins can manage:
@@ -92,8 +101,8 @@ If neither is set, applications are still saved and shown in the admin panel, ju
 
 ## SEO
 
-- Every public page has its own title, description, canonical link and social share tags (`src/lib/seo.ts`).
-- `/sitemap.xml` lists every page and each published gallery album. `/robots.txt` points to it and keeps `/admin` out of search engines.
+- Every public page has its own title, description, canonical link and social share tags in both languages, with `hreflang` links between the English and Hindi versions (`src/lib/seo.ts`).
+- `/sitemap.xml` lists every page and each published gallery album in both languages. `/robots.txt` points to it and keeps `/admin` out of search engines.
 - A share image is generated at `/opengraph-image`. Album pages use their cover photo instead.
 - Structured data (JSON-LD) describes Hawk Orbit as an educational organisation on every page, the Digital Skills Foundation Programme as a course, and albums as image galleries with breadcrumbs.
 
