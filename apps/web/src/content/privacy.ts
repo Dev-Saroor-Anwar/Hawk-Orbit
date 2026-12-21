@@ -180,7 +180,7 @@ export const privacySections: PolicySection[] = [
       {
         title: "The one cookie we use",
         paragraphs: [
-          "Members of our team who sign in to the private admin area receive a strictly necessary sign-in cookie. It keeps them signed in securely while they manage the website, and it expires when they sign out or after a period of inactivity. Visitors to the public website never receive this cookie.",
+          "Members of our team who sign in to the private admin area receive a strictly necessary sign-in cookie. It keeps them signed in securely while they manage the website, and it is removed when they sign out or expires automatically after a set number of hours. Visitors to the public website never receive this cookie.",
         ],
       },
       {
@@ -201,22 +201,29 @@ export const privacySections: PolicySection[] = [
     id: "sharing",
     title: "Who we share it with",
     paragraphs: [
-      "We do not sell, rent or trade personal data. Inside Hawk Orbit, only the team members who handle applications and messages can see what you send, and only as much as they need.",
-      "We use a small number of trusted service providers, who act as our Data Processors. They may process personal data only on our instructions, under contract, and must keep it secure:",
-    ],
-    points: [
-      "Website hosting and database provider, which runs the website and stores applications and messages.",
-      "File storage provider (Cloudflare R2), which stores the photographs shown on the website.",
-      "Email delivery provider (Brevo), which forwards new applications and messages to our team's inbox.",
-      "Our team's email service, where those notifications are received and answered.",
+      "We do not sell, rent or trade personal data, and we never will. We share it only when it is needed to run the website and our programmes, or when the law requires it.",
+      "Inside Hawk Orbit, only the team members who handle applications and messages can see what you send, and only as much as they need for their role. Volunteers and mentors you work with in a programme may learn your name and what you are learning, but they do not get access to your application or contact details unless you agree.",
     ],
     subsections: [
       {
-        title: "Other disclosures",
+        title: "Service providers who work for us",
+        paragraphs: [
+          "Like most small organisations, we rely on a few trusted technology providers instead of running our own servers and email systems. They act as our Data Processors: they may handle personal data only on our instructions and for our purposes, they are bound by contract to keep it secure and confidential, and they may not use it for their own purposes.",
+        ],
         points: [
-          "When required by law, a court order or a lawful request from a government authority.",
-          "To prevent fraud, investigate misuse, or protect the rights, property or safety of Hawk Orbit, our learners or others.",
-          "With your permission, for example when you ask us to introduce you to a partner organisation.",
+          "Website hosting and database provider: runs the website and stores applications, messages and page-view counts in a secure database.",
+          "File storage provider (Cloudflare R2): stores the photographs you see on the website. It does not receive form submissions.",
+          "Email delivery provider (Brevo): when someone sends a form, it delivers a notification with the form's contents to our team's inbox.",
+          "Our team's email service: where those notifications are received and where we reply to you.",
+        ],
+      },
+      {
+        title: "Other situations where we may share data",
+        points: [
+          "When the law requires it: for example, in response to a court order, or a lawful request from the police or another government authority. We share only what is legally required.",
+          "To protect people: when it is necessary to prevent fraud, investigate misuse of the website, or protect the rights, property or safety of Hawk Orbit, our learners or others.",
+          "With your permission: for example, when you ask us to introduce you to a partner organisation, a mentor or a possible employer.",
+          "If Hawk Orbit changes: if our initiative joins with, or is taken over by, another organisation, your data may move to that organisation. It would remain protected by this policy, and we would tell you before anything changes.",
         ],
       },
     ],
@@ -225,7 +232,9 @@ export const privacySections: PolicySection[] = [
     id: "transfers",
     title: "Where your data is stored",
     paragraphs: [
-      "Some of our service providers store or process data on servers outside India. Where this happens, we transfer data only to countries the Government of India has not restricted, and we choose providers that protect it to a standard at least as high as this policy.",
+      "Our website and its data are stored with cloud providers that run secure data centres. Some of these providers store or process data on servers outside India, for example in Europe or the United States, and email can pass through servers in several countries on its way to our inbox.",
+      "Indian law allows personal data to be transferred outside India, except to countries that the Government of India has specifically restricted. We will not transfer data to any restricted country, and we choose providers that protect data to a standard at least as high as this policy, using measures such as encryption and strict access controls.",
+      "Wherever your data is stored, we remain responsible for it, and your rights under this policy stay the same.",
     ],
   },
   {
