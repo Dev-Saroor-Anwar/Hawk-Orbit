@@ -16,7 +16,7 @@ import { pageMetadata } from "@/lib/seo";
 export const metadata: Metadata = pageMetadata({
   title: "Privacy Policy",
   description:
-    "How Hawk Orbit collects, uses and protects the information you share through our application and contact forms, and how to ask us to see or delete it.",
+    "How Hawk Orbit collects, uses, shares and protects personal data under India's DPDP Act, 2023: what we collect, how long we keep it, your rights and how to contact our Grievance Officer.",
   path: "/privacy-policy",
 });
 
@@ -47,9 +47,10 @@ export default function Page() {
               <li>
                 <a
                   href="#contact"
-                  className="-ml-px block border-l-2 border-transparent py-1.5 pl-4 text-sm text-ink-muted transition-colors hover:border-sky-500 hover:text-navy-900"
+                  className="-ml-px flex gap-2 border-l-2 border-transparent py-1.5 pl-4 text-sm text-ink-muted transition-colors hover:border-sky-500 hover:text-navy-900"
                 >
-                  Contact us
+                  <span className="text-sky-600 tabular-nums">{sectionNumber(privacySections.length)}</span>
+                  Contact and grievances
                 </a>
               </li>
             </ol>
@@ -103,22 +104,45 @@ export default function Page() {
             ))}
 
             <section id="contact" className="mt-10 scroll-mt-28 rounded-2xl bg-sky-50 p-8 shadow-card">
-              <h2 className="font-display text-2xl font-extrabold text-navy-900">Contact us about your information</h2>
-              <p className="mt-3 text-lg leading-relaxed text-ink-muted">
-                To see, correct or delete your information, or with any question about this policy, write to us
+              <h2 className="flex items-baseline gap-3 font-display text-2xl font-extrabold text-navy-900">
+                <span className="text-base font-bold text-sky-600 tabular-nums">{sectionNumber(privacySections.length)}</span>
+                Contact and grievances
+              </h2>
+              <p className="mt-4 text-lg leading-relaxed text-ink-muted">
+                To use any of your rights, withdraw your consent, raise a complaint or ask a question about this
+                policy, contact our Grievance Officer. Please tell us your name, how you have been in touch with us,
+                and what you would like us to do.
+              </p>
+              <dl className="mt-6 grid gap-4 sm:grid-cols-2">
                 {site.email ? (
-                  <>
-                    {" "}at{" "}
-                    <a href={`mailto:${site.email}`} className="font-semibold text-navy-900 underline decoration-sky-500 underline-offset-4 hover:text-sky-600">
-                      {site.email}
-                    </a>
-                  </>
-                ) : null}{" "}
-                or through our{" "}
+                  <div className="rounded-xl bg-paper p-5 shadow-input">
+                    <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">Email</dt>
+                    <dd className="mt-1">
+                      <a href={`mailto:${site.email}`} className="font-semibold text-navy-900 underline decoration-sky-500 underline-offset-4 hover:text-sky-600 break-all">
+                        {site.email}
+                      </a>
+                    </dd>
+                  </div>
+                ) : null}
+                {site.phone ? (
+                  <div className="rounded-xl bg-paper p-5 shadow-input">
+                    <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">Phone</dt>
+                    <dd className="mt-1">
+                      <a href={site.phoneHref} className="font-semibold text-navy-900 underline decoration-sky-500 underline-offset-4 hover:text-sky-600">
+                        {site.phone}
+                      </a>
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+              <p className="mt-6 text-lg leading-relaxed text-ink-muted">
+                You can also reach us through our{" "}
                 <Link href="/contact" className="font-semibold text-navy-900 underline decoration-sky-500 underline-offset-4 hover:text-sky-600">
                   contact page
                 </Link>
-                .
+                . We acknowledge every request, aim to respond within 30 days, and in any case within the time the law
+                allows. If you are not satisfied with our response, you can complain to the Data Protection Board of
+                India.
               </p>
             </section>
           </div>
