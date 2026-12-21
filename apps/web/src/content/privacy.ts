@@ -241,20 +241,24 @@ export const privacySections: PolicySection[] = [
     id: "retention",
     title: "How long we keep it",
     paragraphs: [
-      "We keep personal data only for as long as we need it for the purpose it was collected for, or as long as the law requires, and then delete it or make it anonymous.",
+      "We keep personal data only for as long as we need it for the purpose it was collected for, or for as long as the law requires us to. Keeping data longer than needed creates risk without any benefit, so once we no longer need it, we delete it or make it anonymous so that it can no longer identify you.",
+      "These are the periods we follow:",
     ],
     points: [
-      "Applications: while you take part in our programmes, and for up to 12 months after your last programme ends. Applications that do not lead to taking part are deleted within 12 months.",
-      "Contact form messages and emails: up to 12 months after our last reply, unless they become part of an application or partnership.",
-      "Spam protection data: held in memory for ten minutes and never saved.",
+      "Applications: kept while you take part in our programmes, and for up to 12 months after your last programme ends, so we can follow up, answer questions and invite you to future opportunities. Applications that do not lead to taking part are deleted within 12 months.",
+      "Contact form messages and emails: kept for up to 12 months after our last reply, so we have the context if you write to us again. If a message becomes part of an application or a partnership, it is kept for as long as that application or partnership.",
+      "Partner records: kept for as long as we work together, and for up to 12 months afterwards.",
+      "Spam protection data: held in the server's memory for ten minutes and never saved.",
       "Page-view records: kept to compare visits over time. They contain no information that identifies you.",
       "Server logs: kept by our hosting provider for a short period, usually no longer than 30 days.",
+      "Records of your data requests: kept for as long as the law requires, so we can show that we handled your request properly.",
     ],
     subsections: [
       {
         title: "When you ask us to delete it",
         paragraphs: [
-          "You can ask us to delete your data sooner at any time. We will do so unless the law requires us to keep it, and we will tell you if that is the case.",
+          "You can ask us to delete your data sooner at any time. We will do so unless the law requires us to keep it, in which case we will tell you what we must keep and why.",
+          "Copies of deleted data may remain in secure backups for a short time until those backups are replaced in the normal course. They are not used for any purpose while they wait to be overwritten.",
         ],
       },
     ],
@@ -263,20 +267,27 @@ export const privacySections: PolicySection[] = [
     id: "security",
     title: "How we protect it",
     paragraphs: [
-      "We take reasonable security safeguards to protect personal data against unauthorised access, loss, misuse and alteration. These include:",
+      "Protecting the information you share with us is our responsibility, including when a service provider handles it for us. We use reasonable technical and organisational safeguards to protect personal data against unauthorised access, loss, misuse, alteration and disclosure. These include:",
     ],
     points: [
-      "An encrypted connection (HTTPS) for every page and form on the website.",
-      "A private database that only signed-in team members can reach, with access limited to the people who need it.",
-      "Strong, hashed passwords and secure sign-in sessions for the admin area.",
-      "Spam and abuse protection on every form.",
-      "Keeping the website's software and its dependencies up to date.",
+      "Encryption in transit: every page and form on the website uses an encrypted connection (HTTPS), so what you type cannot be read on its way to us.",
+      "Restricted access: applications and messages are stored in a private database that only signed-in team members can reach, and each person has access only to what they need.",
+      "Secure sign-in: admin passwords are stored only as strong one-way hashes, never as plain text, and sign-in sessions use secure cookies that expire automatically.",
+      "Abuse protection: every form has spam protection and limits on how often it can be sent.",
+      "Up-to-date software: we keep the website's software and its components up to date with security fixes.",
+      "Careful providers: we only use service providers that keep data in secure, professionally managed data centres.",
     ],
     subsections: [
       {
+        title: "How you can help",
+        paragraphs: [
+          "Please only send us the information we ask for, and do not send sensitive documents by email unless we have asked for them. If you receive a message that claims to be from Hawk Orbit and asks for passwords, payments or ID documents, do not reply. Contact us using the details on this page instead.",
+        ],
+      },
+      {
         title: "If something goes wrong",
         paragraphs: [
-          "No system is perfectly secure. If a personal data breach happens, we will act quickly to contain it, and we will inform the people affected and the Data Protection Board of India as the law requires, explaining what happened, what it may mean for you and what we are doing about it.",
+          "No system is perfectly secure, and we cannot promise that a problem will never happen. If a personal data breach does happen, we will act quickly to contain it and limit any harm. We will inform the people affected and the Data Protection Board of India as the law requires, explaining what happened, what it may mean for you, what we are doing about it and what you can do to protect yourself.",
         ],
       },
     ],
