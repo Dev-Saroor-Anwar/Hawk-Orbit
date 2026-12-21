@@ -128,24 +128,43 @@ export const privacySections: PolicySection[] = [
     id: "how-we-use",
     title: "How and why we use your information",
     paragraphs: [
-      "We use personal data only for clear, specific purposes, and only on a lawful basis: your consent, or a legitimate use the law allows, such as when you have voluntarily given us your data for a particular purpose.",
+      "We use personal data only for clear, specific purposes that we tell you about, and only when we have a lawful reason to do so. Under Indian law, that reason is either your consent, or a \"legitimate use\" the law allows, such as when you have voluntarily given us your information for a particular purpose and have not said you object to us using it.",
+      "We will not use your information for a new purpose that you would not reasonably expect without first telling you and, where needed, asking for your consent.",
     ],
     subsections: [
       {
-        title: "With your consent, or because you asked us to",
+        title: "To answer you and run our programmes",
         points: [
-          "To read, assess and reply to your application or message.",
-          "To work out with you how you can take part, as a student, volunteer, mentor or partner.",
-          "To organise programmes and sessions you join, and keep you informed about schedules and changes.",
-          "To send you updates about future programmes, only if you have asked for them. You can stop them at any time.",
+          "To read, assess and reply to your application or message. A member of our team reads every form personally.",
+          "To work out with you how you can take part, whether as a student, volunteer, mentor or partner, and to match learners with suitable sessions and mentors.",
+          "To organise the programmes and sessions you join, including sharing schedules, locations or online meeting links, and telling you about changes or cancellations.",
+          "To keep simple records of who took part in a programme, so we can follow up, issue certificates where we offer them, and plan future sessions.",
+          "To send you news about future programmes and opportunities, only if you have asked us to. Every such message will tell you how to stop receiving them.",
         ],
       },
       {
-        title: "To keep the website safe and working",
+        title: "To keep the website safe and improve it",
         points: [
-          "To protect our forms from spam, abuse and misuse.",
-          "To understand which pages people find useful, using page-view counts that do not identify you.",
-          "To comply with the law, respond to lawful requests from authorities, and protect our rights and the safety of our learners and team.",
+          "To protect our forms from spam, automated abuse and misuse.",
+          "To understand, through page-view counts that do not identify you, which pages are useful and which need improving.",
+          "To find and fix technical problems, and to keep the website secure.",
+        ],
+      },
+      {
+        title: "To meet our legal obligations",
+        points: [
+          "To comply with the law, and with lawful requests from courts, regulators and government authorities.",
+          "To respond to your requests to exercise your data rights, and to keep a record that we did so.",
+          "To protect our rights and the safety of our learners, volunteers and team.",
+        ],
+      },
+      {
+        title: "What we will never do",
+        points: [
+          "Sell, rent or trade your personal data to anyone.",
+          "Use your data for advertising, or let advertisers target you through our website.",
+          "Make automated decisions about you, such as accepting or rejecting an application, without a person reviewing it.",
+          "Send you marketing messages you did not ask for.",
         ],
       },
     ],
@@ -154,8 +173,28 @@ export const privacySections: PolicySection[] = [
     id: "cookies",
     title: "Cookies and similar technologies",
     paragraphs: [
-      "The public pages of this website do not set advertising, analytics or tracking cookies, and we do not use third-party trackers, social media pixels or fingerprinting.",
-      "The only cookie we use is a strictly necessary sign-in cookie for members of our team when they use the private admin area. Visitors never receive it.",
+      "Cookies are small text files that a website stores in your browser. Many websites use them to remember you between visits, measure their audience or show you advertising. Similar technologies include tracking pixels, local storage and device fingerprinting.",
+      "The public pages of this website do not set any advertising, analytics or tracking cookies. We do not use third-party trackers, social media pixels, advertising networks or fingerprinting, and we do not show a cookie banner because there is nothing to ask your permission for.",
+    ],
+    subsections: [
+      {
+        title: "The one cookie we use",
+        paragraphs: [
+          "Members of our team who sign in to the private admin area receive a strictly necessary sign-in cookie. It keeps them signed in securely while they manage the website, and it expires when they sign out or after a period of inactivity. Visitors to the public website never receive this cookie.",
+        ],
+      },
+      {
+        title: "How we count visits without cookies",
+        paragraphs: [
+          "To count visitors, we use the daily-changing code described in the \"Information we collect\" section instead of a cookie. Nothing is stored on your device, so there is nothing for you to clear or block.",
+        ],
+      },
+      {
+        title: "Controlling cookies in your browser",
+        paragraphs: [
+          "Most browsers let you see, block and delete cookies in their settings. Because the public website does not rely on cookies, blocking them will not stop you from reading any page or sending us a form.",
+        ],
+      },
     ],
   },
   {
