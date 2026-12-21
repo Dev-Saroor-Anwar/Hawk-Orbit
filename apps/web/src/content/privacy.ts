@@ -38,23 +38,38 @@ export const privacySections: PolicySection[] = [
     id: "introduction",
     title: "Introduction",
     paragraphs: [
-      "Hawk Orbit (\"Hawk Orbit\", \"we\", \"us\" or \"our\") is an education initiative that makes practical education, digital skills and learning opportunities accessible to people who face financial barriers.",
-      "This Privacy Policy explains how we collect, use, share, store and protect personal data when you visit our website, apply to take part in our programmes or contact us, and the rights you have over that data. It is written to meet the Digital Personal Data Protection Act, 2023 and the Digital Personal Data Protection Rules, 2025 of India.",
-      "By using this website or sending us your details, you acknowledge that you have read this policy. Where we rely on your consent, we ask for it clearly at the point you share your information, and you can withdraw it at any time.",
+      "Hawk Orbit (\"Hawk Orbit\", \"we\", \"us\" or \"our\") is an education initiative that makes practical education, digital skills and learning opportunities accessible to people who face financial barriers. We run learning programmes, connect learners with volunteers and mentors, and work with partner organisations to reach more people.",
+      "To do this work, we sometimes need to know a little about the people we work with. A student who applies to a programme needs to tell us who they are and what they want to learn. A volunteer needs to tell us what they can help with. A partner organisation needs to tell us how to reach them. We treat every piece of information shared with us as something that has been trusted to us, and we handle it with that in mind.",
+      "This Privacy Policy explains, in plain language, how we collect, use, share, store and protect personal data when you visit our website, apply to take part in our programmes or contact us. It also explains the rights you have over your data and how to use them. It is written to meet the Digital Personal Data Protection Act, 2023 and the Digital Personal Data Protection Rules, 2025 of India.",
+      "By using this website or sending us your details, you acknowledge that you have read and understood this policy. Where we rely on your consent, we ask for it clearly at the point you share your information. Giving consent is always your choice, and you can withdraw it at any time, as easily as you gave it.",
+    ],
+    subsections: [
+      {
+        title: "Our approach in a few words",
+        points: [
+          "Collect less: we only ask for what we need for a clear purpose, and we never ask for more \"just in case\".",
+          "Be open: we tell you what we collect and why, before you share it.",
+          "Stay in control: you can see, correct or delete your information whenever you want.",
+          "Keep it safe: we protect what you share and only let the people who need it see it.",
+        ],
+      },
     ],
   },
   {
     id: "scope",
     title: "Scope and definitions",
     paragraphs: [
-      "This policy applies to personal data we handle through this website and through the emails, calls and messages that follow from it. It does not cover other websites that we link to, which have their own policies.",
-      "In this policy:",
+      "This policy applies to personal data we handle through this website, including the Get Involved application forms and the Contact form, and through the emails, phone calls and messages that follow from them. It also applies to photographs from our sessions that we publish on this website.",
+      "It does not cover other websites, apps or services that we link to, such as social media platforms, even if they show our name or logo. Those services decide for themselves how they handle your data and have their own privacy policies.",
+      "Some words in this policy have a specific meaning, taken from India's data protection law. We explain them here so the rest of the policy is easy to follow:",
     ],
     points: [
-      "\"Personal data\" means any information about you from which you can be identified, such as your name, email address or phone number.",
-      "\"You\" means the person whose personal data we handle. The law calls you the Data Principal. For a child, it includes the child's parent or lawful guardian.",
-      "\"We\" act as the Data Fiduciary, which means we decide why and how your personal data is used, and we are responsible for it.",
-      "\"Processing\" means anything done with personal data, including collecting, storing, using, sharing and deleting it.",
+      "\"Personal data\" means any information about you from which you can be identified, either on its own or together with other information. Your name, email address, phone number and a photograph of your face are all personal data.",
+      "\"You\" means the person whose personal data we handle. The law calls you the Data Principal. When the person is a child, it includes the child's parent or lawful guardian.",
+      "\"We\" act as the Data Fiduciary. This means we decide why and how your personal data is used, and we are responsible for looking after it properly, including when a service provider handles it for us.",
+      "\"Data Processor\" means an outside service provider that handles personal data only on our behalf and on our instructions, such as the company that hosts our website.",
+      "\"Processing\" means anything done with personal data, from collecting and storing it, to using, sharing, correcting and finally deleting it.",
+      "\"Consent\" means your free, specific, informed and clear agreement to us using your data for a stated purpose, given by a clear action such as sending a form.",
     ],
   },
   {

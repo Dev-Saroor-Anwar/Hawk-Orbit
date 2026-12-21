@@ -26,7 +26,7 @@ export default function Page() {
       <PageIntro
         eyebrow="Privacy Policy"
         title="Your information, handled with care."
-        intro="How Hawk Orbit collects, uses, shares and protects your personal data, and the rights you have over it."
+        intro="This policy explains what personal data Hawk Orbit collects when you visit our website, apply to join a programme or get in touch, why we need it, who we share it with, how long we keep it and how we protect it. It also sets out your rights under Indian law and how to reach us if you have a question or a concern. We have tried to write it in plain language, so you know exactly what happens to the information you trust us with."
       />
       <section>
         <Container className="grid gap-12 py-14 lg:grid-cols-[16rem_1fr] lg:py-16">
