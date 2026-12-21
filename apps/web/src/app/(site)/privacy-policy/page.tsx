@@ -52,7 +52,7 @@ export default function Page() {
             {privacySections.map((section) => (
               <section key={section.id} id={section.id} className="scroll-mt-28 border-b border-navy-900/10 py-8 first:pt-0">
                 <h2 className="font-display text-2xl font-extrabold text-navy-900">{section.title}</h2>
-                {section.paragraphs.map((paragraph) => (
+                {section.paragraphs?.map((paragraph) => (
                   <p key={paragraph} className="mt-4 text-lg leading-relaxed text-ink-muted">
                     {paragraph}
                   </p>
