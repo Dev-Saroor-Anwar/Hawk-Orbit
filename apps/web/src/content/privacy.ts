@@ -89,4 +89,69 @@ export const privacySections: PolicySection[] = [
       },
     ],
   },
+  {
+    id: "how-we-use",
+    title: "How and why we use your information",
+    paragraphs: [
+      "We use personal data only for clear, specific purposes, and only on a lawful basis: your consent, or a legitimate use the law allows, such as when you have voluntarily given us your data for a particular purpose.",
+    ],
+    subsections: [
+      {
+        title: "With your consent, or because you asked us to",
+        points: [
+          "To read, assess and reply to your application or message.",
+          "To work out with you how you can take part, as a student, volunteer, mentor or partner.",
+          "To organise programmes and sessions you join, and keep you informed about schedules and changes.",
+          "To send you updates about future programmes, only if you have asked for them. You can stop them at any time.",
+        ],
+      },
+      {
+        title: "To keep the website safe and working",
+        points: [
+          "To protect our forms from spam, abuse and misuse.",
+          "To understand which pages people find useful, using page-view counts that do not identify you.",
+          "To comply with the law, respond to lawful requests from authorities, and protect our rights and the safety of our learners and team.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "cookies",
+    title: "Cookies and similar technologies",
+    paragraphs: [
+      "The public pages of this website do not set advertising, analytics or tracking cookies, and we do not use third-party trackers, social media pixels or fingerprinting.",
+      "The only cookie we use is a strictly necessary sign-in cookie for members of our team when they use the private admin area. Visitors never receive it.",
+    ],
+  },
+  {
+    id: "sharing",
+    title: "Who we share it with",
+    paragraphs: [
+      "We do not sell, rent or trade personal data. Inside Hawk Orbit, only the team members who handle applications and messages can see what you send, and only as much as they need.",
+      "We use a small number of trusted service providers, who act as our Data Processors. They may process personal data only on our instructions, under contract, and must keep it secure:",
+    ],
+    points: [
+      "Website hosting and database provider, which runs the website and stores applications and messages.",
+      "File storage provider (Cloudflare R2), which stores the photographs shown on the website.",
+      "Email delivery provider (Brevo), which forwards new applications and messages to our team's inbox.",
+      "Our team's email service, where those notifications are received and answered.",
+    ],
+    subsections: [
+      {
+        title: "Other disclosures",
+        points: [
+          "When required by law, a court order or a lawful request from a government authority.",
+          "To prevent fraud, investigate misuse, or protect the rights, property or safety of Hawk Orbit, our learners or others.",
+          "With your permission, for example when you ask us to introduce you to a partner organisation.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "transfers",
+    title: "Where your data is stored",
+    paragraphs: [
+      "Some of our service providers store or process data on servers outside India. Where this happens, we transfer data only to countries the Government of India has not restricted, and we choose providers that protect it to a standard at least as high as this policy.",
+    ],
+  },
 ];
