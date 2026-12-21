@@ -33,10 +33,10 @@ export const navLinks = [
   { label: "Contact", href: "/contact" },
 ];
 
-export const mission =
+export const mission: string =
   "To make practical education, digital skills and learning opportunities accessible to individuals who deserve them but face financial barriers.";
 
-export const vision =
+export const vision: string =
   "A future where financial circumstances never decide who gets to learn, grow and reach an opportunity.";
 
 // The About Us page, following the sections in the website brief.
