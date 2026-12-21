@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
+import { publicPath } from "@/i18n/config";
 import { API_URL } from "@/lib/api";
 
 /**
@@ -10,7 +11,8 @@ import { API_URL } from "@/lib/api";
  * every move to another page. Sends only the page address; no cookie is set.
  */
 export function PageViewTracker() {
-  const pathname = usePathname();
+  // The address the visitor sees, so English pages count as /about rather than /en/about.
+  const pathname = publicPath(usePathname());
 
   useEffect(() => {
     fetch(`${API_URL}/visits`, {

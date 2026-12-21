@@ -26,12 +26,20 @@ export function localizePath(locale: Locale, path: string): string {
   return `/${locale}${path}`;
 }
 
-/** The language of a browser path, and the same path without its language prefix. */
+/**
+ * The language of a path, and the same path without its language prefix. English pages
+ * can report their internal /en address on the client, so /en is understood too.
+ */
 export function splitLocale(pathname: string): { locale: Locale; path: string } {
   for (const locale of locales) {
-    if (locale === defaultLocale) continue;
     if (pathname === `/${locale}`) return { locale, path: "/" };
     if (pathname.startsWith(`/${locale}/`)) return { locale, path: pathname.slice(locale.length + 1) };
   }
   return { locale: defaultLocale, path: pathname };
+}
+
+/** The address visitors see for a path: /en/about becomes /about, /hi/about stays as it is. */
+export function publicPath(pathname: string): string {
+  const { locale, path } = splitLocale(pathname);
+  return localizePath(locale, path);
 }
