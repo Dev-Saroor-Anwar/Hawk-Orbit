@@ -76,30 +76,50 @@ export const privacySections: PolicySection[] = [
     id: "information-we-collect",
     title: "Information we collect",
     paragraphs: [
-      "We collect as little as we can. Most of what we hold is what you choose to send us.",
+      "We collect as little personal data as we can. Most of what we hold is information you choose to send us through a form or a message. A small amount of technical information is collected automatically when you visit the website, and we explain exactly what that is below, so there are no surprises.",
+      "You never have to create an account to use this website, and you can read every page without telling us who you are.",
     ],
     subsections: [
       {
         title: "Information you give us",
+        paragraphs: [
+          "When you fill in one of our forms, we receive the details you type in. Fields marked as optional are truly optional: you can leave them empty and we will still read and answer your form.",
+        ],
         points: [
-          "Student, volunteer and mentor applications: your name, email address, optional phone number, and your answers to the form, such as your age, city, what you do now, what you would like to learn, your skills and the time you can give.",
-          "Partner applications: your name, your organisation's name and details, your email address, optional phone number and how you would like to work with us.",
+          "Student applications: your name, email address, optional phone number, your age, your city or town, what you are doing now (for example, studying or working) and what you would like to learn.",
+          "Volunteer applications: your name, email address, optional phone number, your city or town, how you would like to help and when you are free.",
+          "Mentor applications: your name, email address, optional phone number, your field or profession, your years of experience, how you would like to mentor, and an optional LinkedIn or portfolio link.",
+          "Partner applications: your name, email address, optional phone number, your organisation's name, your role, the type of organisation, an optional website, and how you would like to work with us.",
           "Contact form messages: your name, email address, optional phone number, the topic you choose and your message.",
-          "Anything you send us directly by email, phone or social media.",
+          "Direct contact: anything you send us by email, phone, WhatsApp or social media, such as your name, contact details and what you write.",
+        ],
+      },
+      {
+        title: "Why we ask for each detail",
+        points: [
+          "Your name, so we know who we are talking to and can address you properly.",
+          "Your email address and phone number, so we can reply to you. We only use your phone number if you give it, and only to contact you about your application or message.",
+          "Your age and city, so we can place you in a programme that suits you, and so we know when we need a parent's or guardian's consent.",
+          "Your learning goals, experience, skills and availability, so we can match learners with the right sessions, and volunteers and mentors with the right learners.",
+          "Organisation details, so we understand a partner's work and how we can help each other.",
         ],
       },
       {
         title: "Information collected automatically",
+        paragraphs: [
+          "Like almost every website, ours receives some technical information when your browser asks for a page. We keep this to a minimum:",
+        ],
         points: [
-          "Page views: for each page you open we store the page's address, the time, and a code made from your IP address and browser that changes every day. The code lets us count visitors without a cookie. It cannot be turned back into your IP address or used to follow you from one day to the next.",
-          "Spam protection: when you send a form, we hold your IP address in memory for ten minutes to limit how many forms can be sent in a short time. It is not saved.",
-          "Server logs: our hosting provider keeps standard technical logs, such as IP addresses, browser type and the pages requested, to keep the website secure and working.",
+          "Page views: for each page you open, we store the page's address (for example, /about), the time, and a short code made from your IP address and browser details mixed with a secret value that changes every day. This lets us count how many different people visited on a given day without using a cookie. The code cannot be turned back into your IP address, and because it changes daily, it cannot be used to follow you from one day to the next. Pages in our private admin area are never counted, and neither are search engine robots.",
+          "Spam protection: when you send a form, we hold your IP address in the server's memory for ten minutes so we can limit how many forms one connection can send in a short time. It is never written to our database, and it disappears automatically.",
+          "Server logs: our hosting provider keeps standard technical logs, such as IP addresses, browser type, the date and time and the pages requested. These are used only to keep the website secure, find and fix errors, and stop attacks.",
         ],
       },
       {
         title: "Information we do not collect",
         paragraphs: [
-          "You can read every page of this website without signing in or telling us who you are. We do not ask for sensitive information such as government ID numbers, financial details, health information, religion or caste, and we ask you not to include it in your messages.",
+          "We do not ask for sensitive information such as Aadhaar or other government ID numbers, bank or payment details, health information, religion, caste or political views. Please do not include this kind of information in your forms or messages. If you send it to us by mistake, tell us and we will delete it.",
+          "We do not buy personal data from other organisations, and we do not combine what you send us with information about you from other sources.",
         ],
       },
     ],
