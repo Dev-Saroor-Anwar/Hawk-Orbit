@@ -368,14 +368,17 @@ export const privacySections: PolicySection[] = [
     id: "third-party-links",
     title: "Links to other websites",
     paragraphs: [
-      "Our website links to other websites and services, such as our social media pages. Those websites have their own privacy policies, and we are not responsible for how they handle your data. Please read their policies before sharing information with them.",
+      "Our website contains links to other websites and services, such as our Facebook, Instagram and LinkedIn pages, and the websites of partner organisations. When you follow one of these links, you leave our website, and the other website's own privacy policy applies.",
+      "We are not responsible for how other websites collect or use your data, and a link does not mean we endorse everything on that website. Please read their privacy policies before you share information with them. Social media platforms in particular may collect information about you when you visit our pages there, under their own terms.",
     ],
   },
   {
     id: "changes",
     title: "Changes to this policy",
     paragraphs: [
-      "We may update this policy when our work, our services or the law changes. When we do, we will change the \"last updated\" date at the top of this page. If a change significantly affects how we use data you have already given us, we will tell you directly and, where required, ask for your consent again.",
+      "We review this policy from time to time, and we may update it when our work, the services we use or the law changes. When we make a change, we will publish the new version on this page and update the \"last updated\" date at the top, so you can always see when it last changed.",
+      "If a change significantly affects how we use personal data you have already given us, we will tell you directly, for example by email, before the change takes effect. Where the law requires it, we will ask for your consent again. We will never use your existing data in a significantly different way without telling you first.",
+      "We encourage you to check this page from time to time. The version shown here is always the one that applies.",
     ],
   },
 ];

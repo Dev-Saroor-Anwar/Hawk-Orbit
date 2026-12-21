@@ -113,6 +113,11 @@ export default function Page() {
                 policy, contact our Grievance Officer. Please tell us your name, how you have been in touch with us,
                 and what you would like us to do.
               </p>
+              <p className="mt-4 text-lg leading-relaxed text-ink-muted">
+                Our Grievance Officer is the person in our team responsible for answering questions and complaints
+                about personal data. You can write in English or Hindi, and you do not need to use any special form or
+                legal language.
+              </p>
               <dl className="mt-6 grid gap-4 sm:grid-cols-2">
                 {site.email ? (
                   <div className="rounded-xl bg-paper p-5 shadow-input">
