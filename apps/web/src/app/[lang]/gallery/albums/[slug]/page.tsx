@@ -5,8 +5,6 @@ import { Suspense } from "react";
 
 import { Container } from "@/components/container";
 import { JsonLd } from "@/components/json-ld";
-import { FloatingDots } from "@/components/floating-dots";
-import { OrbitRings } from "@/components/orbit-rings";
 import { SectionDivider } from "@/components/section-divider";
 import { GalleryBrowser } from "@/components/gallery/gallery-browser";
 import { contentFor, fill } from "@/content";
@@ -67,8 +65,6 @@ async function Album({ params }: { params: Promise<{ slug: string }> }) {
       <JsonLd data={jsonLd} />
       <JsonLd data={breadcrumbJsonLd(locale, [{ name: ui.galleryPage.back, path: "/gallery" }, { name: album.title, path }])} />
       <section className="relative overflow-hidden bg-sky-50">
-        <OrbitRings className="-top-40 -right-48 size-[34rem]" />
-        <FloatingDots />
         <Container className="relative py-14 sm:py-20">
           <Link href={localizePath(locale, "/gallery")} className="text-sm font-semibold text-sky-600 hover:text-navy-900">
             ← {ui.galleryPage.back}
