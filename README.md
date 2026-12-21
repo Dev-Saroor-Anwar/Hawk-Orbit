@@ -78,6 +78,8 @@ The public website is available in English and Hindi. A language button in the h
 
 Sign in at `/admin`. Admins can manage:
 
+- **Courses**: course categories, and courses with a title, summary, description, instructor, level, language, price and cover image. Each course has ordered video lectures, given as a YouTube, Vimeo or Google Drive link or a direct link to an .mp4 or .webm file (for example one in the R2 bucket). Lectures can be free previews or hidden. New courses stay hidden until "Show on the website" is ticked. Each course lists its students, their progress and their certificate IDs.
+- **Payments**: every Razorpay purchase of a paid course, with the amount, the student and the Razorpay payment ID.
 - **Applications**: everyone who applied from the Get Involved page as a student, volunteer, mentor or partner, with their answers. Filter by type, mark as read, reply by email or delete.
 - **Site images**: the fixed image spots on the website, such as the three homepage hero images and the Founding Batch 2026 images. Each spot shows its shape, takes an upload or a photo picked from the gallery, and has its own alt text. A new upload opens an editor set to the spot's shape so it can be cropped and rotated before saving, and a saved image can be cropped or rotated later. Empty spots show the branded placeholder.
 - **Gallery**: upload a batch of photos at once with a shared category, programme and date, then add captions, alt text and descriptions one by one. Photos can be hidden, or featured on the homepage. A photo's image can be rotated, cropped (free or to a fixed shape) or replaced without losing its details. Categories can be added, renamed and deleted; the eight from the website brief are created by the first gallery migration.
@@ -85,6 +87,14 @@ Sign in at `/admin`. Admins can manage:
 - **Team members**: name, optional position, description, photo, display order, and whether they show on the site.
 
 Uploaded images are checked, resized and saved as WebP under `apps/api/uploads/`. Gallery photos get a full-size copy (up to 2000px) and a thumbnail (640px).
+
+## Courses, certificates and payments
+
+Anyone can open `/courses` and each course page without an account, and watch the lectures marked as free previews. Joining or buying a course asks the visitor to sign in or create a free student account at `/account`, which also lists their courses and certificates.
+
+Enrolled students watch lectures at `/courses/<course>/learn` and mark each one as watched (a video file marks itself when it ends). When every visible lecture is watched, a certificate is issued with an ID such as `HO-AB2CD-EF3GH`. It lives at `/certificates/<ID>`, where anyone can check it is genuine, and it prints on one landscape page or saves as a PDF from the browser's print dialog. A certificate keeps the student's name and course title as they were when it was issued, even if the course is renamed or deleted later.
+
+Paid courses are bought with **Razorpay**. Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `apps/api/.env` (test keys start with `rzp_test_`). Without them, paid courses show a "contact us" note instead of a Buy button. For extra safety, add a webhook in the Razorpay dashboard pointing to `https://<your api address>/payments/razorpay/webhook` with the `payment.captured` event, and put its secret in `RAZORPAY_WEBHOOK_SECRET`; it enrols a buyer even if they close the tab before returning to the site. Refunds are made from the Razorpay dashboard.
 
 ## Application emails
 

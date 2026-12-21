@@ -4,6 +4,7 @@ import { cacheLife } from "next/cache";
 import { contentFor } from "@/content";
 import { locales, localizePath } from "@/i18n/config";
 import { mediaUrl } from "@/lib/api";
+import { getCourses } from "@/lib/courses";
 import { getGalleryAlbums } from "@/lib/gallery";
 import { absoluteUrl, languageAlternates } from "@/lib/seo";
 
@@ -19,14 +20,14 @@ function entries(path: string, details: Omit<MetadataRoute.Sitemap[number], "url
   }));
 }
 
-/** Every public page in each language, plus each published gallery album with its cover image. */
+/** Every public page in each language, plus each published course and gallery album with its image. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   "use cache";
   cacheLife("hours");
 
   const pages: MetadataRoute.Sitemap = contentFor("en").navLinks.flatMap((link) =>
     entries(link.href, {
-      changeFrequency: link.href === "/" || link.href === "/gallery" ? "weekly" : "monthly",
+      changeFrequency: link.href === "/" || link.href === "/gallery" || link.href === "/courses" ? "weekly" : "monthly",
       priority: link.href === "/" ? 1 : 0.8,
     }),
   );
@@ -42,5 +43,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   });
 
-  return [...pages, ...albums];
+  const courses: MetadataRoute.Sitemap = (await getCourses()).flatMap((course) => {
+    const cover = mediaUrl(course.cover_url);
+    return entries(`/courses/${course.slug}`, {
+      lastModified: course.updated_at,
+      changeFrequency: "weekly",
+      priority: 0.7,
+      ...(cover ? { images: [cover] } : {}),
+    });
+  });
+
+  return [...pages, ...courses, ...albums];
 }

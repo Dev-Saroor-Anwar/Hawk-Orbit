@@ -129,3 +129,134 @@ export type VisitInsights = {
   daily: { day: string; views: number; visitors: number }[];
   top_pages: { path: string; views: number }[];
 };
+
+// Courses
+
+export type CourseCategory = {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  sort_order: number;
+  course_count: number;
+};
+
+export type Video = { provider: "youtube" | "vimeo" | "drive" | "file"; embed_url: string };
+
+export type Lesson = {
+  id: number;
+  title: string;
+  description: string;
+  duration_minutes: number;
+  is_preview: boolean;
+  /** Only filled for preview lessons, enrolled students and admins. */
+  video: Video | null;
+};
+
+export type AdminLesson = Lesson & { video_url: string; is_published: boolean; sort_order: number };
+
+export type Course = {
+  id: number;
+  title: string;
+  slug: string;
+  summary: string;
+  instructor: string;
+  level: string;
+  language: string;
+  cover_url: string | null;
+  /** Whole rupees. 0 means free. */
+  price_inr: number;
+  category: { id: number; name: string; slug: string } | null;
+  lesson_count: number;
+  total_minutes: number;
+  is_published: boolean;
+  sort_order: number;
+  updated_at: string;
+};
+
+export type CourseDetail = Course & { description: string; lessons: Lesson[]; payments_enabled: boolean };
+
+export type AdminCourseDetail = Course & {
+  description: string;
+  category_id: number | null;
+  lessons: AdminLesson[];
+  enrollment_count: number;
+};
+
+export type CourseStudent = {
+  student_id: number;
+  name: string;
+  email: string;
+  enrolled_at: string;
+  lessons_done: number;
+  completed_at: string | null;
+  certificate_code: string | null;
+};
+
+export type Payment = {
+  id: number;
+  student_name: string;
+  student_email: string;
+  course_title: string;
+  amount_inr: number;
+  status: "created" | "paid";
+  razorpay_order_id: string;
+  razorpay_payment_id: string | null;
+  created_at: string;
+  paid_at: string | null;
+};
+
+export type Student = { id: number; name: string; email: string };
+
+export type Certificate = {
+  code: string;
+  student_name: string;
+  course_title: string;
+  /** Null when the course has since been removed or hidden. */
+  course_slug: string | null;
+  issued_at: string;
+};
+
+export type Progress = {
+  lessons_done: number;
+  lesson_count: number;
+  completed_at: string | null;
+  certificate: Certificate | null;
+};
+
+export type LearnCourse = Course & {
+  description: string;
+  lessons: (Lesson & { is_done: boolean })[];
+  progress: Progress;
+};
+
+export type MyCourse = { course: Course; enrolled_at: string; progress: Progress };
+
+export type Checkout = {
+  key_id: string;
+  order_id: string;
+  amount_paise: number;
+  currency: string;
+  course_title: string;
+  student_name: string;
+  student_email: string;
+};
+
+/** "2h 15m" style length of a course or lesson. */
+export function formatMinutes(minutes: number, labels = { hours: "h", minutes: "m" }): string {
+  if (minutes <= 0) return "";
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (!hours) return `${rest}${labels.minutes}`;
+  return rest ? `${hours}${labels.hours} ${rest}${labels.minutes}` : `${hours}${labels.hours}`;
+}
+
+/** "₹1,499" */
+export function formatPrice(rupees: number): string {
+  return `₹${rupees.toLocaleString("en-IN")}`;
+}
+
+/** A timestamp from the API as a date: "21 December 2026". */
+export function formatTimestamp(value: string, dateLocale = "en-GB"): string {
+  return new Date(value).toLocaleDateString(dateLocale, { day: "numeric", month: "long", year: "numeric" });
+}

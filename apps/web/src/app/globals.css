@@ -94,3 +94,27 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Printing a certificate: only the certificate, on one landscape page. */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 0;
+  }
+  body:has(.certificate) > header,
+  body:has(.certificate) > footer,
+  body:has(.certificate) > a[href="#main"] {
+    display: none !important;
+  }
+  body:has(.certificate) .certificate {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    width: 100vw;
+    max-width: none;
+    height: 100vh;
+    aspect-ratio: auto;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

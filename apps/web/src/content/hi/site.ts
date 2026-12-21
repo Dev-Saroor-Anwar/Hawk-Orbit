@@ -15,6 +15,7 @@ export const navLinks = [
   { label: "होम", href: "/" },
   { label: "हमारे बारे में", href: "/about" },
   { label: "हमारा काम", href: "/our-work" },
+  { label: "कोर्स", href: "/courses" },
   { label: "गैलरी", href: "/gallery" },
   { label: "जुड़ें", href: "/get-involved" },
   { label: "संपर्क", href: "/contact" },

@@ -2,11 +2,16 @@
 
 import {
   API_URL,
+  type AdminCourseDetail,
   type Application,
+  type Course,
+  type CourseCategory,
+  type CourseStudent,
   type GalleryAlbum,
   type GalleryAlbumDetail,
   type GalleryCategory,
   type GalleryPhoto,
+  type Payment,
   type SiteImageSlot,
   type TeamMember,
   type VisitInsights,
@@ -21,7 +26,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, { ...init, credentials: "include" });
@@ -105,6 +110,33 @@ export const adminApi = {
   },
   removeAlbumPhoto: (id: number, photoId: number) =>
     request<GalleryAlbumDetail>(`/admin/gallery/albums/${id}/photos/${photoId}`, { method: "DELETE" }),
+
+  listCourseCategories: () => request<CourseCategory[]>("/admin/courses/categories"),
+  createCourseCategory: (data: FormData) =>
+    request<CourseCategory>("/admin/courses/categories", { method: "POST", body: data }),
+  updateCourseCategory: (id: number, data: FormData) =>
+    request<CourseCategory>(`/admin/courses/categories/${id}`, { method: "PUT", body: data }),
+  deleteCourseCategory: (id: number) => request<void>(`/admin/courses/categories/${id}`, { method: "DELETE" }),
+
+  listCourses: () => request<Course[]>("/admin/courses"),
+  getCourse: (id: number) => request<AdminCourseDetail>(`/admin/courses/${id}`),
+  createCourse: (data: FormData) => request<AdminCourseDetail>("/admin/courses", { method: "POST", body: data }),
+  updateCourse: (id: number, data: FormData) =>
+    request<AdminCourseDetail>(`/admin/courses/${id}`, { method: "PUT", body: data }),
+  deleteCourse: (id: number) => request<void>(`/admin/courses/${id}`, { method: "DELETE" }),
+  courseStudents: (id: number) => request<CourseStudent[]>(`/admin/courses/${id}/students`),
+  addLesson: (courseId: number, data: FormData) =>
+    request<AdminCourseDetail>(`/admin/courses/${courseId}/lessons`, { method: "POST", body: data }),
+  updateLesson: (id: number, data: FormData) =>
+    request<AdminCourseDetail>(`/admin/courses/lessons/${id}`, { method: "PUT", body: data }),
+  deleteLesson: (id: number) => request<AdminCourseDetail>(`/admin/courses/lessons/${id}`, { method: "DELETE" }),
+  reorderLessons: (courseId: number, lessonIds: number[]) =>
+    request<AdminCourseDetail>(`/admin/courses/${courseId}/lessons/order`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lesson_ids: lessonIds }),
+    }),
+  listPayments: () => request<Payment[]>("/admin/payments"),
 
   listSiteImages: () => request<SiteImageSlot[]>("/admin/site-images"),
   setSiteImage: (key: string, data: FormData) =>
