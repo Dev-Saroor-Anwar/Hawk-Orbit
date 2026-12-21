@@ -68,7 +68,7 @@ export default function Page() {
               </div>
             </dl>
 
-            <aside aria-labelledby="privacy-summary" className="mt-6 mb-12 rounded-2xl border border-sky-100 bg-sky-50 p-8 shadow-card">
+            <aside aria-labelledby="privacy-summary" className="mt-6 mb-2 rounded-2xl border border-sky-100 bg-sky-50 p-8 shadow-card">
               <h2 id="privacy-summary" className="font-display text-xl font-extrabold text-navy-900">
                 The short version
               </h2>
