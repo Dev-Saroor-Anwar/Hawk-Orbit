@@ -23,8 +23,11 @@ function GlobeIcon() {
 function SwitchLink({ locale, label, switchTo, className = "", onSwitch, target }: Props & { target: string }) {
   const other: Locale = locale === "en" ? "hi" : "en";
   return (
+    // Never preload the other language. On Hindi pages, Next.js 16.5 can't match the
+    // preloaded English layout to this page's language, so it asks for it again without end.
     <Link
       href={target}
+      prefetch={false}
       hrefLang={localeInfo[other].htmlLang}
       lang={localeInfo[other].htmlLang}
       title={switchTo}
