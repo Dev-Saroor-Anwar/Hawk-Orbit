@@ -2,18 +2,23 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 
 from app.config import get_settings
 from app.dependencies import CurrentStudent, SessionDep
+from app.models import Student
 from app.schemas.course import (
     CertificateOut,
     EnrollmentStatusOut,
     ForgotPassword,
     LearnCourseOut,
     MyCourseOut,
+    ParentCodeEntry,
+    ParentCodeNeeded,
+    ParentCodeResend,
     ResetPassword,
     StudentLogin,
     StudentOut,
     StudentSignup,
 )
 from app.services import learning as learning_service
+from app.services import parent_codes
 
 router = APIRouter(prefix="/students", tags=["students"])
 learn_router = APIRouter(prefix="/learn", tags=["learning"])
@@ -36,26 +41,72 @@ def _visitor(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-@router.post("/signup", response_model=StudentOut, status_code=status.HTTP_201_CREATED)
+async def _email_parent(
+    session: SessionDep, background: BackgroundTasks, student: Student, language: str
+) -> None:
+    message = await parent_codes.new_code(session, student, language)
+    background.add_task(parent_codes.send_code, message)
+
+
+@router.post(
+    "/signup",
+    response_model=StudentOut | ParentCodeNeeded,
+    status_code=status.HTTP_201_CREATED,
+)
 async def sign_up(
-    body: StudentSignup, request: Request, response: Response, session: SessionDep
-) -> StudentOut:
+    body: StudentSignup,
+    request: Request,
+    response: Response,
+    session: SessionDep,
+    background: BackgroundTasks,
+) -> StudentOut | ParentCodeNeeded:
+    """Create an account and sign in. For a student under 18, a code goes to the parent's
+    email first, and the student is signed in once they enter it."""
     learning_service.check_rate_limit(_visitor(request))
-    student = await learning_service.sign_up(session, body.name, str(body.email), body.password)
+    student = await learning_service.sign_up(session, body)
+    if student.awaits_parent:
+        await _email_parent(session, background, student, body.language)
+        return learning_service.parent_code_needed(student)
     _set_cookie(response, learning_service.create_student_token(student))
     return learning_service.student_out(student)
 
 
-@router.post("/login", response_model=StudentOut)
+@router.post("/login", response_model=StudentOut | ParentCodeNeeded)
 async def sign_in(
     body: StudentLogin, request: Request, response: Response, session: SessionDep
-) -> StudentOut:
+) -> StudentOut | ParentCodeNeeded:
     learning_service.check_rate_limit(_visitor(request))
     student = await learning_service.sign_in(session, str(body.email), body.password)
     if student is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
+    if student.awaits_parent:
+        return learning_service.parent_code_needed(student)
     _set_cookie(response, learning_service.create_student_token(student))
     return learning_service.student_out(student)
+
+
+@router.post("/parent-code", response_model=StudentOut)
+async def enter_parent_code(
+    body: ParentCodeEntry, request: Request, response: Response, session: SessionDep
+) -> StudentOut:
+    """Finish the sign-up of a student under 18 with the code their parent received."""
+    learning_service.check_rate_limit(_visitor(request))
+    student = await learning_service.student_awaiting_parent(session, body.token)
+    await parent_codes.confirm(session, student, body.code)
+    _set_cookie(response, learning_service.create_student_token(student))
+    return learning_service.student_out(student)
+
+
+@router.post("/parent-code/resend", status_code=status.HTTP_202_ACCEPTED)
+async def resend_parent_code(
+    body: ParentCodeResend, request: Request, session: SessionDep, background: BackgroundTasks
+) -> None:
+    """Email the parent a new code. The one sent before stops working."""
+    learning_service.check_rate_limit(_visitor(request))
+    student = await learning_service.student_awaiting_parent(session, body.token)
+    parent_codes.require_email()
+    parent_codes.claim_email(student.parent_email or "")
+    await _email_parent(session, background, student, body.language)
 
 
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)

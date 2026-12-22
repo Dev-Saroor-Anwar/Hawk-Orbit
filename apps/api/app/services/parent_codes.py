@@ -1,0 +1,160 @@
+"""Codes emailed to a parent or guardian, which finish the sign-up of a student under 18.
+
+The account exists from the start but can't be used until the code is entered. Each code
+works for an hour and allows a few tries, so it can't be guessed.
+"""
+
+import hashlib
+import hmac
+import logging
+import secrets
+import time
+from collections import defaultdict, deque
+from datetime import timedelta
+
+from fastapi import HTTPException, status
+from sqlalchemy import update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import get_settings
+from app.constants import (
+    PARENT_CODE_EMAILS_PER_HOUR,
+    PARENT_CODE_LENGTH,
+    PARENT_CODE_MAX_TRIES,
+    PARENT_CODE_MINUTES,
+)
+from app.database import utcnow
+from app.models import Student
+from app.services.mailer import send_email
+
+logger = logging.getLogger(__name__)
+
+EMAILS = {
+    "en": (
+        "{code} is the code for your child's Hawk Orbit account",
+        "Hello,\n\n"
+        "{name} ({email}) wants to create a student account at Hawk Orbit, where people "
+        "learn practical skills through online courses. They told us they are under 18 and "
+        "gave us your email address as their parent or guardian.\n\n"
+        "If you agree, give them this code:\n\n"
+        "{code}\n\n"
+        "It works for {minutes} minutes. By giving it to them you confirm that you are their "
+        "parent or guardian, and you agree to the account and to how we use their "
+        "information: their name, email address, course progress, certificates and payments. "
+        "Please read our privacy policy first: {site}/privacy-policy\n\n"
+        "If you don't agree or don't know this person, don't share the code. The account "
+        "stays closed and we delete the details within about a week. You can change your mind "
+        "later by replying to this email.\n\n"
+        "Hawk Orbit",
+    ),
+    "hi": (
+        "{code} आपके बच्चे के हॉक ऑर्बिट अकाउंट का कोड है",
+        "नमस्ते,\n\n"
+        "{name} ({email}) हॉक ऑर्बिट पर विद्यार्थी अकाउंट बनाना चाहते हैं, जहाँ लोग ऑनलाइन कोर्स से "
+        "व्यावहारिक कौशल सीखते हैं। उन्होंने बताया है कि उनकी उम्र 18 साल से कम है, और माता-पिता "
+        "या अभिभावक के रूप में आपका ईमेल पता दिया है।\n\n"
+        "अगर आप सहमत हैं, तो उन्हें यह कोड दें:\n\n"
+        "{code}\n\n"
+        "यह {minutes} मिनट तक काम करता है। कोड देकर आप पुष्टि करते हैं कि आप उनके माता-पिता या "
+        "अभिभावक हैं, और इस अकाउंट के लिए तथा उनकी जानकारी (नाम, ईमेल पता, कोर्स की प्रगति, "
+        "सर्टिफ़िकेट और भुगतान) के हमारे इस्तेमाल के लिए सहमत हैं। कृपया पहले हमारी गोपनीयता नीति "
+        "पढ़ें: {site}/hi/privacy-policy\n\n"
+        "अगर आप सहमत नहीं हैं या इन्हें नहीं जानते, तो कोड किसी को न दें। अकाउंट बंद रहेगा और हम यह "
+        "जानकारी लगभग एक हफ़्ते में मिटा देंगे। आप बाद में इस ईमेल का जवाब देकर अपना फ़ैसला बदल सकते "
+        "हैं।\n\n"
+        "हॉक ऑर्बिट",
+    ),
+}
+
+# When codes were last sent to each parent's address, so nobody can flood an inbox.
+_sent: dict[str, deque[float]] = defaultdict(deque)
+
+
+def reset_limits() -> None:
+    _sent.clear()
+
+
+def require_email() -> None:
+    if not get_settings().can_send_email:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "We can't send emails right now, so we can't ask your parent. Please contact us.",
+        )
+
+
+def _hash(student_id: int, code: str) -> str:
+    key = get_settings().secret_key.encode()
+    return hmac.new(key, f"parent-code:{student_id}:{code}".encode(), hashlib.sha256).hexdigest()
+
+
+def claim_email(parent_email: str) -> None:
+    """Count one more code for this address, or refuse if it was sent several already."""
+    now = time.monotonic()
+    times = _sent[parent_email]
+    while times and now - times[0] > 3600:
+        times.popleft()
+    if len(times) >= PARENT_CODE_EMAILS_PER_HOUR:
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "We've sent several codes to this email already. Use the latest one, or wait an "
+            "hour and try again.",
+        )
+    times.append(now)
+
+
+async def new_code(session: AsyncSession, student: Student, language: str) -> dict[str, str]:
+    """Replace the student's code, and return the email that carries it to the parent."""
+    code = "".join(secrets.choice("0123456789") for _ in range(PARENT_CODE_LENGTH))
+    student.parent_code_hash = _hash(student.id, code)
+    student.parent_code_expires_at = utcnow() + timedelta(minutes=PARENT_CODE_MINUTES)
+    student.parent_code_tries = 0
+    await session.commit()
+    subject, body = EMAILS[language]
+    fields = {
+        "code": code,
+        "name": " ".join(student.name.split()),
+        "email": student.email,
+        "minutes": PARENT_CODE_MINUTES,
+        "site": get_settings().site_url.rstrip("/"),
+    }
+    return {
+        "to": student.parent_email or "",
+        "subject": subject.format(**fields),
+        "body": body.format(**fields),
+    }
+
+
+def send_code(message: dict[str, str]) -> None:
+    if not send_email(**message, reply_to=get_settings().applications_email or None):
+        logger.error("A parent's code could not be sent.")
+
+
+async def confirm(session: AsyncSession, student: Student, code: str) -> None:
+    """Check the code and open the account. Each try is counted in the database before
+    the code is compared, so guesses sent all at once can't slip past the limit."""
+    result = await session.execute(
+        update(Student)
+        .where(
+            Student.id == student.id,
+            Student.parent_confirmed_at.is_(None),
+            Student.parent_code_tries < PARENT_CODE_MAX_TRIES,
+            Student.parent_code_expires_at > utcnow(),
+        )
+        .values(parent_code_tries=Student.parent_code_tries + 1)
+        .execution_options(synchronize_session=False)
+    )
+    await session.commit()
+    await session.refresh(student)
+    if result.rowcount != 1:
+        raise HTTPException(
+            status.HTTP_410_GONE,
+            "This code has expired or was tried too many times. Ask for a new one.",
+        )
+    digits = "".join(code.split())
+    if not hmac.compare_digest(_hash(student.id, digits), student.parent_code_hash or ""):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "That code isn't right. Check it again.")
+    student.parent_confirmed_at = utcnow()
+    student.parent_code_hash = None
+    student.parent_code_expires_at = None
+    await session.commit()
+    await session.refresh(student)

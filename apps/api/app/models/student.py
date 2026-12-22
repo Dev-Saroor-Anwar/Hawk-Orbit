@@ -22,6 +22,22 @@ class Student(TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(NAME_MAX_LENGTH))
     password_hash: Mapped[str] = mapped_column(String(255))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Only for students who were under 18 when they signed up. The account can't be used
+    # until the code sent to the parent has been entered; that time is kept as the record
+    # of the parent's consent.
+    parent_email: Mapped[str | None] = mapped_column(String(EMAIL_MAX_LENGTH), nullable=True)
+    parent_confirmed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    parent_code_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    parent_code_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    parent_code_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+    @property
+    def awaits_parent(self) -> bool:
+        return self.parent_email is not None and self.parent_confirmed_at is None
 
 
 class Enrollment(TimestampMixin, Base):

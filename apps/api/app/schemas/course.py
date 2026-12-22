@@ -165,6 +165,27 @@ class StudentSignup(BaseModel):
     name: str = Field(min_length=1, max_length=NAME_MAX_LENGTH)
     email: EmailStr
     password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=200)
+    under_18: bool
+    # Needed when under_18 is true. The code that finishes the sign-up is sent here.
+    parent_email: EmailStr | None = None
+    language: Literal["en", "hi"] = "en"
+
+
+class ParentCodeNeeded(BaseModel):
+    """The answer to a sign-up or sign-in that waits for the parent's code."""
+
+    parent_email: str
+    parent_code_token: str
+
+
+class ParentCodeResend(BaseModel):
+    token: str = Field(max_length=1000)
+    language: Literal["en", "hi"] = "en"
+
+
+class ParentCodeEntry(BaseModel):
+    token: str = Field(max_length=1000)
+    code: str = Field(max_length=20)
 
 
 class StudentLogin(BaseModel):

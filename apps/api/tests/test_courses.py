@@ -5,7 +5,12 @@ from app.config import get_settings
 from app.services import learning as learning_service
 from app.services.video import parse_video_url
 
-STUDENT = {"name": "Asha Verma", "email": "asha@example.com", "password": "a-long-password"}
+STUDENT = {
+    "name": "Asha Verma",
+    "email": "asha@example.com",
+    "password": "a-long-password",
+    "under_18": False,
+}
 
 
 @pytest.fixture(autouse=True)

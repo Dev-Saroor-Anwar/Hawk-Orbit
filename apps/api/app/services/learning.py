@@ -8,7 +8,7 @@ from collections import defaultdict, deque
 from datetime import timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,12 +17,14 @@ from app.constants import (
     CERTIFICATE_CODE_ALPHABET,
     CERTIFICATE_CODE_LENGTH,
     CERTIFICATE_CODE_PREFIX,
+    PARENT_CODE_TOKEN_TYPE,
     PASSWORD_RESET_EMAILS_PER_HOUR,
     PASSWORD_RESET_MINUTES,
     PASSWORD_RESET_TOKEN_TYPE,
     STUDENT_AUTH_RATE_LIMIT,
     STUDENT_AUTH_RATE_WINDOW_SECONDS,
     STUDENT_TOKEN_TYPE,
+    UNCONFIRMED_SIGNUP_DAYS,
 )
 from app.database import utcnow
 from app.models import Certificate, Course, Enrollment, LessonProgress, Student
@@ -33,9 +35,12 @@ from app.schemas.course import (
     LearnCourseOut,
     LearnLessonOut,
     MyCourseOut,
+    ParentCodeNeeded,
     ProgressOut,
     StudentOut,
+    StudentSignup,
 )
+from app.services import parent_codes
 from app.services.access import access_end, access_out, aware, is_active, renew
 from app.services.auth import (
     DUMMY_HASH,
@@ -80,6 +85,7 @@ def check_rate_limit(visitor: str) -> None:
 def reset_rate_limit() -> None:
     _attempts.clear()
     _reset_emails.clear()
+    parent_codes.reset_limits()
 
 
 def student_out(student: Student) -> StudentOut:
@@ -107,6 +113,8 @@ async def student_from_token(
         return None
     if not hmac.compare_digest(stamp.encode(), password_stamp(student.password_hash).encode()):
         return None
+    if student.awaits_parent and token_type != PARENT_CODE_TOKEN_TYPE:
+        return None
     return student
 
 
@@ -114,30 +122,98 @@ async def _student_by_email(session: AsyncSession, email: str) -> Student | None
     return await session.scalar(select(Student).where(func.lower(Student.email) == email.lower()))
 
 
-async def sign_up(session: AsyncSession, name: str, email: str, password: str) -> Student:
-    name = name.strip()
+async def _delete_unconfirmed(session: AsyncSession) -> None:
+    """Forget students under 18 whose parent never confirmed the account."""
+    await session.execute(
+        delete(Student).where(
+            Student.parent_email.is_not(None),
+            Student.parent_confirmed_at.is_(None),
+            Student.created_at < utcnow() - timedelta(days=UNCONFIRMED_SIGNUP_DAYS),
+        )
+    )
+    await session.commit()
+
+
+def _email_taken() -> HTTPException:
+    return HTTPException(
+        status.HTTP_409_CONFLICT,
+        "An account with this email already exists. Sign in instead.",
+    )
+
+
+async def sign_up(session: AsyncSession, data: StudentSignup) -> Student:
+    """Create an account. One for a student under 18 ``awaits_parent``: it can't be used
+    until the code emailed to the parent is entered."""
+    name, email = data.name.strip(), str(data.email).strip().lower()
     if not name:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Please enter your name.")
-    if await _student_by_email(session, email) is not None:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            "An account with this email already exists. Sign in instead.",
-        )
-    student = Student(name=name, email=email.strip().lower(), password_hash=hash_password(password))
+    parent_email = None
+    if data.under_18:
+        parent_email = str(data.parent_email or "").strip().lower()
+        if not parent_email:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "Please enter your parent's or guardian's email.",
+            )
+        if parent_email == email:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "Your parent's email can't be the same as yours.",
+            )
+        parent_codes.require_email()
+
+    await _delete_unconfirmed(session)
+    existing = await _student_by_email(session, email)
+    if existing is not None:
+        if not existing.awaits_parent:
+            raise _email_taken()
+        if not data.under_18:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "This email is waiting for a parent's code. Sign in to enter it, or contact "
+                "us if you are 18 or older.",
+            )
+    if parent_email:
+        parent_codes.claim_email(parent_email)
+    if existing is not None:
+        # Starting again, for example to correct the parent's email.
+        await session.delete(existing)
+        await session.flush()
+    student = Student(
+        name=name,
+        email=email,
+        password_hash=hash_password(data.password),
+        parent_email=parent_email,
+    )
     session.add(student)
     try:
         await session.commit()
     except IntegrityError:
         await session.rollback()
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            "An account with this email already exists. Sign in instead.",
-        ) from None
+        raise _email_taken() from None
     await session.refresh(student)
     return student
 
 
+def parent_code_needed(student: Student) -> ParentCodeNeeded:
+    token = create_token(
+        student.id,
+        PARENT_CODE_TOKEN_TYPE,
+        timedelta(days=1),
+        password_stamp(student.password_hash),
+    )
+    return ParentCodeNeeded(parent_email=student.parent_email or "", parent_code_token=token)
+
+
+async def student_awaiting_parent(session: AsyncSession, token: str) -> Student:
+    student = await student_from_token(session, token, PARENT_CODE_TOKEN_TYPE)
+    if student is None or not student.awaits_parent:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please sign in again.")
+    return student
+
+
 async def sign_in(session: AsyncSession, email: str, password: str) -> Student | None:
+    await _delete_unconfirmed(session)
     student = await _student_by_email(session, email)
     if student is None:
         verify_password(password, DUMMY_HASH)
@@ -183,7 +259,7 @@ async def reset_email(session: AsyncSession, email: str, language: str) -> dict[
             "We can't send emails right now. Please contact us and we'll help you sign in.",
         )
     student = await _student_by_email(session, email)
-    if student is None or not student.is_active:
+    if student is None or not student.is_active or student.awaits_parent:
         return None
     now = time.monotonic()
     sent = _reset_emails[student.id]

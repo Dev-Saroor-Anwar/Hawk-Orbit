@@ -115,6 +115,14 @@ STUDENT_AUTH_RATE_WINDOW_SECONDS = 600
 PASSWORD_RESET_TOKEN_TYPE = "password-reset"
 PASSWORD_RESET_MINUTES = 60
 PASSWORD_RESET_EMAILS_PER_HOUR = 3
+# Students under 18 finish signing up with a code emailed to a parent or guardian.
+PARENT_CODE_TOKEN_TYPE = "parent-code"
+PARENT_CODE_LENGTH = 6
+PARENT_CODE_MINUTES = 60
+PARENT_CODE_MAX_TRIES = 5
+PARENT_CODE_EMAILS_PER_HOUR = 3
+# Sign-ups a parent never confirmed are deleted after this many days.
+UNCONFIRMED_SIGNUP_DAYS = 7
 
 # Database constraint names, so Alembic migrations get predictable names
 DB_NAMING_CONVENTION = {
