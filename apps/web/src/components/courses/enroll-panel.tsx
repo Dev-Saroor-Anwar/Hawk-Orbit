@@ -65,7 +65,8 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
         if (enrolled) setState({ kind: "enrolled", progress: result.progress!, access: result.access! });
         else setState({ kind: "not-enrolled" });
         // A purchase or renewal may have been paid without the browser reporting back.
-        const waiting = !enrolled || !result.access!.active;
+        // That includes renewing early, while access is still on.
+        const waiting = !enrolled || !result.access!.active || result.access!.can_renew;
         if (waiting && paid && course.payments_enabled) return checkEarlierPayment().catch(() => false);
       })
       .catch(() => {
@@ -230,6 +231,14 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
       <p role="status" aria-live="polite" className="text-sm text-red-700 empty:hidden">
         {message}
       </p>
+      {paid && !cannotPay && (state.kind !== "enrolled" || state.access.can_renew) ? (
+        <p className="text-sm text-ink-muted">
+          {t.course.refundNote}{" "}
+          <Link href={localizePath(locale, "/refund-policy")} className="font-semibold text-sky-600 hover:text-navy-900">
+            {t.course.refundLink}
+          </Link>
+        </p>
+      ) : null}
       <p className="border-t border-navy-900/10 pt-4 text-sm text-ink-muted">{t.course.certificateNote}</p>
     </div>
   );

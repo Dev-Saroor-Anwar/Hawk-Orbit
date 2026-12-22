@@ -120,6 +120,12 @@ export async function SiteFooter() {
               <FooterLink href={to("/privacy-policy")}>{t.privacy}</FooterLink>
             </li>
             <li>
+              <FooterLink href={to("/terms")}>{t.terms}</FooterLink>
+            </li>
+            <li>
+              <FooterLink href={to("/refund-policy")}>{t.refunds}</FooterLink>
+            </li>
+            <li>
               <FooterLink href={to("/contact")}>{t.contact}</FooterLink>
             </li>
           </ul>

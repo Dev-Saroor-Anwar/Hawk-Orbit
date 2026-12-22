@@ -109,6 +109,14 @@ A student who has access can still save what plays in their browser with screen 
 
 A paid course gives **4 months** of access from the day it is bought. After that the lectures lock, but progress and certificates stay, and the student can renew for **₹50** to get another 4 months. Renewing is also open in the last 15 days, and then the new months are added to the end. Both numbers are set per course in the admin panel (0 months means no time limit). Free courses never expire. Access given by hand in the admin panel follows the same period. Renewals go through the same Razorpay checkout and show as "Renewal" in Payments.
 
+### Forgotten passwords
+
+"Forgot password?" on the student sign-in page emails a link for choosing a new password, in the language the student is using. The link works once, for an hour, and using it signs the student out everywhere else. It needs email set up (see [Application emails](#application-emails)) and `SITE_URL` set to the website's address, which the link is built from. Without email, students are asked to get in touch.
+
+### Refunds
+
+The Refund Policy promises a full refund within 7 days of paying, even if the student has started watching. Refunds are made by hand from Payments in the admin panel; the site doesn't check the 7 days for you. Refunding a renewal takes away only the time it added.
+
 ### Payments
 
 Paid courses are bought with **Razorpay**, following its recommended flow:
@@ -116,10 +124,14 @@ Paid courses are bought with **Razorpay**, following its recommended flow:
 1. The API creates an order (or reuses the student's open one, so a second click never charges twice) and the site opens Razorpay Checkout.
 2. When Checkout reports success, the API checks the payment signature, then asks Razorpay for the payment and enrols the student only if it is `captured` for that order and amount. Authorised payments are captured, for accounts that capture manually.
 3. The student is emailed a receipt (through Brevo or SMTP, when set up) and can see and print every receipt under `/account`.
-4. If the tab closes before the site hears back, the course page asks Razorpay about the student's open orders the next time they open it, and the webhook catches it too. Failed attempts are recorded and the student is told why.
+4. If the tab closes before the site hears back, the course page asks Razorpay about the student's open orders from the last 60 days the next time they open it, early renewals included, and the webhook catches it too. A payment reported twice counts once. Failed attempts are recorded and the student is told why.
 5. Buyers in Instagram's or Facebook's in-app browser go through Razorpay's own page and are sent back to the API at `/payments/razorpay/callback`, which returns them to `SITE_URL`.
 
 Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `apps/api/.env` (test keys start with `rzp_test_`, and keys from another project on the same Razorpay account work). Without them, paid courses show a "contact us" note instead of a Buy button. Once the API has a public address, add a webhook in the Razorpay dashboard pointing to `https://<your api address>/payments/razorpay/webhook` with the `payment.captured`, `payment.failed`, `order.paid` and `refund.processed` events, and put its secret in `RAZORPAY_WEBHOOK_SECRET`. Payments and refunds for orders this site didn't create are ignored, so sharing a Razorpay account with another site is safe. Test card numbers and UPI IDs are in Razorpay's test integration docs.
+
+## Policies
+
+The Privacy Policy, Terms of Use and Refund Policy are plain text in `apps/web/src/content/en/` and `content/hi/`: `privacy.ts`, `terms.ts` and `refunds.ts`. Change both languages together and update the date at the top of each file. Have them reviewed before relying on them legally.
 
 ## Application emails
 
@@ -168,6 +180,7 @@ A setup that fits the free and low tiers: the website on **Vercel**, the API and
    | `COOKIE_SAMESITE` | `lax` if the website and API share a domain (`hawkorbit.org` and `api.hawkorbit.org`), otherwise `none` |
    | `MEDIA_STORAGE` | `s3` |
    | `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_PUBLIC_URL` | From step 1 |
+   | `SITE_URL` | `https://hawkorbit.org`, the website's address. Receipts and password reset links are built from it. |
    | `BREVO_API_KEY`, `MAIL_FROM`, `APPLICATIONS_EMAIL` | See [Application emails](#application-emails) |
 
    The API refuses to start with unsafe settings, such as the default `SECRET_KEY` in production, and says which one to fix.
@@ -176,6 +189,10 @@ A setup that fits the free and low tiers: the website on **Vercel**, the API and
 ### 3. Website: Vercel
 
 Import the repo with **root directory `apps/web`** and set `NEXT_PUBLIC_API_URL` to the API's address and `NEXT_PUBLIC_SITE_URL` to the website's address.
+
+### Wrong admin passwords
+
+After 5 wrong passwords in a row for an email, sign-in for that email is blocked for 15 minutes, even with the right password. Admins who are already signed in are not affected. The count is kept in the API's memory, so restarting the API clears it, and each copy of the API counts separately if you ever run more than one.
 
 ### Admin sign-in across domains
 

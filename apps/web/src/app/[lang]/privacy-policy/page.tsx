@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
-import { Container } from "@/components/container";
-import { PageIntro } from "@/components/page-intro";
-import { contentFor, type PolicyBlock } from "@/content";
-import { localizePath } from "@/i18n/config";
+import { PolicyPage } from "@/components/policy-page";
+import { contentFor } from "@/content";
 import { getLocale } from "@/i18n/server";
 import { pageMetadata } from "@/lib/seo";
 
@@ -14,157 +11,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page() {
-  const locale = await getLocale();
-  const { privacyEffectiveFrom, privacyLastUpdated, privacySections, privacySummary, site, ui } = contentFor(locale);
-  const t = ui.privacyPage;
+  const { privacyEffectiveFrom, privacyLastUpdated, privacySections, privacySummary, ui } = contentFor(await getLocale());
   return (
-    <>
-      <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
-      <section>
-        <Container className="grid gap-12 py-14 lg:grid-cols-[16rem_1fr] lg:py-16">
-          <nav aria-label={t.onThisPage} className="lg:sticky lg:top-28 lg:self-start">
-            <p className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{t.onThisPage}</p>
-            <ol className="mt-4 grid gap-1 border-l border-navy-900/10">
-              {privacySections.map((section, index) => (
-                <li key={section.id}>
-                  <a
-                    href={`#${section.id}`}
-                    className="-ml-px flex gap-2 border-l-2 border-transparent py-1.5 pl-4 text-sm text-ink-muted transition-colors hover:border-sky-500 hover:text-navy-900"
-                  >
-                    <span className="text-sky-600 tabular-nums">{sectionNumber(index)}</span>
-                    {section.title}
-                  </a>
-                </li>
-              ))}
-              <li>
-                <a
-                  href="#contact"
-                  className="-ml-px flex gap-2 border-l-2 border-transparent py-1.5 pl-4 text-sm text-ink-muted transition-colors hover:border-sky-500 hover:text-navy-900"
-                >
-                  <span className="text-sky-600 tabular-nums">{sectionNumber(privacySections.length)}</span>
-                  {t.contactTitle}
-                </a>
-              </li>
-            </ol>
-          </nav>
-
-          <div className="max-w-3xl">
-            <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm text-ink-muted">
-              <div className="flex gap-2">
-                <dt className="font-semibold text-navy-900">{t.effectiveFrom}</dt>
-                <dd>{privacyEffectiveFrom}</dd>
-              </div>
-              <div className="flex gap-2">
-                <dt className="font-semibold text-navy-900">{t.lastUpdated}</dt>
-                <dd>{privacyLastUpdated}</dd>
-              </div>
-            </dl>
-
-            <aside aria-labelledby="privacy-summary" className="mt-6 mb-2 rounded-2xl border border-sky-100 bg-sky-50 p-8 shadow-card">
-              <h2 id="privacy-summary" className="font-display text-xl font-extrabold text-navy-900">
-                {t.summaryTitle}
-              </h2>
-              <ul className="mt-4 grid gap-3">
-                {privacySummary.map((point) => (
-                  <li key={point} className="flex gap-3 leading-relaxed text-ink">
-                    <svg aria-hidden="true" viewBox="0 0 20 20" className="mt-1 size-4 shrink-0 text-sky-600" fill="none" stroke="currentColor" strokeWidth="2.5">
-                      <path d="m4 10.5 4 4 8-9" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    <span>{point}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-5 text-sm text-ink-muted">
-                {t.summaryNote}
-              </p>
-            </aside>
-
-            {privacySections.map((section, index) => (
-              <section key={section.id} id={section.id} className="scroll-mt-28 border-b border-navy-900/10 py-10 first:pt-0">
-                <h2 className="flex items-baseline gap-3 font-display text-2xl font-extrabold text-navy-900">
-                  <span className="text-base font-bold text-sky-600 tabular-nums">{sectionNumber(index)}</span>
-                  {section.title}
-                </h2>
-                <PolicyBody block={section} />
-                {section.subsections?.map((subsection) => (
-                  <div key={subsection.title} className="mt-8">
-                    <h3 className="font-display text-lg font-bold text-navy-900">{subsection.title}</h3>
-                    <PolicyBody block={subsection} />
-                  </div>
-                ))}
-              </section>
-            ))}
-
-            <section id="contact" className="mt-10 scroll-mt-28 rounded-2xl bg-sky-50 p-8 shadow-card">
-              <h2 className="flex items-baseline gap-3 font-display text-2xl font-extrabold text-navy-900">
-                <span className="text-base font-bold text-sky-600 tabular-nums">{sectionNumber(privacySections.length)}</span>
-                {t.contactTitle}
-              </h2>
-              <p className="mt-4 text-lg leading-relaxed text-ink-muted">
-                {t.contactIntro}
-              </p>
-              <p className="mt-4 text-lg leading-relaxed text-ink-muted">
-                {t.contactOfficer}
-              </p>
-              <dl className="mt-6 grid gap-4 sm:grid-cols-2">
-                {site.email ? (
-                  <div className="rounded-xl bg-paper p-5 shadow-input">
-                    <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{t.email}</dt>
-                    <dd className="mt-1">
-                      <a href={`mailto:${site.email}`} className="font-semibold text-navy-900 underline decoration-sky-500 underline-offset-4 hover:text-sky-600 break-all">
-                        {site.email}
-                      </a>
-                    </dd>
-                  </div>
-                ) : null}
-                {site.phone ? (
-                  <div className="rounded-xl bg-paper p-5 shadow-input">
-                    <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{t.phone}</dt>
-                    <dd className="mt-1">
-                      <a href={site.phoneHref} className="font-semibold text-navy-900 underline decoration-sky-500 underline-offset-4 hover:text-sky-600">
-                        {site.phone}
-                      </a>
-                    </dd>
-                  </div>
-                ) : null}
-              </dl>
-              <p className="mt-6 text-lg leading-relaxed text-ink-muted">
-                {t.contactPageBefore}{" "}
-                <Link href={localizePath(locale, "/contact")} className="font-semibold text-navy-900 underline decoration-sky-500 underline-offset-4 hover:text-sky-600">
-                  {t.contactPageLink}
-                </Link>
-                {t.contactPageAfter}
-              </p>
-            </section>
-          </div>
-        </Container>
-      </section>
-    </>
-  );
-}
-
-function sectionNumber(index: number) {
-  return String(index + 1).padStart(2, "0");
-}
-
-function PolicyBody({ block }: { block: PolicyBlock }) {
-  return (
-    <>
-      {block.paragraphs?.map((paragraph) => (
-        <p key={paragraph} className="mt-4 text-lg leading-relaxed text-ink-muted">
-          {paragraph}
-        </p>
-      ))}
-      {block.points ? (
-        <ul className="mt-4 grid gap-3">
-          {block.points.map((point) => (
-            <li key={point} className="flex gap-3 text-lg leading-relaxed text-ink-muted">
-              <span aria-hidden="true" className="mt-3 size-1.5 shrink-0 rounded-full bg-sky-500" />
-              <span>{point}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </>
+    <PolicyPage
+      path="/privacy-policy"
+      text={ui.privacyPage}
+      effectiveFrom={privacyEffectiveFrom}
+      lastUpdated={privacyLastUpdated}
+      summary={privacySummary}
+      sections={privacySections}
+    />
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import type { Locale } from "@/i18n/config";
+
 import type { Checkout, Certificate, EnrollmentStatus, LearnCourse, MyCourse, Payment, PaymentCheck, Student } from "./api";
 import { request } from "./admin-api";
 
@@ -17,6 +19,10 @@ export const studentApi = {
   signUp: (name: string, email: string, password: string) =>
     request<Student>("/students/signup", json({ name, email, password })),
   signIn: (email: string, password: string) => request<Student>("/students/login", json({ email, password })),
+  forgotPassword: (email: string, language: Locale) =>
+    request<null>("/students/forgot-password", json({ email, language })),
+  resetPassword: (token: string, password: string) =>
+    request<Student>("/students/reset-password", json({ token, password })),
   signOut: () => request<void>("/students/logout", { method: "POST" }),
 
   myCourses: () => request<MyCourse[]>("/learn/courses"),

@@ -12,6 +12,7 @@ import { ApiError } from "@/lib/admin-api";
 import { formatPrice, formatTimestamp, mediaUrl, type Certificate, type MyCourse, type Payment, type Student } from "@/lib/api";
 import { studentApi } from "@/lib/student-api";
 
+import { ForgotPassword } from "./password-reset";
 import type { CourseText } from "./types";
 
 /** Only paths on this site, so the sign-in page can't send people elsewhere. */
@@ -19,29 +20,44 @@ function safeNext(value: string | null): string | null {
   return value && value.startsWith("/") && !value.startsWith("//") ? value : null;
 }
 
-function AuthForms({ locale, t, onSignedIn }: { locale: Locale; t: CourseText; onSignedIn: (student: Student) => void }) {
-  const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
+function AuthForms({
+  locale,
+  t,
+  startWithForgot,
+  onSignedIn,
+}: {
+  locale: Locale;
+  t: CourseText;
+  startWithForgot: boolean;
+  onSignedIn: (student: Student) => void;
+}) {
+  const [mode, setMode] = useState<"sign-in" | "sign-up" | "forgot">(startWithForgot ? "forgot" : "sign-in");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const a = t.account;
   const signingUp = mode === "sign-up";
+  // Kept between the forms, so nobody has to type their email twice.
+  const [email, setEmail] = useState("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const email = String(form.get("email") ?? "").trim();
     const password = String(form.get("password") ?? "");
     setBusy(true);
     setError(null);
     try {
       const student = signingUp
-        ? await studentApi.signUp(String(form.get("name") ?? "").trim(), email, password)
-        : await studentApi.signIn(email, password);
+        ? await studentApi.signUp(String(form.get("name") ?? "").trim(), email.trim(), password)
+        : await studentApi.signIn(email.trim(), password);
       onSignedIn(student);
     } catch (err) {
       setError(err instanceof ApiError && err.status !== 0 ? err.message : t.errors.network);
       setBusy(false);
     }
+  }
+
+  if (mode === "forgot") {
+    return <ForgotPassword locale={locale} t={t} email={email} onEmail={setEmail} onBack={() => setMode("sign-in")} />;
   }
 
   return (
@@ -58,7 +74,7 @@ function AuthForms({ locale, t, onSignedIn }: { locale: Locale; t: CourseText; o
           </Field>
         ) : null}
         <Field id="student-email" label={a.email}>
-          <input id="student-email" name="email" type="email" required autoComplete="email" className={inputClass} />
+          <input id="student-email" name="email" type="email" required autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} className={inputClass} />
         </Field>
         <Field id="student-password" label={a.password}>
           <input
@@ -75,7 +91,18 @@ function AuthForms({ locale, t, onSignedIn }: { locale: Locale; t: CourseText; o
             <p id="student-password-hint" className="text-sm text-ink-muted">
               {a.passwordHint}
             </p>
-          ) : null}
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setMode("forgot");
+                setError(null);
+              }}
+              className="min-h-11 justify-self-start text-sm font-semibold text-sky-600 hover:text-navy-900"
+            >
+              {a.forgot}
+            </button>
+          )}
         </Field>
         {error ? (
           <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -88,6 +115,10 @@ function AuthForms({ locale, t, onSignedIn }: { locale: Locale; t: CourseText; o
         {signingUp ? (
           <p className="text-sm text-ink-muted">
             {a.privacyBefore}{" "}
+            <Link href={localizePath(locale, "/terms")} className="font-semibold text-sky-600 hover:text-navy-900">
+              {a.termsLink}
+            </Link>{" "}
+            {a.privacyBetween}{" "}
             <Link href={localizePath(locale, "/privacy-policy")} className="font-semibold text-sky-600 hover:text-navy-900">
               {a.privacyLink}
             </Link>
@@ -281,7 +312,8 @@ function Dashboard({ student, locale, t, onSignedOut }: { student: Student; loca
 /** Sign in or sign up, then the student's courses and certificates. */
 export function AccountView({ locale, t }: { locale: Locale; t: CourseText }) {
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
+  const params = useSearchParams();
+  const next = safeNext(params.get("next"));
   const [student, setStudent] = useState<Student | null | undefined>(undefined);
 
   useEffect(() => {
@@ -297,6 +329,7 @@ export function AccountView({ locale, t }: { locale: Locale; t: CourseText }) {
       <AuthForms
         locale={locale}
         t={t}
+        startWithForgot={params.has("forgot")}
         onSignedIn={(signedIn) => {
           if (next) router.push(localizePath(locale, next));
           else setStudent(signedIn);

@@ -7,7 +7,7 @@
  * whenever it changes.
  */
 
-export const privacyLastUpdated: string = "21 December 2026";
+export const privacyLastUpdated: string = "22 December 2026";
 export const privacyEffectiveFrom: string = "21 December 2026";
 
 export type PolicyBlock = {
@@ -27,8 +27,8 @@ export type PolicySection = PolicyBlock & {
 
 /** The short version shown in a card above the full policy. */
 export const privacySummary: string[] = [
-  "We only collect what you choose to send us through our forms, plus a count of page views that does not identify you.",
-  "We use it to reply to you and run our programmes, and for nothing else.",
+  "We collect what you choose to give us through our forms, your student account and your course purchases, plus a count of page views that does not identify you.",
+  "We use it to reply to you, run our programmes and give you your courses. Razorpay takes the payments: we never see your card, UPI or bank details.",
   "We never sell, rent or trade your information, and we do not use advertising or tracking cookies.",
   "You can ask us at any time to see, correct or delete your information.",
 ];
@@ -59,7 +59,7 @@ export const privacySections: PolicySection[] = [
     id: "scope",
     title: "Scope and definitions",
     paragraphs: [
-      "This policy applies to personal data we handle through this website, including the Get Involved application forms and the Contact form, and through the emails, phone calls and messages that follow from them. It also applies to photographs from our sessions that we publish on this website.",
+      "This policy applies to personal data we handle through this website, including the Get Involved application forms, the Contact form, student accounts, online courses and course payments, and through the emails, phone calls and messages that follow from them. It also applies to photographs from our sessions that we publish on this website.",
       "It does not cover other websites, apps or services that we link to, such as social media platforms, even if they show our name or logo. Those services decide for themselves how they handle your data and have their own privacy policies.",
       "Some words in this policy have a specific meaning, taken from India's data protection law. We explain them here so the rest of the policy is easy to follow:",
     ],
@@ -77,7 +77,7 @@ export const privacySections: PolicySection[] = [
     title: "Information we collect",
     paragraphs: [
       "We collect as little personal data as we can. Most of what we hold is information you choose to send us through a form or a message. A small amount of technical information is collected automatically when you visit the website, and we explain exactly what that is below, so there are no surprises.",
-      "You never have to create an account to use this website, and you can read every page without telling us who you are.",
+      "You can read the public pages, browse our courses and watch free previews without an account and without telling us who you are. You need a free student account only to join or buy a course.",
     ],
     subsections: [
       {
@@ -90,8 +90,19 @@ export const privacySections: PolicySection[] = [
           "Volunteer applications: your name, email address, optional phone number, your city or town, how you would like to help and when you are free.",
           "Mentor applications: your name, email address, optional phone number, your field or profession, your years of experience, how you would like to mentor, and an optional LinkedIn or portfolio link.",
           "Partner applications: your name, email address, optional phone number, your organisation's name, your role, the type of organisation, an optional website, and how you would like to work with us.",
+          "Student accounts: your name, your email address and a password. We store the password only as a one-way hash, so nobody, including our team, can read it.",
           "Contact form messages: your name, email address, optional phone number, the topic you choose and your message.",
           "Direct contact: anything you send us by email, phone, WhatsApp or social media, such as your name, contact details and what you write.",
+        ],
+      },
+      {
+        title: "Your courses, certificates and payments",
+        paragraphs: ["When you use a student account, we also keep a record of what you do with it:"],
+        points: [
+          "Courses: which courses you joined and when, which lectures you marked as watched, when you finished, and when your access ends.",
+          "Certificates: your name, the course title, the date and a certificate ID. Anyone who has the ID or the link can open the certificate and see these details, so that an employer or a college can check it is genuine. Share it only with people you want to see it.",
+          "Payments: the course, the amount, the date, whether it was paid, failed or refunded, the type of payment method (such as UPI or card), Razorpay's reference numbers and your receipt.",
+          "Card numbers, UPI PINs and bank passwords: you enter these with Razorpay, our payment provider, and never with us. We do not receive or store them.",
         ],
       },
       {
@@ -99,6 +110,7 @@ export const privacySections: PolicySection[] = [
         points: [
           "Your name, so we know who we are talking to and can address you properly.",
           "Your email address and phone number, so we can reply to you. We only use your phone number if you give it, and only to contact you about your application or message.",
+          "Your name and email address on a student account, so you can sign in, get receipts and reset your password, and so your certificates carry the right name.",
           "Your age and city, so we can place you in a programme that suits you, and so we know when we need a parent's or guardian's consent.",
           "Your learning goals, experience, skills and availability, so we can match learners with the right sessions, and volunteers and mentors with the right learners.",
           "Organisation details, so we understand a partner's work and how we can help each other.",
@@ -111,14 +123,14 @@ export const privacySections: PolicySection[] = [
         ],
         points: [
           "Page views: for each page you open, we store the page's address (for example, /about), the time, and a short code made from your IP address and browser details mixed with a secret value that changes every day. This lets us count how many different people visited on a given day without using a cookie. The code cannot be turned back into your IP address, and because it changes daily, it cannot be used to follow you from one day to the next. Pages in our private admin area are never counted, and neither are search engine robots.",
-          "Spam protection: when you send a form, we hold your IP address in the server's memory for ten minutes so we can limit how many forms one connection can send in a short time. It is never written to our database, and it disappears automatically.",
+          "Spam protection: when you send a form, sign in, create an account or ask for a new password, we hold your IP address in the server's memory for ten minutes so we can limit how often one connection can do this in a short time. It is never written to our database, and it disappears automatically.",
           "Server logs: our hosting provider keeps standard technical logs, such as IP addresses, browser type, the date and time and the pages requested. These are used only to keep the website secure, find and fix errors, and stop attacks.",
         ],
       },
       {
         title: "Information we do not collect",
         paragraphs: [
-          "We do not ask for sensitive information such as Aadhaar or other government ID numbers, bank or payment details, health information, religion, caste or political views. Please do not include this kind of information in your forms or messages. If you send it to us by mistake, tell us and we will delete it.",
+          "We do not ask for sensitive information such as Aadhaar or other government ID numbers, card or bank account details, health information, religion, caste or political views. Please do not include this kind of information in your forms or messages. If you send it to us by mistake, tell us and we will delete it.",
           "We do not buy personal data from other organisations, and we do not combine what you send us with information about you from other sources.",
         ],
       },
@@ -143,9 +155,18 @@ export const privacySections: PolicySection[] = [
         ],
       },
       {
+        title: "To give you your courses",
+        points: [
+          "To create your account, keep you signed in, and let you choose a new password if you forget yours.",
+          "To open the courses you joined or bought, save your progress and show when your access ends.",
+          "To take and confirm payments, send receipts, handle renewals and refunds, and answer questions about them.",
+          "To issue your certificates and let others check that they are genuine.",
+        ],
+      },
+      {
         title: "To keep the website safe and improve it",
         points: [
-          "To protect our forms from spam, automated abuse and misuse.",
+          "To protect our forms and accounts from spam, password guessing, automated abuse and misuse.",
           "To understand, through page-view counts that do not identify you, which pages are useful and which need improving.",
           "To find and fix technical problems, and to keep the website secure.",
         ],
@@ -154,6 +175,7 @@ export const privacySections: PolicySection[] = [
         title: "To meet our legal obligations",
         points: [
           "To comply with the law, and with lawful requests from courts, regulators and government authorities.",
+          "To keep the payment records that tax and accounting law requires.",
           "To respond to your requests to exercise your data rights, and to keep a record that we did so.",
           "To protect our rights and the safety of our learners, volunteers and team.",
         ],
@@ -174,13 +196,20 @@ export const privacySections: PolicySection[] = [
     title: "Cookies and similar technologies",
     paragraphs: [
       "Cookies are small text files that a website stores in your browser. Many websites use them to remember you between visits, measure their audience or show you advertising. Similar technologies include tracking pixels, local storage and device fingerprinting.",
-      "The public pages of this website do not set any advertising, analytics or tracking cookies. We do not use third-party trackers, social media pixels, advertising networks or fingerprinting, and we do not show a cookie banner because there is nothing to ask your permission for.",
+      "The public pages of this website do not set any advertising, analytics or tracking cookies. We do not use social media pixels, advertising networks or fingerprinting. The only cookies we set are the sign-in cookies described below, which signing in cannot work without, so we do not show a cookie banner.",
     ],
     subsections: [
       {
-        title: "The one cookie we use",
+        title: "The sign-in cookies we use",
         paragraphs: [
-          "Members of our team who sign in to the private admin area receive a strictly necessary sign-in cookie. It keeps them signed in securely while they manage the website, and it is removed when they sign out or expires automatically after a set number of hours. Visitors to the public website never receive this cookie.",
+          "If you sign in to a student account, we set one strictly necessary cookie that keeps you signed in. It is removed when you sign out, or expires automatically after 30 days. If you do not sign in, you do not receive it.",
+          "Members of our team who sign in to the private admin area receive a strictly necessary sign-in cookie. It keeps them signed in securely while they manage the website, and it is removed when they sign out or expires automatically after a set number of hours. Visitors and students never receive this cookie.",
+        ],
+      },
+      {
+        title: "Cookies from payment and video services",
+        paragraphs: [
+          "When you pay for a course, Razorpay's payment window opens on our page. Some lectures and previews play from YouTube, Vimeo or Google Drive. These services load only when you start a payment or open such a video. They can then see technical details such as your IP address, and may set their own cookies under their own privacy policies.",
         ],
       },
       {
@@ -192,7 +221,7 @@ export const privacySections: PolicySection[] = [
       {
         title: "Controlling cookies in your browser",
         paragraphs: [
-          "Most browsers let you see, block and delete cookies in their settings. Because the public website does not rely on cookies, blocking them will not stop you from reading any page or sending us a form.",
+          "Most browsers let you see, block and delete cookies in their settings. Blocking them will not stop you from reading our public pages or sending us a form, but you need them to sign in to a student account.",
         ],
       },
     ],
@@ -202,18 +231,19 @@ export const privacySections: PolicySection[] = [
     title: "Who we share it with",
     paragraphs: [
       "We do not sell, rent or trade personal data, and we never will. We share it only when it is needed to run the website and our programmes, or when the law requires it.",
-      "Inside Hawk Orbit, only the team members who handle applications and messages can see what you send, and only as much as they need for their role. Volunteers and mentors you work with in a programme may learn your name and what you are learning, but they do not get access to your application or contact details unless you agree.",
+      "Inside Hawk Orbit, only the team members who handle applications, messages, courses and payments can see your information, and only as much as they need for their role. Volunteers and mentors you work with in a programme may learn your name and what you are learning, but they do not get access to your application or contact details unless you agree.",
     ],
     subsections: [
       {
         title: "Service providers who work for us",
         paragraphs: [
-          "Like most small organisations, we rely on a few trusted technology providers instead of running our own servers and email systems. They act as our Data Processors: they may handle personal data only on our instructions and for our purposes, they are bound by contract to keep it secure and confidential, and they may not use it for their own purposes.",
+          "Like most small organisations, we rely on a few trusted technology providers instead of running our own servers and email systems. They act as our Data Processors: they may handle personal data only on our instructions and for our purposes, they are bound by contract to keep it secure and confidential, and they may not use it for their own purposes. Razorpay is different in one way: as a payment company it also has legal duties of its own, so it handles payment details under its own privacy policy too.",
         ],
         points: [
-          "Website hosting and database provider: runs the website and stores applications, messages and page-view counts in a secure database.",
-          "File storage provider (Cloudflare R2): stores the photographs you see on the website. It does not receive form submissions.",
-          "Email delivery provider (Brevo): when someone sends a form, it delivers a notification with the form's contents to our team's inbox.",
+          "Website hosting and database provider: runs the website and stores applications, messages, student accounts, course and payment records and page-view counts in a secure database.",
+          "File storage provider (Cloudflare R2): stores the photographs you see on the website and the lecture videos we upload. It does not receive form submissions or account details.",
+          "Payment provider (Razorpay): takes course payments and makes refunds. We send it your name, your email address, the course and the amount. You give it your payment details directly.",
+          "Email delivery provider (Brevo): when someone sends a form, it delivers a notification with the form's contents to our team's inbox. It also delivers receipts and password reset links to students.",
           "Our team's email service: where those notifications are received and where we reply to you.",
         ],
       },
@@ -247,6 +277,9 @@ export const privacySections: PolicySection[] = [
     points: [
       "Applications: kept while you take part in our programmes, and for up to 12 months after your last programme ends, so we can follow up, answer questions and invite you to future opportunities. Applications that do not lead to taking part are deleted within 12 months.",
       "Contact form messages and emails: kept for up to 12 months after our last reply, so we have the context if you write to us again. If a message becomes part of an application or a partnership, it is kept for as long as that application or partnership.",
+      "Student accounts: your account, course progress and certificates are kept for as long as you have the account, so you can come back to your courses and others can check your certificates. Write to us to have the account deleted.",
+      "Payment records: kept for as long as tax and accounting law requires, even if you delete your account.",
+      "Password reset links: work once and expire after one hour. We do not store them.",
       "Partner records: kept for as long as we work together, and for up to 12 months afterwards.",
       "Spam protection data: held in the server's memory for ten minutes and never saved.",
       "Page-view records: kept to compare visits over time. They contain no information that identifies you.",
@@ -271,8 +304,9 @@ export const privacySections: PolicySection[] = [
     ],
     points: [
       "Encryption in transit: every page and form on the website uses an encrypted connection (HTTPS), so what you type cannot be read on its way to us.",
-      "Restricted access: applications and messages are stored in a private database that only signed-in team members can reach, and each person has access only to what they need.",
-      "Secure sign-in: admin passwords are stored only as strong one-way hashes, never as plain text, and sign-in sessions use secure cookies that expire automatically.",
+      "Restricted access: applications, messages, student accounts and payment records are stored in a private database. Only signed-in team members can open them, apart from your own account, which you can see too, and each person has access only to what they need.",
+      "Secure sign-in: student and admin passwords are stored only as strong one-way hashes, never as plain text, and sign-in sessions use secure cookies that expire automatically. Repeated wrong passwords are blocked for a while.",
+      "Safe payments: you enter payment details in Razorpay's own payment window, and we check every payment with Razorpay before we open a course.",
       "Abuse protection: every form has spam protection and limits on how often it can be sent.",
       "Up-to-date software: we keep the website's software and its components up to date with security fixes.",
       "Careful providers: we only use service providers that keep data in secure, professionally managed data centres.",
@@ -281,7 +315,7 @@ export const privacySections: PolicySection[] = [
       {
         title: "How you can help",
         paragraphs: [
-          "Please only send us the information we ask for, and do not send sensitive documents by email unless we have asked for them. If you receive a message that claims to be from Hawk Orbit and asks for passwords, payments or ID documents, do not reply. Contact us using the details on this page instead.",
+          "Please only send us the information we ask for, and do not send sensitive documents by email unless we have asked for them. If you receive a message that claims to be from Hawk Orbit and asks for your password, card details, UPI PIN or ID documents, do not reply. We never ask for these. Contact us using the details on this page instead.",
         ],
       },
       {
@@ -340,7 +374,7 @@ export const privacySections: PolicySection[] = [
       {
         title: "Consent from a parent or guardian",
         paragraphs: [
-          "Before we use the personal data of a child, we need the consent of their parent or lawful guardian. If you are under 18, please ask your parent or guardian to read this policy and to fill in the application with you. When we reply to an application from someone under 18, we will contact the parent or guardian to confirm their consent and, where needed, check that they are who they say they are, before the child takes part.",
+          "Before we use the personal data of a child, we need the consent of their parent or lawful guardian. If you are under 18, please ask your parent or guardian to read this policy and to fill in the application, create the student account or buy the course with you. When we reply to an application from someone under 18, we will contact the parent or guardian to confirm their consent and, where needed, check that they are who they say they are, before the child takes part.",
           "If we learn that we have received a child's personal data without that consent, we will contact the parent or guardian, or delete the data.",
         ],
       },
