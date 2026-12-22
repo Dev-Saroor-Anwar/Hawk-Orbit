@@ -72,6 +72,9 @@ class Settings(BaseSettings):
     razorpay_key_id: str = ""
     razorpay_key_secret: str = ""
     razorpay_webhook_secret: str = ""
+    # The public website's address. Razorpay sends buyers who pay from in-app browsers
+    # (Instagram, Facebook) back here, and receipt emails link to it.
+    site_url: str = "http://localhost:3000"
 
     @field_validator("database_url")
     @classmethod
@@ -118,6 +121,13 @@ class Settings(BaseSettings):
     @property
     def payments_enabled(self) -> bool:
         return bool(self.razorpay_key_id and self.razorpay_key_secret)
+
+    @property
+    def payments_mode(self) -> str:
+        """ "test", "live", or "off" when Razorpay keys aren't set."""
+        if not self.payments_enabled:
+            return "off"
+        return "test" if self.razorpay_key_id.startswith("rzp_test_") else "live"
 
     @property
     def is_production(self) -> bool:

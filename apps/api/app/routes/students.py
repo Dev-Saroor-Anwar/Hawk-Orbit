@@ -4,17 +4,14 @@ from app.config import get_settings
 from app.dependencies import CurrentStudent, SessionDep
 from app.schemas.course import (
     CertificateOut,
-    CheckoutOut,
     EnrollmentStatusOut,
     LearnCourseOut,
     MyCourseOut,
-    PaymentConfirmation,
     StudentLogin,
     StudentOut,
     StudentSignup,
 )
 from app.services import learning as learning_service
-from app.services import payments as payment_service
 
 router = APIRouter(prefix="/students", tags=["students"])
 learn_router = APIRouter(prefix="/learn", tags=["learning"])
@@ -113,18 +110,3 @@ async def complete_lesson(
 ) -> LearnCourseOut:
     """Mark a lesson as watched. Finishing the last lesson issues the certificate."""
     return await learning_service.complete_lesson(session, student, slug, lesson_id)
-
-
-@learn_router.post("/courses/{slug}/checkout", response_model=CheckoutOut)
-async def start_checkout(slug: str, student: CurrentStudent, session: SessionDep) -> CheckoutOut:
-    """Create a Razorpay order for a paid course, to open Razorpay Checkout with."""
-    return await payment_service.start_checkout(session, student, slug)
-
-
-@learn_router.post("/courses/{slug}/payment", response_model=LearnCourseOut)
-async def confirm_payment(
-    slug: str, body: PaymentConfirmation, student: CurrentStudent, session: SessionDep
-) -> LearnCourseOut:
-    """Check what Razorpay Checkout returned and enrol the student."""
-    await payment_service.confirm_payment(session, student, slug, body)
-    return await learning_service.learn_course(session, student, slug)

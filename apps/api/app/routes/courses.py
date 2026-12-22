@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Form, Header, Request, UploadFile, status
+from fastapi import APIRouter, Body, Form, UploadFile, status
 
 from app.constants import (
     CATEGORY_NAME_MAX_LENGTH,
@@ -24,16 +24,14 @@ from app.schemas.course import (
     CourseInput,
     CourseOut,
     CourseStudentOut,
+    GrantAccessRequest,
     LessonInput,
-    PaymentOut,
 )
 from app.services import courses as course_service
 from app.services import learning as learning_service
-from app.services import payments as payment_service
 
 public_router = APIRouter(tags=["courses"])
 admin_router = APIRouter(prefix="/admin/courses", tags=["admin: courses"])
-payments_admin_router = APIRouter(prefix="/admin/payments", tags=["admin: courses"])
 
 BoolField = Annotated[bool, Form()]
 IntField = Annotated[int, Form()]
@@ -65,23 +63,6 @@ async def get_public_course(slug: str, session: SessionDep) -> CourseDetailOut:
 async def verify_certificate(code: str, session: SessionDep) -> CertificateOut:
     """Look up a certificate by the code printed on it, so anyone can check it is real."""
     return await learning_service.public_certificate(session, code)
-
-
-@public_router.post("/payments/razorpay/webhook", status_code=status.HTTP_204_NO_CONTENT)
-async def razorpay_webhook(
-    request: Request,
-    session: SessionDep,
-    x_razorpay_signature: Annotated[str | None, Header()] = None,
-) -> None:
-    """Razorpay calls this when a payment is captured. Set its address and secret in the
-    Razorpay dashboard under Webhooks, with the ``payment.captured`` event."""
-    await payment_service.handle_webhook(session, await request.body(), x_razorpay_signature)
-
-
-@payments_admin_router.get("", response_model=list[PaymentOut])
-async def list_payments(session: SessionDep, _: CurrentAdmin) -> list[PaymentOut]:
-    """Course payments, newest first."""
-    return await payment_service.list_payments(session)
 
 
 # Admin: categories
@@ -253,6 +234,22 @@ async def list_course_students(
     course_id: int, session: SessionDep, _: CurrentAdmin
 ) -> list[CourseStudentOut]:
     return await learning_service.course_students(session, course_id)
+
+
+@admin_router.post("/{course_id}/students", response_model=list[CourseStudentOut])
+async def grant_access(
+    course_id: int, body: GrantAccessRequest, session: SessionDep, _: CurrentAdmin
+) -> list[CourseStudentOut]:
+    """Give a student access by hand, for example after a cash or bank payment."""
+    return await learning_service.grant_access(session, course_id, str(body.email))
+
+
+@admin_router.delete("/{course_id}/students/{student_id}", response_model=list[CourseStudentOut])
+async def revoke_access(
+    course_id: int, student_id: int, session: SessionDep, _: CurrentAdmin
+) -> list[CourseStudentOut]:
+    """Take a student out of the course. Their certificate, if any, stays valid."""
+    return await learning_service.revoke_access(session, course_id, student_id)
 
 
 # Admin: lessons

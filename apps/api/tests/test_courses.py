@@ -1,13 +1,8 @@
-import hashlib
-import hmac
-import json
-
 import pytest
 from fastapi.testclient import TestClient
 
 from app.config import get_settings
 from app.services import learning as learning_service
-from app.services import payments as payment_service
 from app.services.video import parse_video_url
 
 STUDENT = {"name": "Asha Verma", "email": "asha@example.com", "password": "a-long-password"}
@@ -265,90 +260,6 @@ def test_paid_course_cannot_be_joined_for_free(admin_client: TestClient) -> None
     assert admin_client.post(f"/learn/courses/{course['slug']}/enroll").status_code == 402
     # Without Razorpay keys, checkout is unavailable.
     assert admin_client.post(f"/learn/courses/{course['slug']}/checkout").status_code == 503
-
-
-@pytest.fixture
-def razorpay(monkeypatch: pytest.MonkeyPatch):
-    settings = get_settings()
-    monkeypatch.setattr(settings, "razorpay_key_id", "rzp_test_key")
-    monkeypatch.setattr(settings, "razorpay_key_secret", "test_secret")
-    monkeypatch.setattr(settings, "razorpay_webhook_secret", "hook_secret")
-    orders: list[dict] = []
-
-    def fake_order(amount_paise: int, receipt: str, notes: dict) -> str:
-        orders.append({"amount": amount_paise, "receipt": receipt})
-        return f"order_{len(orders)}"
-
-    monkeypatch.setattr(payment_service, "create_razorpay_order", fake_order)
-    return orders
-
-
-def _sign(secret: str, message: str) -> str:
-    return hmac.new(secret.encode(), message.encode(), hashlib.sha256).hexdigest()
-
-
-def test_buying_a_course_with_razorpay(admin_client: TestClient, razorpay: list) -> None:
-    course = create_course(admin_client, price_inr=499)
-    slug = course["slug"]
-    assert admin_client.get(f"/courses/{slug}").json()["payments_enabled"] is True
-    assert admin_client.post(f"/learn/courses/{slug}/checkout").status_code == 401
-    sign_up(admin_client)
-
-    checkout = admin_client.post(f"/learn/courses/{slug}/checkout").json()
-    assert checkout["amount_paise"] == 49900 and checkout["key_id"] == "rzp_test_key"
-    assert razorpay[0]["amount"] == 49900
-
-    forged = admin_client.post(
-        f"/learn/courses/{slug}/payment",
-        json={
-            "razorpay_order_id": checkout["order_id"],
-            "razorpay_payment_id": "pay_1",
-            "razorpay_signature": "0" * 64,
-        },
-    )
-    assert forged.status_code == 400
-    assert admin_client.get(f"/learn/courses/{slug}").status_code == 403
-
-    paid = admin_client.post(
-        f"/learn/courses/{slug}/payment",
-        json={
-            "razorpay_order_id": checkout["order_id"],
-            "razorpay_payment_id": "pay_1",
-            "razorpay_signature": _sign("test_secret", f"{checkout['order_id']}|pay_1"),
-        },
-    )
-    assert paid.status_code == 200, paid.text
-    assert paid.json()["progress"]["lessons_done"] == 0
-    assert admin_client.post(f"/learn/courses/{slug}/checkout").status_code == 409
-
-    payments = admin_client.get("/admin/payments").json()
-    assert payments[0]["status"] == "paid" and payments[0]["amount_inr"] == 499
-
-
-def test_razorpay_webhook_enrols_the_buyer(admin_client: TestClient, razorpay: list) -> None:
-    course = create_course(admin_client, price_inr=299)
-    sign_up(admin_client)
-    checkout = admin_client.post(f"/learn/courses/{course['slug']}/checkout").json()
-
-    body = json.dumps(
-        {
-            "event": "payment.captured",
-            "payload": {"payment": {"entity": {"id": "pay_9", "order_id": checkout["order_id"]}}},
-        }
-    )
-    bad = admin_client.post(
-        "/payments/razorpay/webhook",
-        content=body,
-        headers={"X-Razorpay-Signature": "bad"},
-    )
-    assert bad.status_code == 400
-    good = admin_client.post(
-        "/payments/razorpay/webhook",
-        content=body,
-        headers={"X-Razorpay-Signature": _sign("hook_secret", body)},
-    )
-    assert good.status_code == 204
-    assert admin_client.get(f"/learn/courses/{course['slug']}").status_code == 200
 
 
 def test_course_cover_image(admin_client: TestClient) -> None:

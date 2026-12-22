@@ -203,15 +203,52 @@ class PaymentConfirmation(BaseModel):
 
 
 class PaymentOut(BaseModel):
-    """A payment, for the admin panel."""
+    """A payment, for the admin panel and the buyer's receipts."""
 
     id: int
+    receipt_number: str
     student_name: str
     student_email: str
     course_title: str
+    course_slug: str | None
     amount_inr: float
-    status: str
+    status: Literal["created", "paid", "failed", "refunded"]
+    method: str | None
+    failure_reason: str | None
     razorpay_order_id: str
     razorpay_payment_id: str | None
     created_at: datetime
     paid_at: datetime | None
+    refunded_at: datetime | None
+
+
+class PaymentSettingsOut(BaseModel):
+    """Whether online payment is set up, for the admin panel."""
+
+    mode: Literal["off", "test", "live"]
+    webhook_configured: bool
+    key_id_hint: str | None
+
+
+class PaymentSummaryOut(BaseModel):
+    received_inr: float
+    refunded_inr: float
+    paid_count: int
+    refunded_count: int
+
+
+class RefundRequest(BaseModel):
+    # Also take the student out of the course. Their certificate, if any, stays valid.
+    remove_access: bool = True
+
+
+class GrantAccessRequest(BaseModel):
+    email: EmailStr
+
+
+class PaymentCheckOut(BaseModel):
+    """The result of asking Razorpay about a student's open orders for a course."""
+
+    enrolled: bool
+    status: Literal["none", "pending", "paid", "failed"]
+    failure_reason: str | None = None

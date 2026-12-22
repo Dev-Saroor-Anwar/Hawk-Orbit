@@ -358,3 +358,31 @@ async def course_students(session: AsyncSession, course_id: int) -> list[CourseS
         )
         for enrollment in enrollments
     ]
+
+
+async def grant_access(session: AsyncSession, course_id: int, email: str) -> list[CourseStudentOut]:
+    """Enrol a student by hand, for example someone who paid in cash or by bank transfer.
+    They need an account on the website first."""
+    course = await get_course_or_404(session, course_id)
+    student = await _student_by_email(session, email)
+    if student is None:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            "No student account uses this email. Ask them to sign up on the website first.",
+        )
+    if await _get_enrollment(session, student.id, course.id) is None:
+        session.add(Enrollment(student_id=student.id, course_id=course.id))
+        await session.commit()
+    return await course_students(session, course.id)
+
+
+async def revoke_access(
+    session: AsyncSession, course_id: int, student_id: int
+) -> list[CourseStudentOut]:
+    """Take a student out of a course. Their certificate, if any, stays valid."""
+    enrollment = await _get_enrollment(session, student_id, course_id)
+    if enrollment is None:
+        raise not_found("Enrolment")
+    await session.delete(enrollment)
+    await session.commit()
+    return await course_students(session, course_id)
