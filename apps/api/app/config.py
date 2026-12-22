@@ -80,7 +80,7 @@ class Settings(BaseSettings):
     razorpay_key_secret: str = ""
     razorpay_webhook_secret: str = ""
     # The public website's address. Razorpay sends buyers who pay from in-app browsers
-    # (Instagram, Facebook) back here, and receipt emails link to it.
+    # (Instagram, Facebook) back here, and receipt and password reset emails link to it.
     site_url: str = "http://localhost:3000"
 
     @field_validator("database_url")
@@ -120,6 +120,10 @@ class Settings(BaseSettings):
     @property
     def video_uploads_enabled(self) -> bool:
         return self.media_storage == "local" or bool(self.s3_private_bucket)
+
+    @property
+    def can_send_email(self) -> bool:
+        return bool((self.brevo_api_key or self.smtp_host) and self.sender_email)
 
     @property
     def email_enabled(self) -> bool:

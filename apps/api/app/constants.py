@@ -3,6 +3,9 @@
 # Admin sessions
 JWT_ALGORITHM = "HS256"
 MIN_PASSWORD_LENGTH = 10
+# After this many wrong passwords in a row, sign-in for that email stops for a while.
+ADMIN_LOGIN_MAX_FAILURES = 5
+ADMIN_LOGIN_LOCK_SECONDS = 15 * 60
 
 # Field lengths, kept in step with the database columns
 EMAIL_MAX_LENGTH = 255
@@ -108,6 +111,10 @@ CERTIFICATE_CODE_PREFIX = "HO"
 # Each visitor may try to sign in or sign up this many times per window.
 STUDENT_AUTH_RATE_LIMIT = 10
 STUDENT_AUTH_RATE_WINDOW_SECONDS = 600
+# "Forgot password" links: how long one works, and how many one account can be sent an hour.
+PASSWORD_RESET_TOKEN_TYPE = "password-reset"
+PASSWORD_RESET_MINUTES = 60
+PASSWORD_RESET_EMAILS_PER_HOUR = 3
 
 # Database constraint names, so Alembic migrations get predictable names
 DB_NAMING_CONVENTION = {

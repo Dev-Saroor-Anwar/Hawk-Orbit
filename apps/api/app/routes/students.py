@@ -1,12 +1,14 @@
-from fastapi import APIRouter, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, status
 
 from app.config import get_settings
 from app.dependencies import CurrentStudent, SessionDep
 from app.schemas.course import (
     CertificateOut,
     EnrollmentStatusOut,
+    ForgotPassword,
     LearnCourseOut,
     MyCourseOut,
+    ResetPassword,
     StudentLogin,
     StudentOut,
     StudentSignup,
@@ -40,7 +42,7 @@ async def sign_up(
 ) -> StudentOut:
     learning_service.check_rate_limit(_visitor(request))
     student = await learning_service.sign_up(session, body.name, str(body.email), body.password)
-    _set_cookie(response, learning_service.create_student_token(student.id))
+    _set_cookie(response, learning_service.create_student_token(student))
     return learning_service.student_out(student)
 
 
@@ -52,7 +54,30 @@ async def sign_in(
     student = await learning_service.sign_in(session, str(body.email), body.password)
     if student is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
-    _set_cookie(response, learning_service.create_student_token(student.id))
+    _set_cookie(response, learning_service.create_student_token(student))
+    return learning_service.student_out(student)
+
+
+@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(
+    body: ForgotPassword, request: Request, session: SessionDep, background: BackgroundTasks
+) -> None:
+    """Email a link for choosing a new password. The answer is the same whether or not
+    the address has an account."""
+    learning_service.check_rate_limit(_visitor(request))
+    message = await learning_service.reset_email(session, str(body.email), body.language)
+    if message is not None:
+        background.add_task(learning_service.send_reset_email, message)
+
+
+@router.post("/reset-password", response_model=StudentOut)
+async def reset_password(
+    body: ResetPassword, request: Request, response: Response, session: SessionDep
+) -> StudentOut:
+    """Set a new password with the emailed link's token, and sign the student in."""
+    learning_service.check_rate_limit(_visitor(request))
+    student = await learning_service.reset_password(session, body.token, body.password)
+    _set_cookie(response, learning_service.create_student_token(student))
     return learning_service.student_out(student)
 
 

@@ -172,6 +172,17 @@ class StudentLogin(BaseModel):
     password: str
 
 
+class ForgotPassword(BaseModel):
+    email: EmailStr
+    # The language of the email and of the page its link opens.
+    language: Literal["en", "hi"] = "en"
+
+
+class ResetPassword(BaseModel):
+    token: str = Field(max_length=1000)
+    password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=200)
+
+
 class StudentOut(BaseModel):
     id: int
     name: str

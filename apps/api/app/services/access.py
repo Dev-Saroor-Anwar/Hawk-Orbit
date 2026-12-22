@@ -67,6 +67,14 @@ def renew(course: Course, enrollment: Enrollment, now: datetime | None = None) -
     enrollment.expires_at = access_end(course, max(now, current) if current else now)
 
 
+def undo_renewal(course: Course, enrollment: Enrollment) -> None:
+    """Take back the period a refunded renewal added. If it was bought early, the time
+    left from before stays."""
+    current = aware(enrollment.expires_at)
+    if current is not None:
+        enrollment.expires_at = add_months(current, -course.access_months)
+
+
 def access_out(course: Course, enrollment: Enrollment | None) -> AccessOut:
     now = utcnow()
     return AccessOut(

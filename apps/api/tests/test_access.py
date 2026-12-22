@@ -8,16 +8,25 @@ from fastapi.testclient import TestClient
 from app.config import get_settings
 from app.database import utcnow
 from app.services import access
+from app.services import learning as learning_service
+from app.services import payments as payment_service
 from app.services.auth import create_token
 from tests import test_payments
 from tests.test_courses import add_lesson, create_course, sign_up
-from tests.test_payments import FakeRazorpay, confirmation
+from tests.test_payments import FakeRazorpay, confirmation, webhook
 
 # The same Razorpay stand-in and outbox as the payment tests.
 rzp = test_payments.rzp
 emails = test_payments.emails
 
 MP4 = b"\x00\x00\x00\x18ftypmp42" + bytes(range(256)) * 40
+
+
+@pytest.fixture(autouse=True)
+def _reset_limits():
+    learning_service.reset_rate_limit()
+    yield
+    learning_service.reset_rate_limit()
 
 
 @pytest.fixture(autouse=True)
@@ -134,6 +143,72 @@ def test_renewing_early_adds_to_the_current_end(
     assert datetime.fromisoformat(new_end["expires_at"]) == access.add_months(first_end, 4)
 
 
+def _end(client: TestClient, slug: str) -> datetime:
+    status = client.get(f"/learn/courses/{slug}/status").json()
+    return datetime.fromisoformat(status["access"]["expires_at"])
+
+
+def _early_renewal_order(client: TestClient, fake: FakeRazorpay, monkeypatch) -> tuple[str, str]:
+    """A student who bought a course and, ten days before the end, opened a renewal."""
+    course = create_course(client, "Web Basics", price_inr=499)
+    sign_up(client)
+    buy(client, fake, course["slug"], "pay_1")
+    travel(monkeypatch, 110)
+    order = client.post(f"/learn/courses/{course['slug']}/checkout").json()
+    assert order["kind"] == "renewal"
+    return course["slug"], order["order_id"]
+
+
+def test_early_renewal_counts_when_the_tab_was_closed(
+    admin_client: TestClient, rzp: FakeRazorpay, emails: list, monkeypatch
+) -> None:
+    slug, order_id = _early_renewal_order(admin_client, rzp, monkeypatch)
+    first_end = _end(admin_client, slug)
+    check = f"/learn/courses/{slug}/payment/check"
+
+    # Not paid yet: nothing changes, and the student isn't told it was paid.
+    pending = admin_client.post(check).json()
+    assert pending["status"] == "pending" and pending["enrolled"] is True
+    assert _end(admin_client, slug) == first_end
+
+    # Paid, but the browser never reported back. Coming back to the course finds it.
+    rzp.pay(order_id, "pay_2")
+    sent = len(emails)
+    for _ in range(3):
+        assert admin_client.post(check).json()["status"] == "paid"
+    assert _end(admin_client, slug) == access.add_months(first_end, 4)
+    assert len(emails) == sent + 1
+
+
+def test_early_renewal_is_found_weeks_later(
+    admin_client: TestClient, rzp: FakeRazorpay, emails: list, monkeypatch
+) -> None:
+    slug, order_id = _early_renewal_order(admin_client, rzp, monkeypatch)
+    rzp.pay(order_id, "pay_2")
+    later = utcnow() + timedelta(days=30)
+    monkeypatch.setattr(payment_service, "utcnow", lambda: later)
+    travel(monkeypatch, 140)
+    assert admin_client.get(f"/learn/courses/{slug}/status").json()["access"]["active"] is False
+    assert admin_client.post(f"/learn/courses/{slug}/payment/check").json()["status"] == "paid"
+    assert admin_client.get(f"/learn/courses/{slug}/status").json()["access"]["active"] is True
+
+
+def test_early_renewal_reported_twice_is_added_once(
+    admin_client: TestClient, rzp: FakeRazorpay, emails: list, monkeypatch
+) -> None:
+    slug, order_id = _early_renewal_order(admin_client, rzp, monkeypatch)
+    first_end = _end(admin_client, slug)
+    entity = rzp.pay(order_id, "pay_2")
+    assert (
+        webhook(admin_client, "payment.captured", {"payment": {"entity": entity}}).status_code
+        == 204
+    )
+    # The page that was still waiting hears that it is paid.
+    assert admin_client.post(f"/learn/courses/{slug}/payment/check").json()["status"] == "paid"
+    admin_client.post(f"/learn/courses/{slug}/payment", json=confirmation(order_id, "pay_2"))
+    assert _end(admin_client, slug) == access.add_months(first_end, 4)
+
+
 def test_courses_without_a_time_limit_and_free_courses_never_expire(
     admin_client: TestClient,
     rzp: FakeRazorpay,
@@ -189,19 +264,26 @@ def test_refunding_a_renewal_ends_access_but_keeps_the_student(
     travel(monkeypatch, 125)
     buy(admin_client, rzp, course["slug"], "pay_2")
     renewal = admin_client.get("/admin/payments").json()[0]
-    monkeypatch.undo()  # back to today, and keys off
-    rzp_again = FakeRazorpay()
-    settings = get_settings()
-    monkeypatch.setattr(settings, "razorpay_key_id", "rzp_test_abcdefgh1234")
-    monkeypatch.setattr(settings, "razorpay_key_secret", "test_secret")
-    from app.services import razorpay
-
-    monkeypatch.setattr(razorpay, "refund_payment", rzp_again.refund_payment)
     response = admin_client.post(f"/admin/payments/{renewal['id']}/refund", json={})
     assert response.status_code == 200, response.text
     students = admin_client.get(f"/admin/courses/{course['id']}/students").json()
     assert len(students) == 1
-    assert datetime.fromisoformat(students[0]["expires_at"]) <= utcnow() + timedelta(seconds=5)
+    status = admin_client.get(f"/learn/courses/{course['slug']}/status").json()
+    assert status["enrolled"] is True and status["access"]["active"] is False
+
+
+def test_refunding_an_early_renewal_keeps_the_time_bought_before(
+    admin_client: TestClient, rzp: FakeRazorpay, emails: list, monkeypatch
+) -> None:
+    slug, order_id = _early_renewal_order(admin_client, rzp, monkeypatch)
+    first_end = _end(admin_client, slug)
+    rzp.pay(order_id, "pay_2")
+    admin_client.post(f"/learn/courses/{slug}/payment/check")
+    renewal = admin_client.get("/admin/payments").json()[0]
+    assert renewal["kind"] == "renewal" and _end(admin_client, slug) > first_end
+    assert admin_client.post(f"/admin/payments/{renewal['id']}/refund", json={}).status_code == 200
+    # Month lengths can move the day by a little, such as 31 August to 28 February and back.
+    assert timedelta(0) <= first_end - _end(admin_client, slug) < timedelta(days=4)
 
 
 # Uploaded videos

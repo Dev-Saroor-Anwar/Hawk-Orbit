@@ -25,7 +25,7 @@ from datetime import timedelta
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -41,14 +41,17 @@ from app.schemas.course import (
     PaymentSummaryOut,
 )
 from app.services import razorpay
-from app.services.access import access_end, can_renew, is_active, renew
+from app.services.access import access_end, aware, can_renew, is_active, renew, undo_renewal
 from app.services.courses import get_published_course_by_slug
 from app.services.mailer import send_email
 
 logger = logging.getLogger(__name__)
 
-# Open orders older than this aren't reused or checked again.
+# Open orders older than this aren't reused, and the student isn't told about them.
 OPEN_ORDER_DAYS = 7
+# How far back to look for orders that were paid without the website hearing about it.
+# Renewing opens 15 days before access ends, and the student may not return until after.
+CHECK_ORDER_DAYS = 60
 FAILURE_REASON_MAX_LENGTH = 300
 PAYMENT_STATUSES = ("created", "paid", "failed", "refunded")
 
@@ -162,7 +165,16 @@ async def _enroll(session: AsyncSession, payment: Payment) -> None:
     course = await session.get(Course, payment.course_id)
     if course is None:
         return
-    enrollment = await _enrollment(session, payment.student_id, payment.course_id)
+    # Read afresh and locked, so two payments at once each add their own period.
+    enrollment = await session.scalar(
+        select(Enrollment)
+        .where(
+            Enrollment.student_id == payment.student_id,
+            Enrollment.course_id == payment.course_id,
+        )
+        .with_for_update(of=Enrollment)
+        .execution_options(populate_existing=True)
+    )
     if enrollment is None:
         session.add(
             Enrollment(
@@ -185,13 +197,23 @@ async def _commit(session: AsyncSession) -> None:
 
 async def _mark_paid(session: AsyncSession, payment: Payment, payment_id: str, method: str | None):
     """Record the payment and enrol the student. Returns True the first time only."""
-    newly_paid = payment.status in ("created", "failed")
+    # The webhook and the browser can report one payment at the same moment. Only the
+    # first to change the row counts, so a renewal is never added twice.
+    result = await session.execute(
+        update(Payment)
+        .where(Payment.id == payment.id, Payment.status.in_(("created", "failed")))
+        .values(
+            status="paid",
+            razorpay_payment_id=payment_id,
+            method=method,
+            failure_reason=None,
+            paid_at=utcnow(),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    newly_paid = result.rowcount == 1
+    await session.refresh(payment)
     if newly_paid:
-        payment.status = "paid"
-        payment.razorpay_payment_id = payment_id
-        payment.method = method
-        payment.failure_reason = None
-        payment.paid_at = utcnow()
         await _enroll(session, payment)
     await _commit(session)
     return newly_paid
@@ -270,28 +292,27 @@ async def check_open_orders(
     session: AsyncSession, student: Student, slug: str
 ) -> tuple[PaymentCheckOut, list[Payment]]:
     """Ask Razorpay about the student's unpaid orders for a course, in case a payment
-    went through but the browser never reported back. Returns the result and any
-    payments that became paid, for receipts."""
+    went through but the browser never reported back. That includes a student who
+    renewed early and can still watch. Returns the result and any payments that became
+    paid, for receipts."""
     course = await get_published_course_by_slug(session, slug)
-    if is_active(await _enrollment(session, student.id, course.id), course=course):
-        return PaymentCheckOut(enrolled=True, status="paid"), []
+    active = is_active(await _enrollment(session, student.id, course.id), course=course)
     payments = list(
         await session.scalars(
             select(Payment)
             .where(
                 Payment.student_id == student.id,
                 Payment.course_id == course.id,
-                Payment.status.in_(("created", "failed")),
-                Payment.created_at >= utcnow() - timedelta(days=OPEN_ORDER_DAYS),
+                Payment.created_at >= utcnow() - timedelta(days=CHECK_ORDER_DAYS),
             )
-            .order_by(Payment.created_at.desc())
+            .order_by(Payment.created_at.desc(), Payment.id.desc())
         )
     )
-    if not payments:
-        return PaymentCheckOut(enrolled=False, status="none"), []
     newly_paid = []
     if get_settings().payments_enabled:
         for payment in payments:
+            if payment.status not in ("created", "failed"):
+                continue
             try:
                 attempts = razorpay.order_payments(payment.razorpay_order_id)
             except razorpay.RazorpayError:
@@ -304,13 +325,20 @@ async def check_open_orders(
                     break
     if newly_paid:
         return PaymentCheckOut(enrolled=True, status="paid"), newly_paid
-    latest = payments[0]
+    # Nothing new, so say where the student's latest order stands. It may be paid already:
+    # the webhook can get there before this check does.
+    latest = payments[0] if payments else None
+    if latest is not None and latest.status == "paid" and active:
+        return PaymentCheckOut(enrolled=True, status="paid"), []
+    recent = utcnow() - timedelta(days=OPEN_ORDER_DAYS)
+    if latest is None or aware(latest.created_at) < recent:
+        return PaymentCheckOut(enrolled=active, status="none"), []
     if latest.status == "failed":
-        return (
-            PaymentCheckOut(enrolled=False, status="failed", failure_reason=latest.failure_reason),
-            [],
-        )
-    return PaymentCheckOut(enrolled=False, status="pending"), []
+        reason = latest.failure_reason
+        return PaymentCheckOut(enrolled=active, status="failed", failure_reason=reason), []
+    if latest.status == "created":
+        return PaymentCheckOut(enrolled=active, status="pending"), []
+    return PaymentCheckOut(enrolled=active, status="none"), []
 
 
 async def handle_callback(
@@ -624,10 +652,12 @@ async def refund(session: AsyncSession, payment_id: int, remove_access: bool) ->
     payment.refunded_at = utcnow()
     if remove_access and payment.course_id is not None:
         if payment.kind == "renewal":
-            # They keep their place in the course, but the renewed time ends now.
+            # They keep their place in the course and any time bought before, but lose
+            # the time this renewal added.
             enrollment = await _enrollment(session, payment.student_id, payment.course_id)
-            if enrollment is not None:
-                enrollment.expires_at = utcnow()
+            course = await session.get(Course, payment.course_id)
+            if enrollment is not None and course is not None:
+                undo_renewal(course, enrollment)
         else:
             await session.execute(
                 delete(Enrollment).where(

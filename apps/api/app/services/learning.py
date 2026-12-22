@@ -1,5 +1,7 @@
 """Student accounts, enrolment, lesson progress and certificates."""
 
+import hmac
+import logging
 import secrets
 import time
 from collections import defaultdict, deque
@@ -15,6 +17,9 @@ from app.constants import (
     CERTIFICATE_CODE_ALPHABET,
     CERTIFICATE_CODE_LENGTH,
     CERTIFICATE_CODE_PREFIX,
+    PASSWORD_RESET_EMAILS_PER_HOUR,
+    PASSWORD_RESET_MINUTES,
+    PASSWORD_RESET_TOKEN_TYPE,
     STUDENT_AUTH_RATE_LIMIT,
     STUDENT_AUTH_RATE_WINDOW_SECONDS,
     STUDENT_TOKEN_TYPE,
@@ -32,7 +37,14 @@ from app.schemas.course import (
     StudentOut,
 )
 from app.services.access import access_end, access_out, aware, is_active, renew
-from app.services.auth import DUMMY_HASH, create_token, hash_password, read_token, verify_password
+from app.services.auth import (
+    DUMMY_HASH,
+    create_token,
+    hash_password,
+    password_stamp,
+    read_stamped_token,
+    verify_password,
+)
 from app.services.courses import (
     course_out,
     get_course_or_404,
@@ -40,11 +52,16 @@ from app.services.courses import (
     lesson_out,
 )
 from app.services.gallery import not_found
+from app.services.mailer import send_email
+
+logger = logging.getLogger(__name__)
 
 # Accounts
 
 
 _attempts: dict[str, deque[float]] = defaultdict(deque)
+# When each student was last sent password reset links, by student id.
+_reset_emails: dict[int, deque[float]] = defaultdict(deque)
 
 
 def check_rate_limit(visitor: str) -> None:
@@ -62,19 +79,35 @@ def check_rate_limit(visitor: str) -> None:
 
 def reset_rate_limit() -> None:
     _attempts.clear()
+    _reset_emails.clear()
 
 
 def student_out(student: Student) -> StudentOut:
     return StudentOut(id=student.id, name=student.name, email=student.email)
 
 
-def create_student_token(student_id: int) -> str:
-    days = get_settings().student_session_days
-    return create_token(student_id, STUDENT_TOKEN_TYPE, timedelta(days=days))
+def create_student_token(student: Student) -> str:
+    """A sign-in that ends early if the student's password changes."""
+    lifetime = timedelta(days=get_settings().student_session_days)
+    stamp = password_stamp(student.password_hash)
+    return create_token(student.id, STUDENT_TOKEN_TYPE, lifetime, stamp)
 
 
-def read_student_token(token: str) -> int | None:
-    return read_token(token, STUDENT_TOKEN_TYPE)
+async def student_from_token(
+    session: AsyncSession, token: str, token_type: str = STUDENT_TOKEN_TYPE
+) -> Student | None:
+    """The active student a token belongs to, or None if the token is invalid, has
+    expired, or was made before the student's latest password change."""
+    stamped = read_stamped_token(token, token_type)
+    if stamped is None:
+        return None
+    student_id, stamp = stamped
+    student = await session.get(Student, student_id)
+    if student is None or not student.is_active:
+        return None
+    if not hmac.compare_digest(stamp.encode(), password_stamp(student.password_hash).encode()):
+        return None
+    return student
 
 
 async def _student_by_email(session: AsyncSession, email: str) -> Student | None:
@@ -111,6 +144,90 @@ async def sign_in(session: AsyncSession, email: str, password: str) -> Student |
         return None
     if not student.is_active or not verify_password(password, student.password_hash):
         return None
+    return student
+
+
+# Forgotten passwords
+
+RESET_EMAILS = {
+    "en": (
+        "Reset your Hawk Orbit password",
+        "Hello {name},\n\n"
+        "We received a request to reset the password for your Hawk Orbit account. "
+        "Choose a new password here:\n\n"
+        "{link}\n\n"
+        "The link works once, for {minutes} minutes.\n\n"
+        "If you didn't ask for this, ignore this email. Your password stays the same.\n\n"
+        "Hawk Orbit",
+    ),
+    "hi": (
+        "अपना हॉक ऑर्बिट पासवर्ड बदलें",
+        "नमस्ते {name},\n\n"
+        "हमें आपके हॉक ऑर्बिट अकाउंट का पासवर्ड बदलने का अनुरोध मिला है। "
+        "नया पासवर्ड यहाँ चुनें:\n\n"
+        "{link}\n\n"
+        "यह लिंक एक ही बार, {minutes} मिनट तक काम करता है।\n\n"
+        "अगर आपने यह अनुरोध नहीं किया, तो इस ईमेल को अनदेखा करें। "
+        "आपका पासवर्ड वही रहेगा।\n\n"
+        "हॉक ऑर्बिट",
+    ),
+}
+
+
+async def reset_email(session: AsyncSession, email: str, language: str) -> dict[str, str] | None:
+    """The email with a reset link for this address. None if it has no active account, or
+    has been sent several already, so nobody can flood a student's inbox."""
+    if not get_settings().can_send_email:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "We can't send emails right now. Please contact us and we'll help you sign in.",
+        )
+    student = await _student_by_email(session, email)
+    if student is None or not student.is_active:
+        return None
+    now = time.monotonic()
+    sent = _reset_emails[student.id]
+    while sent and now - sent[0] > 3600:
+        sent.popleft()
+    if len(sent) >= PASSWORD_RESET_EMAILS_PER_HOUR:
+        return None
+    sent.append(now)
+
+    token = create_token(
+        student.id,
+        PASSWORD_RESET_TOKEN_TYPE,
+        timedelta(minutes=PASSWORD_RESET_MINUTES),
+        password_stamp(student.password_hash),
+    )
+    # After the "#", the token never reaches server logs or other websites.
+    prefix = "/hi" if language == "hi" else ""
+    link = f"{get_settings().site_url.rstrip('/')}{prefix}/account/reset-password#{token}"
+    subject, body = RESET_EMAILS[language]
+    return {
+        "to": student.email,
+        "subject": subject,
+        "body": body.format(name=student.name, link=link, minutes=PASSWORD_RESET_MINUTES),
+    }
+
+
+def send_reset_email(message: dict[str, str]) -> None:
+    """Runs after the response, so its speed doesn't show whether an account exists."""
+    if not send_email(**message, reply_to=get_settings().applications_email or None):
+        logger.error("A password reset email could not be sent.")
+
+
+async def reset_password(session: AsyncSession, token: str, password: str) -> Student:
+    """Set a new password from an emailed link. The change also ends the link itself and
+    every sign-in made with the old password."""
+    student = await student_from_token(session, token, PASSWORD_RESET_TOKEN_TYPE)
+    if student is None:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "This link has expired or was already used. Ask for a new one.",
+        )
+    student.password_hash = hash_password(password)
+    await session.commit()
+    await session.refresh(student)
     return student
 
 

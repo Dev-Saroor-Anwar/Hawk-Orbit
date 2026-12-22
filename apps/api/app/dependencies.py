@@ -47,11 +47,8 @@ CurrentAdmin = Annotated[AdminUser, Depends(get_current_admin)]
 async def get_current_student(request: Request, session: SessionDep) -> Student:
     """The signed-in student, from the student session cookie."""
     token = request.cookies.get(get_settings().student_cookie_name)
-    student_id = learning_service.read_student_token(token) if token else None
-    if student_id is None:
-        raise _unauthorised()
-    student = await session.get(Student, student_id)
-    if student is None or not student.is_active:
+    student = await learning_service.student_from_token(session, token) if token else None
+    if student is None:
         raise _unauthorised()
     return student
 

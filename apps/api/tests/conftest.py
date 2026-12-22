@@ -15,10 +15,17 @@ from app.database import Base  # noqa: E402
 from app.dependencies import get_session  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import AdminUser  # noqa: E402
-from app.services.auth import hash_password  # noqa: E402
+from app.services.auth import hash_password, reset_login_failures  # noqa: E402
 
 ADMIN_EMAIL = "admin@example.com"
 ADMIN_PASSWORD = "correct-horse-battery"
+
+
+@pytest.fixture(autouse=True)
+def _reset_login_failures() -> Iterator[None]:
+    reset_login_failures()
+    yield
+    reset_login_failures()
 
 
 @pytest.fixture
