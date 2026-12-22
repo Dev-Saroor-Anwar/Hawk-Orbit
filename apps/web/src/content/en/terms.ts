@@ -15,7 +15,7 @@ export const termsSummary: string[] = [
   "Anyone can browse our courses. You need a free account to join or buy one.",
   "Your account and the courses you buy are for you alone. Please don't share or copy the lectures.",
   "Paid courses last for the period shown on the course page. Nothing renews or charges you by itself.",
-  "You can ask for a full refund within 7 days of paying.",
+  "You can ask for a full refund within 7 days of buying a course. Renewals can't be refunded.",
 ];
 
 export const termsSections: PolicySection[] = [
@@ -65,7 +65,7 @@ export const termsSections: PolicySection[] = [
     id: "refunds",
     title: "Refunds and cancellation",
     paragraphs: [
-      "You can ask for a full refund within 7 days of paying for a course or a renewal, even if you have started watching. When we refund a payment, the access it paid for ends. The Refund Policy has the details.",
+      "You can ask for a full refund within 7 days of buying a course, even if you have started watching. When we refund a course, your access to it ends. Renewals can't be refunded, unless something went wrong with the payment or the law gives you the right. The Refund Policy has the details.",
     ],
   },
   {

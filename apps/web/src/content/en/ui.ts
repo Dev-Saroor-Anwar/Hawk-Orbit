@@ -46,7 +46,7 @@ export const seo = {
     refunds: {
       title: "Refund Policy",
       description:
-        "Ask for a full refund within 7 days of paying for a Hawk Orbit course. How to ask, when the money arrives and what happens to your course.",
+        "Ask for a full refund within 7 days of buying a Hawk Orbit course. Renewals can't be refunded. How to ask, when the money arrives and what happens to your course.",
     },
     album: {
       notFound: "Album not found",
@@ -289,7 +289,7 @@ export const ui = {
     eyebrow: "Refund Policy",
     title: "7 days to get your money back.",
     intro:
-      "We want you to be happy with the course you chose. If you are not, ask us within 7 days of paying and we will refund you in full.",
+      "We want you to be happy with the course you chose. If you are not, ask us within 7 days of buying it and we will refund you in full. Renewals can't be refunded.",
     contactTitle: "Ask for a refund",
     contactIntro: "Send us the course name and your receipt number. You can write in English or Hindi.",
   },

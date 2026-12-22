@@ -81,6 +81,7 @@ export const courseText = {
     renewNote: "Renewing gives you {months} more months.",
     renewEarly: "Renew early for {price}",
     refundNote: "Full refund within 7 days.",
+    renewalRefundNote: "Renewals can't be refunded.",
     refundLink: "Refund Policy",
   },
   account: {

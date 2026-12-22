@@ -2,8 +2,8 @@
  * The Refund Policy, kept as plain data like privacy.ts. Each section becomes a numbered
  * heading on /refund-policy.
  *
- * The rule is a full refund within 7 days of paying. It is also mentioned in terms.ts
- * and under the Buy button (courseText.course.refundNote), so change all of them
+ * The rule is a full refund within 7 days of buying a course, and none for renewals. It is also mentioned in terms.ts
+ * and under the Buy button (courseText.course.refundNote and renewalRefundNote), so change all of them
  * together, in both languages. Update `refundsLastUpdated` whenever this changes.
  */
 
@@ -13,10 +13,11 @@ export const refundsLastUpdated: string = "22 December 2026";
 export const refundsEffectiveFrom: string = "22 December 2026";
 
 export const refundsSummary: string[] = [
-  "Ask within 7 days of paying and you get the full amount back.",
+  "Ask within 7 days of buying a course and you get the full amount back.",
   "It doesn't matter if you have already started watching, and you don't have to give a reason.",
+  "Renewals can't be refunded, so renew only if you want more time.",
   "The money goes back to the card, UPI or bank account you paid with.",
-  "When we refund a payment, the access it paid for ends.",
+  "When we refund a course, your access to it ends.",
 ];
 
 export const refundsSections: PolicySection[] = [
@@ -26,7 +27,14 @@ export const refundsSections: PolicySection[] = [
     paragraphs: [
       "If a paid course is not right for you, ask us for a refund within 7 days of the day you paid. You get back the full amount. You can ask even if you have started watching the lectures.",
       "The 7 days are counted from the date and time on your receipt. What matters is when you ask, not when we answer.",
-      "The same rule applies when you pay to renew a course: you can ask for that payment back within 7 days of making it.",
+    ],
+  },
+  {
+    id: "renewals",
+    title: "Renewals can't be refunded",
+    paragraphs: [
+      "The 7 days are for the first time you buy a course. When you pay to renew it, you already know the course, so we do not refund renewals because you changed your mind or did not use the extra time.",
+      "If something went wrong with a renewal payment, we will still help. See \"When we still help\" below.",
     ],
   },
   {
@@ -50,16 +58,16 @@ export const refundsSections: PolicySection[] = [
     id: "after-a-refund",
     title: "What happens to your course",
     paragraphs: [
-      "When we refund a course, your access to its lectures ends. When we refund a renewal, the extra time it added is taken away. You are welcome to buy the course again later.",
+      "When we refund a course, your access to its lectures ends. You are welcome to buy the course again later.",
     ],
   },
   {
-    id: "after-seven-days",
-    title: "After 7 days",
-    paragraphs: ["After 7 days we do not refund a course because you changed your mind or did not use it. We will still help if:"],
+    id: "when-we-still-help",
+    title: "When we still help",
+    paragraphs: ["After 7 days we do not refund a course because you changed your mind or did not use it. For courses and renewals alike, we will still help if:"],
     points: [
       "You were charged twice for the same thing.",
-      "You paid but the course never opened for you, and we could not fix it.",
+      "You paid but the course never opened for you, or the extra time was never added, and we could not fix it.",
       "The law gives you a right to a refund.",
     ],
   },

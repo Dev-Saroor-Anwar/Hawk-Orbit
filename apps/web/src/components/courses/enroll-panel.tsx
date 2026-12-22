@@ -233,7 +233,7 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
       </p>
       {paid && !cannotPay && (state.kind !== "enrolled" || state.access.can_renew) ? (
         <p className="text-sm text-ink-muted">
-          {t.course.refundNote}{" "}
+          {state.kind === "enrolled" ? t.course.renewalRefundNote : t.course.refundNote}{" "}
           <Link href={localizePath(locale, "/refund-policy")} className="font-semibold text-sky-600 hover:text-navy-900">
             {t.course.refundLink}
           </Link>

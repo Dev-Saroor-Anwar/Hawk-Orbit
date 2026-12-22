@@ -80,6 +80,7 @@ export const courseText: typeof englishText = {
     renewNote: "रिन्यू करने पर आपको {months} महीने और मिलते हैं।",
     renewEarly: "{price} में पहले ही रिन्यू करें",
     refundNote: "7 दिनों के भीतर पूरा रिफ़ंड।",
+    renewalRefundNote: "रिन्यूअल का रिफ़ंड नहीं मिलता।",
     refundLink: "रिफ़ंड नीति",
   },
   account: {

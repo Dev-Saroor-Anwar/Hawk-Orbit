@@ -121,7 +121,7 @@ An email code shows that someone with that inbox agreed. It doesn't prove who th
 
 ### Refunds
 
-The Refund Policy promises a full refund within 7 days of paying, even if the student has started watching. Refunds are made by hand from Payments in the admin panel; the site doesn't check the 7 days for you. Refunding a renewal takes away only the time it added.
+The Refund Policy promises a full refund within 7 days of buying a course, even if the student has started watching. Renewals can't be refunded, except when something went wrong (charged twice, time never added) or the law requires it. Refunds are made by hand from Payments in the admin panel; the site doesn't check these rules for you. Refunding a renewal takes away only the time it added.
 
 ### Payments
 
