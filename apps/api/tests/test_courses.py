@@ -206,6 +206,7 @@ def test_finishing_every_lesson_issues_a_certificate(admin_client: TestClient) -
     assert client.get(f"/learn/courses/{slug}/status").json() == {
         "enrolled": False,
         "progress": None,
+        "access": None,
     }
     blocked = client.post(f"/learn/courses/{slug}/lessons/{lessons[0]}/complete")
     assert blocked.status_code == 403

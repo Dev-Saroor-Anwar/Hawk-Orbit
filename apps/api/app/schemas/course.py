@@ -4,9 +4,14 @@ from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
-from app.constants import MIN_PASSWORD_LENGTH, NAME_MAX_LENGTH
+from app.constants import (
+    COURSE_ACCESS_MONTHS_DEFAULT,
+    COURSE_RENEWAL_PRICE_DEFAULT_INR,
+    MIN_PASSWORD_LENGTH,
+    NAME_MAX_LENGTH,
+)
 
-VideoProvider = Literal["youtube", "vimeo", "drive", "file"]
+VideoProvider = Literal["youtube", "vimeo", "drive", "file", "upload"]
 
 
 @dataclass(frozen=True)
@@ -30,12 +35,14 @@ class CourseInput:
     price_inr: int = 0
     is_published: bool = False
     sort_order: int = 0
+    access_months: int = COURSE_ACCESS_MONTHS_DEFAULT
+    renewal_price_inr: int = COURSE_RENEWAL_PRICE_DEFAULT_INR
 
 
 @dataclass(frozen=True)
 class LessonInput:
     title: str
-    video_url: str
+    video_url: str = ""
     description: str = ""
     duration_minutes: int = 0
     is_preview: bool = False
@@ -76,8 +83,16 @@ class LessonOut(BaseModel):
     video: Video | None = None
 
 
+class VideoFileOut(BaseModel):
+    """A video file uploaded to the site, as the admin panel shows it."""
+
+    name: str
+    size_bytes: int
+
+
 class AdminLessonOut(LessonOut):
     video_url: str
+    video_file: VideoFileOut | None
     is_published: bool
     sort_order: int
 
@@ -92,6 +107,9 @@ class CourseOut(BaseModel):
     language: str
     cover_url: str | None
     price_inr: int
+    # Paid courses: months one purchase lasts (0 = no end) and the price to renew.
+    access_months: int
+    renewal_price_inr: int
     category: CourseCategoryRef | None
     lesson_count: int
     total_minutes: int
@@ -107,11 +125,24 @@ class CourseDetailOut(CourseOut):
     payments_enabled: bool
 
 
+class AccessOut(BaseModel):
+    """How long a student can use a course they joined."""
+
+    # None means no end: a free course, or a paid one without a time limit.
+    expires_at: datetime | None
+    active: bool
+    can_renew: bool
+    renewal_price_inr: int
+    access_months: int
+
+
 class AdminCourseDetailOut(CourseOut):
     description: str
     category_id: int | None
     lessons: list[AdminLessonOut]
     enrollment_count: int
+    video_uploads_enabled: bool
+    max_video_upload_mb: int
 
 
 class CourseStudentOut(BaseModel):
@@ -121,6 +152,7 @@ class CourseStudentOut(BaseModel):
     name: str
     email: str
     enrolled_at: datetime
+    expires_at: datetime | None
     lessons_done: int
     completed_at: datetime | None
     certificate_code: str | None
@@ -166,28 +198,33 @@ class LearnLessonOut(LessonOut):
 
 
 class LearnCourseOut(CourseOut):
-    """A course as an enrolled student sees it, with every video and their progress."""
+    """A course as an enrolled student sees it, with their progress. Videos are only
+    included while their access is current."""
 
     description: str
     lessons: list[LearnLessonOut]
     progress: ProgressOut
+    access: AccessOut
 
 
 class MyCourseOut(BaseModel):
     course: CourseOut
     enrolled_at: datetime
     progress: ProgressOut
+    access: AccessOut
 
 
 class EnrollmentStatusOut(BaseModel):
     enrolled: bool
     progress: ProgressOut | None = None
+    access: AccessOut | None = None
 
 
 class CheckoutOut(BaseModel):
     """What the website needs to open Razorpay Checkout for one course."""
 
     key_id: str
+    kind: Literal["purchase", "renewal"]
     order_id: str
     amount_paise: int
     currency: str
@@ -211,6 +248,7 @@ class PaymentOut(BaseModel):
     student_email: str
     course_title: str
     course_slug: str | None
+    kind: Literal["purchase", "renewal"]
     amount_inr: float
     status: Literal["created", "paid", "failed", "refunded"]
     method: str | None

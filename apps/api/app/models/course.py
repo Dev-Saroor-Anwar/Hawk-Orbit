@@ -1,16 +1,19 @@
-from sqlalchemy import Boolean, ForeignKey, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.constants import (
     CATEGORY_NAME_MAX_LENGTH,
     CATEGORY_SLUG_MAX_LENGTH,
+    COURSE_ACCESS_MONTHS_DEFAULT,
     COURSE_LANGUAGE_MAX_LENGTH,
     COURSE_LEVEL_MAX_LENGTH,
+    COURSE_RENEWAL_PRICE_DEFAULT_INR,
     COURSE_SLUG_MAX_LENGTH,
     COURSE_SUMMARY_MAX_LENGTH,
     COURSE_TITLE_MAX_LENGTH,
     FILE_PATH_MAX_LENGTH,
     LESSON_TITLE_MAX_LENGTH,
+    LESSON_VIDEO_NAME_MAX_LENGTH,
     NAME_MAX_LENGTH,
     VIDEO_URL_MAX_LENGTH,
 )
@@ -48,6 +51,18 @@ class Course(TimestampMixin, Base):
     cover_path: Mapped[str | None] = mapped_column(String(FILE_PATH_MAX_LENGTH), nullable=True)
     # In whole rupees. 0 means the course is free.
     price_inr: Mapped[int] = mapped_column(Integer, default=0)
+    # For paid courses: months of access one purchase gives (0 means it never ends),
+    # and the price of another period once it has ended.
+    access_months: Mapped[int] = mapped_column(
+        Integer,
+        default=COURSE_ACCESS_MONTHS_DEFAULT,
+        server_default=str(COURSE_ACCESS_MONTHS_DEFAULT),
+    )
+    renewal_price_inr: Mapped[int] = mapped_column(
+        Integer,
+        default=COURSE_RENEWAL_PRICE_DEFAULT_INR,
+        server_default=str(COURSE_RENEWAL_PRICE_DEFAULT_INR),
+    )
     is_published: Mapped[bool] = mapped_column(Boolean, default=False)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
 
@@ -60,8 +75,9 @@ class Course(TimestampMixin, Base):
 
 
 class Lesson(TimestampMixin, Base):
-    """One video lecture in a course. The video is a link to YouTube, Vimeo, Google Drive
-    or a video file, so large uploads never pass through the API."""
+    """One video lecture in a course. The video is either a file uploaded to the site,
+    kept private (``video_path``), or a link to YouTube, Vimeo, Google Drive or a video
+    file elsewhere (``video_url``). An uploaded file wins when both are set."""
 
     __tablename__ = "lessons"
 
@@ -69,7 +85,13 @@ class Lesson(TimestampMixin, Base):
     course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True)
     title: Mapped[str] = mapped_column(String(LESSON_TITLE_MAX_LENGTH))
     description: Mapped[str] = mapped_column(Text, default="")
-    video_url: Mapped[str] = mapped_column(String(VIDEO_URL_MAX_LENGTH))
+    video_url: Mapped[str] = mapped_column(String(VIDEO_URL_MAX_LENGTH), default="")
+    video_path: Mapped[str | None] = mapped_column(String(FILE_PATH_MAX_LENGTH), nullable=True)
+    video_type: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    video_size: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    video_name: Mapped[str | None] = mapped_column(
+        String(LESSON_VIDEO_NAME_MAX_LENGTH), nullable=True
+    )
     duration_minutes: Mapped[int] = mapped_column(Integer, default=0)
     # Preview lessons can be watched before enrolling.
     is_preview: Mapped[bool] = mapped_column(Boolean, default=False)

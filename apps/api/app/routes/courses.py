@@ -4,9 +4,11 @@ from fastapi import APIRouter, Body, Form, UploadFile, status
 
 from app.constants import (
     CATEGORY_NAME_MAX_LENGTH,
+    COURSE_ACCESS_MONTHS_DEFAULT,
     COURSE_DESCRIPTION_MAX_LENGTH,
     COURSE_LANGUAGE_MAX_LENGTH,
     COURSE_LEVEL_MAX_LENGTH,
+    COURSE_RENEWAL_PRICE_DEFAULT_INR,
     COURSE_SUMMARY_MAX_LENGTH,
     COURSE_TITLE_MAX_LENGTH,
     DESCRIPTION_MAX_LENGTH,
@@ -122,6 +124,8 @@ def _course_input(
     price_inr: int,
     is_published: bool,
     sort_order: int,
+    access_months: int,
+    renewal_price_inr: int,
 ) -> CourseInput:
     return CourseInput(
         title=title,
@@ -134,6 +138,8 @@ def _course_input(
         price_inr=price_inr,
         is_published=is_published,
         sort_order=sort_order,
+        access_months=access_months,
+        renewal_price_inr=renewal_price_inr,
     )
 
 
@@ -170,6 +176,8 @@ async def create_course(
     price_inr: IntField = 0,
     is_published: BoolField = False,
     sort_order: IntField = 0,
+    access_months: IntField = COURSE_ACCESS_MONTHS_DEFAULT,
+    renewal_price_inr: IntField = COURSE_RENEWAL_PRICE_DEFAULT_INR,
     cover: UploadFile | None = None,
 ) -> AdminCourseDetailOut:
     """Create a course. New courses stay hidden until ``is_published`` is set."""
@@ -184,6 +192,8 @@ async def create_course(
         price_inr,
         is_published,
         sort_order,
+        access_months,
+        renewal_price_inr,
     )
     return await course_service.create_course(session, data, cover)
 
@@ -203,6 +213,8 @@ async def update_course(
     price_inr: IntField = 0,
     is_published: BoolField = False,
     sort_order: IntField = 0,
+    access_months: IntField = COURSE_ACCESS_MONTHS_DEFAULT,
+    renewal_price_inr: IntField = COURSE_RENEWAL_PRICE_DEFAULT_INR,
     cover: UploadFile | None = None,
     remove_cover: BoolField = False,
 ) -> AdminCourseDetailOut:
@@ -219,6 +231,8 @@ async def update_course(
         price_inr,
         is_published,
         sort_order,
+        access_months,
+        renewal_price_inr,
     )
     return await course_service.update_course(session, course_id, data, cover, remove_cover)
 
@@ -269,15 +283,17 @@ async def add_lesson(
     session: SessionDep,
     _: CurrentAdmin,
     title: LessonTitleField,
-    video_url: VideoUrlField,
+    video_url: VideoUrlField = "",
     description: LessonDescriptionField = "",
     duration_minutes: IntField = 0,
     is_preview: BoolField = False,
     is_published: BoolField = True,
+    video: UploadFile | None = None,
 ) -> AdminCourseDetailOut:
-    """Add a video lesson at the end of the course."""
+    """Add a video lesson at the end of the course: upload a ``video`` file (MP4, MOV or
+    WebM), kept private to enrolled students, or give a ``video_url``."""
     data = LessonInput(title, video_url, description, duration_minutes, is_preview, is_published)
-    return await course_service.add_lesson(session, course_id, data)
+    return await course_service.add_lesson(session, course_id, data, video)
 
 
 @admin_router.put("/lessons/{lesson_id}", response_model=AdminCourseDetailOut)
@@ -286,14 +302,18 @@ async def update_lesson(
     session: SessionDep,
     _: CurrentAdmin,
     title: LessonTitleField,
-    video_url: VideoUrlField,
+    video_url: VideoUrlField = "",
     description: LessonDescriptionField = "",
     duration_minutes: IntField = 0,
     is_preview: BoolField = False,
     is_published: BoolField = True,
+    video: UploadFile | None = None,
+    remove_video: BoolField = False,
 ) -> AdminCourseDetailOut:
+    """Change a lesson. A new ``video`` file replaces the old one; ``remove_video``
+    deletes the uploaded file so the lesson plays its ``video_url`` instead."""
     data = LessonInput(title, video_url, description, duration_minutes, is_preview, is_published)
-    return await course_service.update_lesson(session, lesson_id, data)
+    return await course_service.update_lesson(session, lesson_id, data, video, remove_video)
 
 
 @admin_router.delete("/lessons/{lesson_id}", response_model=AdminCourseDetailOut)

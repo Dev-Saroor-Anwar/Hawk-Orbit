@@ -5,6 +5,10 @@ opens Razorpay Checkout with it, and the result comes back to be checked. A paym
 only counts once its signature is valid and Razorpay reports it ``captured`` for the
 right order and amount. Then the student is enrolled and emailed a receipt.
 
+A purchase gives the course's access period (four months by default). Once that ends,
+the same checkout sells a renewal at the course's renewal price, which adds another
+period.
+
 Three routes lead here, so a buyer is never left paid but not enrolled: the browser
 reporting back, Razorpay's webhook, and a check of the student's open orders whenever
 they look at the course again. Payments for orders this site didn't create (for
@@ -37,6 +41,7 @@ from app.schemas.course import (
     PaymentSummaryOut,
 )
 from app.services import razorpay
+from app.services.access import access_end, can_renew, is_active, renew
 from app.services.courses import get_published_course_by_slug
 from app.services.mailer import send_email
 
@@ -68,26 +73,28 @@ def _require_enabled() -> None:
         raise _unavailable()
 
 
-async def _is_enrolled(session: AsyncSession, student_id: int, course_id: int) -> bool:
-    found = await session.scalar(
-        select(Enrollment.id).where(
+async def _enrollment(session: AsyncSession, student_id: int, course_id: int):
+    return await session.scalar(
+        select(Enrollment).where(
             Enrollment.student_id == student_id, Enrollment.course_id == course_id
         )
     )
-    return found is not None
 
 
 # Checkout
 
 
-async def _open_payment(session: AsyncSession, student: Student, course: Course, amount: int):
-    """An unpaid order from the last few days for the same course and price, to reuse."""
+async def _open_payment(
+    session: AsyncSession, student: Student, course: Course, amount: int, kind: str
+):
+    """An unpaid order from the last few days for the same course, kind and price."""
     return await session.scalar(
         select(Payment)
         .where(
             Payment.student_id == student.id,
             Payment.course_id == course.id,
             Payment.amount_paise == amount,
+            Payment.kind == kind,
             Payment.status.in_(("created", "failed")),
             Payment.created_at >= utcnow() - timedelta(days=OPEN_ORDER_DAYS),
         )
@@ -97,23 +104,28 @@ async def _open_payment(session: AsyncSession, student: Student, course: Course,
 
 async def start_checkout(session: AsyncSession, student: Student, slug: str) -> CheckoutOut:
     """Create a Razorpay order for a paid course, or reuse the student's open one so a
-    second click never leads to paying twice."""
+    second click never leads to paying twice. A student whose access has ended (or ends
+    within a few days) is sold a renewal instead."""
     _require_enabled()
     settings = get_settings()
     course = await get_published_course_by_slug(session, slug)
     if course.price_inr <= 0:
         raise HTTPException(status.HTTP_409_CONFLICT, "This course is free. Join it directly.")
-    if await _is_enrolled(session, student.id, course.id):
+    enrollment = await _enrollment(session, student.id, course.id)
+    if enrollment is None:
+        kind, amount = "purchase", course.price_inr * 100
+    elif can_renew(course, enrollment) and course.renewal_price_inr > 0:
+        kind, amount = "renewal", course.renewal_price_inr * 100
+    else:
         raise HTTPException(status.HTTP_409_CONFLICT, "You're already enrolled in this course.")
 
-    amount = course.price_inr * 100
-    payment = await _open_payment(session, student, course, amount)
+    payment = await _open_payment(session, student, course, amount, kind)
     if payment is None:
         try:
             order_id = razorpay.create_order(
                 amount,
-                receipt=f"hawk-orbit-c{course.id}-s{student.id}",
-                notes={"site": "hawk-orbit", "course": course.title[:200]},
+                receipt=f"hawk-orbit-{kind[0]}{course.id}-s{student.id}",
+                notes={"site": "hawk-orbit", "course": course.title[:200], "kind": kind},
             )
         except razorpay.RazorpayError:
             raise _unavailable() from None
@@ -122,12 +134,14 @@ async def start_checkout(session: AsyncSession, student: Student, slug: str) -> 
             course_id=course.id,
             course_title=course.title,
             amount_paise=amount,
+            kind=kind,
             razorpay_order_id=order_id,
         )
         session.add(payment)
         await session.commit()
     return CheckoutOut(
         key_id=settings.razorpay_key_id,
+        kind=kind,  # type: ignore[arg-type]
         order_id=payment.razorpay_order_id,
         amount_paise=amount,
         currency="INR",
@@ -141,10 +155,24 @@ async def start_checkout(session: AsyncSession, student: Student, slug: str) -> 
 
 
 async def _enroll(session: AsyncSession, payment: Payment) -> None:
-    if payment.course_id is not None and not await _is_enrolled(
-        session, payment.student_id, payment.course_id
-    ):
-        session.add(Enrollment(student_id=payment.student_id, course_id=payment.course_id))
+    """Give the access a paid order bought: a first period for a new student, or
+    another one for a renewal or for someone whose access had ended."""
+    if payment.course_id is None:
+        return
+    course = await session.get(Course, payment.course_id)
+    if course is None:
+        return
+    enrollment = await _enrollment(session, payment.student_id, payment.course_id)
+    if enrollment is None:
+        session.add(
+            Enrollment(
+                student_id=payment.student_id,
+                course_id=payment.course_id,
+                expires_at=access_end(course, payment.paid_at or utcnow()),
+            )
+        )
+    elif payment.kind == "renewal" or not is_active(enrollment, course=course):
+        renew(course, enrollment)
 
 
 async def _commit(session: AsyncSession) -> None:
@@ -245,7 +273,7 @@ async def check_open_orders(
     went through but the browser never reported back. Returns the result and any
     payments that became paid, for receipts."""
     course = await get_published_course_by_slug(session, slug)
-    if await _is_enrolled(session, student.id, course.id):
+    if is_active(await _enrollment(session, student.id, course.id), course=course):
         return PaymentCheckOut(enrolled=True, status="paid"), []
     payments = list(
         await session.scalars(
@@ -361,19 +389,35 @@ async def handle_webhook(
 # Receipts
 
 
-def send_receipt(payment_id: int, to: str, name: str, course: str, amount: int, paid_at) -> None:
+def send_receipt(
+    payment_id: int,
+    to: str,
+    name: str,
+    course: str,
+    amount: int,
+    paid_at,
+    expires_at=None,
+    renewal: bool = False,
+) -> None:
     """Email the buyer a receipt. Runs after the response, so a slow mail server never
     holds up the buyer."""
     site = get_settings().site_url.rstrip("/")
     number = f"HO-R-{payment_id:06d}"
+    thanks = (
+        f"Thank you for renewing {course}. Your payment was received and your access is back on."
+        if renewal
+        else f"Thank you for buying {course} from Hawk Orbit. Your payment was received "
+        f"and you can start learning straight away."
+    )
+    until = f"Access until: {expires_at:%d %B %Y}\n" if expires_at else ""
     body = (
         f"Hello {name},\n\n"
-        f"Thank you for buying {course} from Hawk Orbit. Your payment was received and "
-        f"you can start learning straight away.\n\n"
+        f"{thanks}\n\n"
         f"Receipt: {number}\n"
         f"Course: {course}\n"
         f"Amount paid: Rs. {amount / 100:,.2f}\n"
-        f"Date: {paid_at:%d %B %Y}\n\n"
+        f"Date: {paid_at:%d %B %Y}\n"
+        f"{until}\n"
         f"Your courses: {site}/account\n"
         f"Your receipt: {site}/account/receipts/{payment_id}\n\n"
         f"If anything looks wrong, reply to this email.\n\nHawk Orbit"
@@ -388,6 +432,11 @@ def send_receipt(payment_id: int, to: str, name: str, course: str, amount: int, 
 
 async def receipt_args(session: AsyncSession, payment: Payment) -> tuple:
     student = await session.get(Student, payment.student_id)
+    enrollment = (
+        await _enrollment(session, payment.student_id, payment.course_id)
+        if payment.course_id is not None
+        else None
+    )
     return (
         payment.id,
         student.email if student else "",
@@ -395,6 +444,8 @@ async def receipt_args(session: AsyncSession, payment: Payment) -> tuple:
         payment.course_title,
         payment.amount_paise,
         payment.paid_at or utcnow(),
+        enrollment.expires_at if enrollment else None,
+        payment.kind == "renewal",
     )
 
 
@@ -409,6 +460,7 @@ def payment_out(payment: Payment, student: Student, course_slug: str | None) -> 
         student_email=student.email,
         course_title=payment.course_title,
         course_slug=course_slug,
+        kind=payment.kind,  # type: ignore[arg-type]
         amount_inr=payment.amount_paise / 100,
         status=payment.status,  # type: ignore[arg-type]
         method=payment.method,
@@ -463,6 +515,7 @@ async def payments_csv(session: AsyncSession, **filters) -> str:
             "Receipt",
             "Date",
             "Status",
+            "Type",
             "Student",
             "Email",
             "Course",
@@ -479,6 +532,7 @@ async def payments_csv(session: AsyncSession, **filters) -> str:
                 p.receipt_number,
                 (p.paid_at or p.created_at).strftime("%Y-%m-%d %H:%M"),
                 p.status,
+                p.kind,
                 p.student_name,
                 p.student_email,
                 p.course_title,
@@ -569,12 +623,18 @@ async def refund(session: AsyncSession, payment_id: int, remove_access: bool) ->
     payment.razorpay_refund_id = result.get("id")
     payment.refunded_at = utcnow()
     if remove_access and payment.course_id is not None:
-        await session.execute(
-            delete(Enrollment).where(
-                Enrollment.student_id == payment.student_id,
-                Enrollment.course_id == payment.course_id,
+        if payment.kind == "renewal":
+            # They keep their place in the course, but the renewed time ends now.
+            enrollment = await _enrollment(session, payment.student_id, payment.course_id)
+            if enrollment is not None:
+                enrollment.expires_at = utcnow()
+        else:
+            await session.execute(
+                delete(Enrollment).where(
+                    Enrollment.student_id == payment.student_id,
+                    Enrollment.course_id == payment.course_id,
+                )
             )
-        )
     await session.commit()
     row = (await session.execute(_payments_query().where(Payment.id == payment.id))).first()
     return payment_out(*row)

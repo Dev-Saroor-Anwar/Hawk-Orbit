@@ -34,6 +34,8 @@ class Enrollment(TimestampMixin, Base):
     )
     course_id: Mapped[int] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # When access to a paid course ends. Empty for free courses and lifetime access.
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     student: Mapped[Student] = relationship(lazy="joined")
     course: Mapped[Course] = relationship(lazy="joined")
@@ -88,6 +90,8 @@ class Payment(TimestampMixin, Base):
     # Copied in, so the record still reads right if the course changes later.
     course_title: Mapped[str] = mapped_column(String(COURSE_TITLE_MAX_LENGTH))
     amount_paise: Mapped[int] = mapped_column(Integer)
+    # purchase: first time in the course. renewal: another period after access ended.
+    kind: Mapped[str] = mapped_column(String(20), default="purchase", server_default="purchase")
     currency: Mapped[str] = mapped_column(String(3), default="INR")
     razorpay_order_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     razorpay_payment_id: Mapped[str | None] = mapped_column(String(64), nullable=True)

@@ -36,6 +36,13 @@ class Settings(BaseSettings):
     media_dir: Path = API_ROOT / "uploads"
     media_url_prefix: str = "/media"
     max_upload_mb: int = 8
+    # Lecture videos uploaded in the admin panel. They are never public: only students
+    # whose access is current (and admins) get a link that plays them. Locally they
+    # live in PRIVATE_MEDIA_DIR. With MEDIA_STORAGE=s3 they go to S3_PRIVATE_BUCKET, a
+    # bucket with public access turned off, and students get short-lived signed links.
+    private_media_dir: Path = API_ROOT / "private-uploads"
+    max_video_upload_mb: int = 1024
+    s3_private_bucket: str = ""
 
     # For Cloudflare R2: https://<account id>.r2.cloudflarestorage.com
     s3_endpoint_url: str = ""
@@ -109,6 +116,10 @@ class Settings(BaseSettings):
         if problems:
             raise ValueError("; ".join(problems))
         return self
+
+    @property
+    def video_uploads_enabled(self) -> bool:
+        return self.media_storage == "local" or bool(self.s3_private_bucket)
 
     @property
     def email_enabled(self) -> bool:

@@ -24,12 +24,14 @@ from app.models import Certificate, Course, Enrollment, LessonProgress, Student
 from app.schemas.course import (
     CertificateOut,
     CourseStudentOut,
+    EnrollmentStatusOut,
     LearnCourseOut,
     LearnLessonOut,
     MyCourseOut,
     ProgressOut,
     StudentOut,
 )
+from app.services.access import access_end, access_out, aware, is_active, renew
 from app.services.auth import DUMMY_HASH, create_token, hash_password, read_token, verify_password
 from app.services.courses import (
     course_out,
@@ -184,15 +186,25 @@ async def _require_enrollment(session: AsyncSession, student: Student, course: C
     return enrollment
 
 
+def _require_active(course: Course, enrollment: Enrollment) -> None:
+    if not is_active(enrollment, course=course):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Your access to this course has ended. Renew it to keep watching.",
+        )
+
+
 async def enrollment_status(
     session: AsyncSession, student: Student, slug: str
-) -> tuple[bool, ProgressOut | None]:
+) -> EnrollmentStatusOut:
     course = await get_published_course_by_slug(session, slug)
     enrollment = await _get_enrollment(session, student.id, course.id)
     if enrollment is None:
-        return False, None
+        return EnrollmentStatusOut(enrolled=False)
     progress, _ = await _progress(session, student.id, course, enrollment)
-    return True, progress
+    return EnrollmentStatusOut(
+        enrolled=True, progress=progress, access=access_out(course, enrollment)
+    )
 
 
 async def enroll(session: AsyncSession, student: Student, slug: str) -> LearnCourseOut:
@@ -213,18 +225,24 @@ async def enroll(session: AsyncSession, student: Student, slug: str) -> LearnCou
 
 
 async def learn_course(session: AsyncSession, student: Student, slug: str) -> LearnCourseOut:
+    """The course with the student's progress. Once their access ends, the lessons are
+    still listed, without their videos, so they can see what renewing brings back."""
     course = await get_published_course_by_slug(session, slug)
     enrollment = await _require_enrollment(session, student, course)
     progress, done = await _progress(session, student.id, course, enrollment)
+    access = access_out(course, enrollment)
     return LearnCourseOut(
         **course_out(course).model_dump(),
         description=course.description,
         lessons=[
-            LearnLessonOut(**lesson_out(lesson, True).model_dump(), is_done=lesson.id in done)
+            LearnLessonOut(
+                **lesson_out(lesson, access.active).model_dump(), is_done=lesson.id in done
+            )
             for lesson in course.lessons
             if lesson.is_published
         ],
         progress=progress,
+        access=access,
     )
 
 
@@ -263,6 +281,7 @@ async def complete_lesson(
     """Mark a lesson as watched. Finishing the last one issues the certificate."""
     course = await get_published_course_by_slug(session, slug)
     enrollment = await _require_enrollment(session, student, course)
+    _require_active(course, enrollment)
     lesson = next(
         (item for item in course.lessons if item.id == lesson_id and item.is_published), None
     )
@@ -293,7 +312,10 @@ async def my_courses(session: AsyncSession, student: Student) -> list[MyCourseOu
             continue
         progress, _ = await _progress(session, student.id, course, enrollment)
         out = MyCourseOut(
-            course=course_out(course), enrolled_at=enrollment.created_at, progress=progress
+            course=course_out(course),
+            enrolled_at=enrollment.created_at,
+            progress=progress,
+            access=access_out(course, enrollment),
         )
         result.append(out)
     return result
@@ -352,6 +374,7 @@ async def course_students(session: AsyncSession, course_id: int) -> list[CourseS
             name=enrollment.student.name,
             email=enrollment.student.email,
             enrolled_at=enrollment.created_at,
+            expires_at=aware(enrollment.expires_at),
             lessons_done=done_counts.get(enrollment.student_id, 0),
             completed_at=enrollment.completed_at,
             certificate_code=codes.get(enrollment.student_id),
@@ -362,7 +385,8 @@ async def course_students(session: AsyncSession, course_id: int) -> list[CourseS
 
 async def grant_access(session: AsyncSession, course_id: int, email: str) -> list[CourseStudentOut]:
     """Enrol a student by hand, for example someone who paid in cash or by bank transfer.
-    They need an account on the website first."""
+    They need an account on the website first. Access lasts as long as a purchase would;
+    for someone whose access has ended, this adds another period."""
     course = await get_course_or_404(session, course_id)
     student = await _student_by_email(session, email)
     if student is None:
@@ -370,9 +394,18 @@ async def grant_access(session: AsyncSession, course_id: int, email: str) -> lis
             status.HTTP_404_NOT_FOUND,
             "No student account uses this email. Ask them to sign up on the website first.",
         )
-    if await _get_enrollment(session, student.id, course.id) is None:
-        session.add(Enrollment(student_id=student.id, course_id=course.id))
-        await session.commit()
+    enrollment = await _get_enrollment(session, student.id, course.id)
+    if enrollment is None:
+        session.add(
+            Enrollment(
+                student_id=student.id,
+                course_id=course.id,
+                expires_at=access_end(course, utcnow()),
+            )
+        )
+    elif not is_active(enrollment, course=course):
+        renew(course, enrollment)
+    await session.commit()
     return await course_students(session, course.id)
 
 

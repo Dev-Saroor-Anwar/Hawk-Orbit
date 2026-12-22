@@ -13,6 +13,7 @@ from app.routes import (
     site_images,
     students,
     team,
+    videos,
 )
 
 api_router = APIRouter()
@@ -35,3 +36,4 @@ api_router.include_router(students.learn_router)
 api_router.include_router(payments.router)
 api_router.include_router(payments.learn_router)
 api_router.include_router(payments.admin_router)
+api_router.include_router(videos.router)

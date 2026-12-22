@@ -88,8 +88,7 @@ async def my_certificates(student: CurrentStudent, session: SessionDep) -> list[
 async def enrollment_status(
     slug: str, student: CurrentStudent, session: SessionDep
 ) -> EnrollmentStatusOut:
-    enrolled, progress = await learning_service.enrollment_status(session, student, slug)
-    return EnrollmentStatusOut(enrolled=enrolled, progress=progress)
+    return await learning_service.enrollment_status(session, student, slug)
 
 
 @learn_router.post("/courses/{slug}/enroll", response_model=LearnCourseOut)

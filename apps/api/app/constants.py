@@ -117,3 +117,17 @@ DB_NAMING_CONVENTION = {
     "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
     "pk": "pk_%(table_name)s",
 }
+
+# Lecture videos uploaded to the site, and how long a playing link lasts.
+LESSON_VIDEO_FOLDER = "videos"
+LESSON_VIDEO_NAME_MAX_LENGTH = 255
+VIDEO_TOKEN_TYPE = "video"
+VIDEO_LINK_HOURS = 6
+
+# Paid courses: how long one purchase lasts and what renewing costs, unless the course
+# says otherwise. A course with 0 months never expires.
+COURSE_ACCESS_MONTHS_DEFAULT = 4
+COURSE_ACCESS_MONTHS_MAX = 120
+COURSE_RENEWAL_PRICE_DEFAULT_INR = 50
+# Students can renew this many days before their access ends, as well as after.
+RENEW_EARLY_DAYS = 15

@@ -1,0 +1,350 @@
+"""Uploaded lecture videos, four-month access to paid courses and renewals."""
+
+from datetime import UTC, datetime, timedelta
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import get_settings
+from app.database import utcnow
+from app.services import access
+from app.services.auth import create_token
+from tests import test_payments
+from tests.test_courses import add_lesson, create_course, sign_up
+from tests.test_payments import FakeRazorpay, confirmation
+
+# The same Razorpay stand-in and outbox as the payment tests.
+rzp = test_payments.rzp
+emails = test_payments.emails
+
+MP4 = b"\x00\x00\x00\x18ftypmp42" + bytes(range(256)) * 40
+
+
+@pytest.fixture(autouse=True)
+def _private_dir(tmp_path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(get_settings(), "private_media_dir", tmp_path / "private")
+    return tmp_path / "private"
+
+
+def travel(monkeypatch: pytest.MonkeyPatch, days: int) -> None:
+    """Move the access clock forward."""
+    later = utcnow() + timedelta(days=days)
+    monkeypatch.setattr(access, "utcnow", lambda: later)
+
+
+def buy(client: TestClient, fake: FakeRazorpay, slug: str, payment_id: str) -> dict:
+    checkout = client.post(f"/learn/courses/{slug}/checkout")
+    assert checkout.status_code == 200, checkout.text
+    order = checkout.json()
+    fake.pay(order["order_id"], payment_id)
+    paid = client.post(
+        f"/learn/courses/{slug}/payment", json=confirmation(order["order_id"], payment_id)
+    )
+    assert paid.status_code == 200, paid.text
+    return order
+
+
+def upload_lesson(client: TestClient, course_id: int, title: str, **fields) -> dict:
+    data = {"title": title} | {k: str(v) for k, v in fields.items()}
+    response = client.post(
+        f"/admin/courses/{course_id}/lessons",
+        data=data,
+        files={"video": ("lecture 1.mp4", MP4, "video/mp4")},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_add_months_keeps_the_day_or_uses_the_month_end() -> None:
+    assert access.add_months(datetime(2026, 12, 22, tzinfo=UTC), 4) == datetime(
+        2027, 4, 22, tzinfo=UTC
+    )
+    assert access.add_months(datetime(2026, 10, 31, tzinfo=UTC), 4) == datetime(
+        2027, 2, 28, tzinfo=UTC
+    )
+
+
+def test_purchase_lasts_four_months_then_renews_for_fifty(
+    admin_client: TestClient,
+    rzp: FakeRazorpay,
+    emails: list,
+    monkeypatch,
+) -> None:
+    course = create_course(admin_client, "Web Basics", price_inr=499)
+    assert course["access_months"] == 4 and course["renewal_price_inr"] == 50
+    lesson = add_lesson(admin_client, course["id"], "Welcome")["lessons"][0]["id"]
+    slug = course["slug"]
+    sign_up(admin_client)
+
+    order = buy(admin_client, rzp, slug, "pay_1")
+    assert order["kind"] == "purchase" and order["amount_paise"] == 49900
+    status = admin_client.get(f"/learn/courses/{slug}/status").json()
+    ends = datetime.fromisoformat(status["access"]["expires_at"])
+    assert status["access"]["active"] and not status["access"]["can_renew"]
+    assert access.add_months(utcnow(), 4) - ends < timedelta(minutes=1)
+    assert "Access until" in emails[-1]["body"]
+
+    # While access is current there is nothing to renew.
+    assert admin_client.post(f"/learn/courses/{slug}/checkout").status_code == 409
+    complete = admin_client.post(f"/learn/courses/{slug}/lessons/{lesson}/complete")
+    assert complete.json()["progress"]["certificate"] is not None
+
+    # Four months on: lessons lock, progress and certificate stay.
+    travel(monkeypatch, 125)
+    learn = admin_client.get(f"/learn/courses/{slug}").json()
+    assert learn["access"] == learn["access"] | {"active": False, "can_renew": True}
+    assert all(item["video"] is None for item in learn["lessons"])
+    assert learn["progress"]["lessons_done"] == 1
+    assert learn["progress"]["certificate"] is not None
+    blocked = admin_client.post(f"/learn/courses/{slug}/lessons/{lesson}/complete")
+    assert blocked.status_code == 403
+    mine = admin_client.get("/learn/courses").json()
+    assert mine[0]["access"]["active"] is False
+
+    renewal = buy(admin_client, rzp, slug, "pay_2")
+    assert renewal["kind"] == "renewal" and renewal["amount_paise"] == 5000
+    after = admin_client.get(f"/learn/courses/{slug}").json()
+    assert after["access"]["active"] and after["lessons"][0]["video"] is not None
+    renewed_until = datetime.fromisoformat(after["access"]["expires_at"])
+    assert renewed_until > ends + timedelta(days=100)
+    assert "renewing" in emails[-1]["body"]
+
+    payments = admin_client.get("/admin/payments").json()
+    assert [p["kind"] for p in payments] == ["renewal", "purchase"]
+    receipts = admin_client.get("/learn/payments").json()
+    assert receipts[0]["amount_inr"] == 50
+
+
+def test_renewing_early_adds_to_the_current_end(
+    admin_client: TestClient,
+    rzp: FakeRazorpay,
+    emails: list,
+    monkeypatch,
+) -> None:
+    course = create_course(admin_client, "Web Basics", price_inr=499, renewal_price_inr=75)
+    sign_up(admin_client)
+    buy(admin_client, rzp, course["slug"], "pay_1")
+    first_end = datetime.fromisoformat(
+        admin_client.get(f"/learn/courses/{course['slug']}/status").json()["access"]["expires_at"]
+    )
+    travel(monkeypatch, 110)  # about ten days before the end
+    order = buy(admin_client, rzp, course["slug"], "pay_2")
+    assert order["amount_paise"] == 7500
+    new_end = admin_client.get(f"/learn/courses/{course['slug']}/status").json()["access"]
+    assert datetime.fromisoformat(new_end["expires_at"]) == access.add_months(first_end, 4)
+
+
+def test_courses_without_a_time_limit_and_free_courses_never_expire(
+    admin_client: TestClient,
+    rzp: FakeRazorpay,
+    emails: list,
+    monkeypatch,
+) -> None:
+    lifetime = create_course(admin_client, "Lifetime", price_inr=299, access_months=0)
+    free = create_course(admin_client, "Free one")
+    add_lesson(admin_client, free["id"], "Hello")
+    sign_up(admin_client)
+    buy(admin_client, rzp, lifetime["slug"], "pay_1")
+    assert admin_client.post(f"/learn/courses/{free['slug']}/enroll").status_code == 200
+    travel(monkeypatch, 3000)
+    for course in (lifetime, free):
+        state = admin_client.get(f"/learn/courses/{course['slug']}/status").json()["access"]
+        assert state["active"] and state["expires_at"] is None and not state["can_renew"]
+
+
+def test_course_access_settings_are_checked(admin_client: TestClient) -> None:
+    for bad in ({"access_months": -1}, {"access_months": 999}, {"renewal_price_inr": -5}):
+        response = admin_client.post(
+            "/admin/courses", data={"title": "X", "price_inr": "100"} | bad
+        )
+        assert response.status_code == 422
+
+
+def test_access_given_by_hand_follows_the_same_period(
+    admin_client: TestClient, monkeypatch
+) -> None:
+    course = create_course(admin_client, "Web Basics", price_inr=499)
+    sign_up(admin_client)
+    students = admin_client.post(
+        f"/admin/courses/{course['id']}/students", json={"email": "asha@example.com"}
+    ).json()
+    first = datetime.fromisoformat(students[0]["expires_at"])
+    assert access.add_months(utcnow(), 4) - first < timedelta(minutes=1)
+    travel(monkeypatch, 130)
+    again = admin_client.post(
+        f"/admin/courses/{course['id']}/students", json={"email": "asha@example.com"}
+    ).json()
+    assert datetime.fromisoformat(again[0]["expires_at"]) > first + timedelta(days=100)
+
+
+def test_refunding_a_renewal_ends_access_but_keeps_the_student(
+    admin_client: TestClient,
+    rzp: FakeRazorpay,
+    emails: list,
+    monkeypatch,
+) -> None:
+    course = create_course(admin_client, "Web Basics", price_inr=499)
+    sign_up(admin_client)
+    buy(admin_client, rzp, course["slug"], "pay_1")
+    travel(monkeypatch, 125)
+    buy(admin_client, rzp, course["slug"], "pay_2")
+    renewal = admin_client.get("/admin/payments").json()[0]
+    monkeypatch.undo()  # back to today, and keys off
+    rzp_again = FakeRazorpay()
+    settings = get_settings()
+    monkeypatch.setattr(settings, "razorpay_key_id", "rzp_test_abcdefgh1234")
+    monkeypatch.setattr(settings, "razorpay_key_secret", "test_secret")
+    from app.services import razorpay
+
+    monkeypatch.setattr(razorpay, "refund_payment", rzp_again.refund_payment)
+    response = admin_client.post(f"/admin/payments/{renewal['id']}/refund", json={})
+    assert response.status_code == 200, response.text
+    students = admin_client.get(f"/admin/courses/{course['id']}/students").json()
+    assert len(students) == 1
+    assert datetime.fromisoformat(students[0]["expires_at"]) <= utcnow() + timedelta(seconds=5)
+
+
+# Uploaded videos
+
+
+def test_uploaded_video_plays_only_for_students_with_access(
+    admin_client: TestClient, _private_dir
+) -> None:
+    course = create_course(admin_client, "Recorded", price_inr=0)
+    detail = upload_lesson(admin_client, course["id"], "Lecture one")
+    lesson = detail["lessons"][0]
+    assert lesson["video_url"] == ""
+    assert lesson["video_file"] == {"name": "lecture 1.mp4", "size_bytes": len(MP4)}
+    assert lesson["video"]["provider"] == "upload"
+    stored = list(_private_dir.rglob("*.mp4"))
+    assert len(stored) == 1 and stored[0].read_bytes() == MP4
+    assert detail["video_uploads_enabled"] is True
+
+    # Not on the public page, and not under /media.
+    public = admin_client.get(f"/courses/{course['slug']}").json()
+    assert public["lessons"][0]["video"] is None
+    assert admin_client.get(f"/media/videos/{stored[0].name}").status_code == 404
+    assert admin_client.get(f"/courses/lessons/{lesson['id']}/video").status_code == 404
+
+    sign_up(admin_client)
+    learn = admin_client.post(f"/learn/courses/{course['slug']}/enroll").json()
+    link = learn["lessons"][0]["video"]["embed_url"]
+    assert link.startswith("/videos/")
+    whole = admin_client.get(link)
+    assert whole.status_code == 200 and whole.content == MP4
+    assert whole.headers["content-type"] == "video/mp4"
+    part = admin_client.get(link, headers={"Range": "bytes=0-99"})
+    assert part.status_code == 206 and part.content == MP4[:100]
+
+    # Made-up, expired and other kinds of tokens don't play.
+    assert admin_client.get("/videos/not-a-token").status_code == 403
+    student_token = create_token(lesson["id"], "student", timedelta(hours=1))
+    assert admin_client.get(f"/videos/{student_token}").status_code == 403
+    expired = create_token(lesson["id"], "video", timedelta(seconds=-5))
+    assert admin_client.get(f"/videos/{expired}").status_code == 403
+
+
+def test_preview_lessons_can_play_their_upload_publicly(admin_client: TestClient) -> None:
+    course = create_course(admin_client, "Recorded")
+    lesson = upload_lesson(admin_client, course["id"], "Taster", is_preview="true")["lessons"][0]
+    public = admin_client.get(f"/courses/{course['slug']}").json()["lessons"][0]
+    assert public["video"]["embed_url"] == f"/courses/lessons/{lesson['id']}/video"
+    assert admin_client.get(public["video"]["embed_url"]).content == MP4
+
+
+def test_expired_students_get_no_video_links(
+    admin_client: TestClient,
+    rzp: FakeRazorpay,
+    emails: list,
+    monkeypatch,
+) -> None:
+    course = create_course(admin_client, "Recorded", price_inr=499)
+    upload_lesson(admin_client, course["id"], "Lecture one")
+    sign_up(admin_client)
+    buy(admin_client, rzp, course["slug"], "pay_1")
+    assert admin_client.get(f"/learn/courses/{course['slug']}").json()["lessons"][0]["video"]
+    travel(monkeypatch, 125)
+    assert (
+        admin_client.get(f"/learn/courses/{course['slug']}").json()["lessons"][0]["video"] is None
+    )
+
+
+def test_video_files_are_checked_replaced_and_removed(
+    admin_client: TestClient, _private_dir
+) -> None:
+    course = create_course(admin_client, "Recorded")
+    not_video = admin_client.post(
+        f"/admin/courses/{course['id']}/lessons",
+        data={"title": "Bad"},
+        files={"video": ("notes.mp4", b"%PDF-1.7 not a video", "video/mp4")},
+    )
+    assert not_video.status_code == 422
+    nothing = admin_client.post(f"/admin/courses/{course['id']}/lessons", data={"title": "Bad"})
+    assert nothing.status_code == 422
+    assert not list(_private_dir.rglob("*.*"))
+
+    lesson = upload_lesson(admin_client, course["id"], "Lecture")["lessons"][0]
+    first = list(_private_dir.rglob("*.mp4"))
+
+    # Saving other changes keeps the file.
+    kept = admin_client.put(
+        f"/admin/courses/lessons/{lesson['id']}", data={"title": "Lecture 1"}
+    ).json()
+    assert kept["lessons"][0]["video_file"] is not None
+
+    # A new file replaces the old one.
+    webm = b"\x1a\x45\xdf\xa3" + bytes(100)
+    replaced = admin_client.put(
+        f"/admin/courses/lessons/{lesson['id']}",
+        data={"title": "Lecture 1"},
+        files={"video": ("take2.webm", webm, "video/webm")},
+    ).json()
+    assert replaced["lessons"][0]["video_file"]["name"] == "take2.webm"
+    assert not first[0].exists()
+
+    # Switching to a link needs the link.
+    no_link = admin_client.put(
+        f"/admin/courses/lessons/{lesson['id']}",
+        data={"title": "Lecture 1", "remove_video": "true"},
+    )
+    assert no_link.status_code == 422
+    to_link = admin_client.put(
+        f"/admin/courses/lessons/{lesson['id']}",
+        data={
+            "title": "Lecture 1",
+            "remove_video": "true",
+            "video_url": "https://youtu.be/dQw4w9WgXcQ",
+        },
+    ).json()
+    assert to_link["lessons"][0]["video_file"] is None
+    assert to_link["lessons"][0]["video"]["provider"] == "youtube"
+    assert not list(_private_dir.rglob("*.webm"))
+
+    upload_lesson(admin_client, course["id"], "Another")
+    assert admin_client.delete(f"/admin/courses/{course['id']}").status_code == 204
+    assert not list(_private_dir.rglob("*.mp4"))
+
+
+def test_video_size_limit(admin_client: TestClient, monkeypatch) -> None:
+    monkeypatch.setattr(get_settings(), "max_video_upload_mb", 0)
+    course = create_course(admin_client, "Recorded")
+    response = admin_client.post(
+        f"/admin/courses/{course['id']}/lessons",
+        data={"title": "Big"},
+        files={"video": ("big.mp4", MP4, "video/mp4")},
+    )
+    assert response.status_code == 422
+    assert "up to 0 MB" in response.json()["detail"]
+
+
+def test_uploads_need_a_private_bucket_in_production(admin_client: TestClient, monkeypatch) -> None:
+    settings = get_settings()
+    monkeypatch.setattr(settings, "media_storage", "s3")
+    monkeypatch.setattr(settings, "s3_private_bucket", "")
+    course = create_course(admin_client, "Recorded")
+    response = admin_client.post(
+        f"/admin/courses/{course['id']}/lessons",
+        data={"title": "Lecture"},
+        files={"video": ("a.mp4", MP4, "video/mp4")},
+    )
+    assert response.status_code == 503

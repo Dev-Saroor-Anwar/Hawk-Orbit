@@ -8,10 +8,12 @@ from sqlalchemy.orm import selectinload
 
 from app.config import get_settings
 from app.constants import (
+    COURSE_ACCESS_MONTHS_MAX,
     COURSE_COVER_FOLDER,
     COURSE_COVER_MAX_SIZE,
     COURSE_PRICE_MAX_INR,
     LESSON_DURATION_MAX_MINUTES,
+    LESSON_VIDEO_NAME_MAX_LENGTH,
 )
 from app.models import Course, CourseCategory, Enrollment, Lesson
 from app.schemas.course import (
@@ -25,9 +27,12 @@ from app.schemas.course import (
     CourseOut,
     LessonInput,
     LessonOut,
+    Video,
+    VideoFileOut,
 )
 from app.services.gallery import invalid, not_found, slugify
 from app.services.media import delete_media, media_url, save_image
+from app.services.private_videos import delete_video, preview_path, save_video, stream_path
 from app.services.video import parse_video_url
 
 CATEGORY_ORDER = (CourseCategory.sort_order, CourseCategory.name)
@@ -152,6 +157,8 @@ def course_out(course: Course) -> CourseOut:
         language=course.language,
         cover_url=media_url(course.cover_path),
         price_inr=course.price_inr,
+        access_months=course.access_months,
+        renewal_price_inr=course.renewal_price_inr,
         category=CourseCategoryRef(id=category.id, name=category.name, slug=category.slug)
         if category
         else None,
@@ -163,21 +170,36 @@ def course_out(course: Course) -> CourseOut:
     )
 
 
-def lesson_out(lesson: Lesson, with_video: bool) -> LessonOut:
+def lesson_video(lesson: Lesson, preview: bool = False) -> Video | None:
+    """How to play a lesson. An uploaded file gets a link with a token that runs out
+    after a few hours, or, on the public page, the lasting link for preview lessons."""
+    if lesson.video_path:
+        path = preview_path(lesson.id) if preview else stream_path(lesson.id)
+        return Video(provider="upload", embed_url=path)
+    return parse_video_url(lesson.video_url)
+
+
+def lesson_out(lesson: Lesson, with_video: bool, preview: bool = False) -> LessonOut:
     return LessonOut(
         id=lesson.id,
         title=lesson.title,
         description=lesson.description,
         duration_minutes=lesson.duration_minutes,
         is_preview=lesson.is_preview,
-        video=parse_video_url(lesson.video_url) if with_video else None,
+        video=lesson_video(lesson, preview) if with_video else None,
     )
 
 
 def admin_lesson_out(lesson: Lesson) -> AdminLessonOut:
+    video_file = None
+    if lesson.video_path:
+        video_file = VideoFileOut(
+            name=lesson.video_name or "video", size_bytes=lesson.video_size or 0
+        )
     return AdminLessonOut(
         **lesson_out(lesson, with_video=True).model_dump(),
         video_url=lesson.video_url,
+        video_file=video_file,
         is_published=lesson.is_published,
         sort_order=lesson.sort_order,
     )
@@ -224,7 +246,10 @@ async def public_course(session: AsyncSession, slug: str) -> CourseDetailOut:
     return CourseDetailOut(
         **course_out(course).model_dump(),
         description=course.description,
-        lessons=[lesson_out(lesson, lesson.is_preview) for lesson in _published_lessons(course)],
+        lessons=[
+            lesson_out(lesson, lesson.is_preview, preview=True)
+            for lesson in _published_lessons(course)
+        ],
         payments_enabled=get_settings().payments_enabled,
     )
 
@@ -240,6 +265,8 @@ async def admin_course(session: AsyncSession, course_id: int) -> AdminCourseDeta
         category_id=course.category_id,
         lessons=[admin_lesson_out(lesson) for lesson in course.lessons],
         enrollment_count=enrollments or 0,
+        video_uploads_enabled=get_settings().video_uploads_enabled,
+        max_video_upload_mb=get_settings().max_video_upload_mb,
     )
 
 
@@ -255,6 +282,10 @@ async def _apply_course(session: AsyncSession, course: Course, data: CourseInput
         await get_category_or_404(session, data.category_id)
     if not 0 <= data.price_inr <= COURSE_PRICE_MAX_INR:
         raise invalid("Enter a price of 0 or more. Use 0 for a free course.")
+    if not 0 <= data.access_months <= COURSE_ACCESS_MONTHS_MAX:
+        raise invalid("Enter how many months a purchase lasts, or 0 for no time limit.")
+    if not 0 <= data.renewal_price_inr <= COURSE_PRICE_MAX_INR:
+        raise invalid("Enter a renewal price of 0 or more.")
     if title != course.title:
         course.slug = await _unique_slug(session, Course, title, "course", exclude_id=course.id)
     course.title = title
@@ -265,6 +296,8 @@ async def _apply_course(session: AsyncSession, course: Course, data: CourseInput
     course.level = data.level.strip()
     course.language = data.language.strip()
     course.price_inr = data.price_inr
+    course.access_months = data.access_months
+    course.renewal_price_inr = data.renewal_price_inr
     course.is_published = data.is_published
     course.sort_order = data.sort_order
 
@@ -306,20 +339,28 @@ async def delete_course(session: AsyncSession, course_id: int) -> None:
     """Delete a course and its lessons. Certificates already issued stay valid."""
     course = await get_course_or_404(session, course_id)
     cover = course.cover_path
+    videos = [lesson.video_path for lesson in course.lessons]
     await session.delete(course)
     await session.commit()
     delete_media(cover)
+    for video in videos:
+        delete_video(video)
 
 
 # Lessons
 
 
-def _clean_lesson(data: LessonInput) -> LessonInput:
+def _clean_lesson(data: LessonInput, has_file: bool) -> LessonInput:
     title = data.title.strip()
     if not title:
         raise invalid("Lesson title is required.")
     url = data.video_url.strip()
-    if parse_video_url(url) is None:
+    if has_file:
+        # The uploaded file plays; a link alongside it is dropped.
+        url = ""
+    elif not url:
+        raise invalid("Upload a video file or paste a video link.")
+    elif parse_video_url(url) is None:
         raise invalid(
             "Paste a YouTube, Vimeo or Google Drive link, or a direct link to a video file "
             "(.mp4 or .webm) that starts with https://."
@@ -343,26 +384,62 @@ async def _get_lesson_or_404(session: AsyncSession, lesson_id: int) -> Lesson:
     return lesson
 
 
+async def _store_video(lesson: Lesson, video: UploadFile) -> None:
+    path, content_type, size = await save_video(video)
+    lesson.video_path = path
+    lesson.video_type = content_type
+    lesson.video_size = size
+    lesson.video_name = (video.filename or "video")[-LESSON_VIDEO_NAME_MAX_LENGTH:]
+
+
+def _clear_video(lesson: Lesson) -> str | None:
+    old = lesson.video_path
+    lesson.video_path = lesson.video_type = lesson.video_size = lesson.video_name = None
+    return old
+
+
 async def add_lesson(
-    session: AsyncSession, course_id: int, data: LessonInput
+    session: AsyncSession, course_id: int, data: LessonInput, video: UploadFile | None = None
 ) -> AdminCourseDetailOut:
     course = await get_course_or_404(session, course_id)
-    clean = _clean_lesson(data)
+    clean = _clean_lesson(data, _has_file(video))
     last = max((lesson.sort_order for lesson in course.lessons), default=-1)
-    session.add(Lesson(course_id=course.id, sort_order=last + 1, **clean.__dict__))
-    await session.commit()
+    lesson = Lesson(course_id=course.id, sort_order=last + 1, **clean.__dict__)
+    if _has_file(video):
+        await _store_video(lesson, video)
+    session.add(lesson)
+    try:
+        await session.commit()
+    except Exception:
+        delete_video(lesson.video_path)
+        raise
     session.expire_all()
     return await admin_course(session, course_id)
 
 
 async def update_lesson(
-    session: AsyncSession, lesson_id: int, data: LessonInput
+    session: AsyncSession,
+    lesson_id: int,
+    data: LessonInput,
+    video: UploadFile | None = None,
+    remove_video: bool = False,
 ) -> AdminCourseDetailOut:
+    """Change a lesson. A new file replaces the old one; ``remove_video`` switches the
+    lesson back to its link."""
     lesson = await _get_lesson_or_404(session, lesson_id)
     course_id = lesson.course_id
-    for field, value in _clean_lesson(data).__dict__.items():
+    keeps_file = bool(lesson.video_path) and not remove_video
+    clean = _clean_lesson(data, _has_file(video) or keeps_file)
+    old_video = None
+    if _has_file(video):
+        old_video = _clear_video(lesson)
+        await _store_video(lesson, video)
+    elif remove_video:
+        old_video = _clear_video(lesson)
+    for field, value in clean.__dict__.items():
         setattr(lesson, field, value)
     await session.commit()
+    delete_video(old_video)
     session.expire_all()
     return await admin_course(session, course_id)
 
@@ -370,8 +447,10 @@ async def update_lesson(
 async def delete_lesson(session: AsyncSession, lesson_id: int) -> AdminCourseDetailOut:
     lesson = await _get_lesson_or_404(session, lesson_id)
     course_id = lesson.course_id
+    video = lesson.video_path
     await session.delete(lesson)
     await session.commit()
+    delete_video(video)
     session.expire_all()
     return await admin_course(session, course_id)
 
