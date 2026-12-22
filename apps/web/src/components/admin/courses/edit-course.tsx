@@ -67,7 +67,7 @@ function Students({ course }: { course: AdminCourseDetail }) {
           </label>
           <input id="grant-email" name="email" type="email" required placeholder="student@example.com" aria-describedby="grant-hint" className={inputClass} />
           <p id="grant-hint" className="text-sm text-ink-muted">
-            For someone who paid in cash or by bank transfer, or who you&rsquo;re letting in free. They need an account on the website first.
+            For someone who paid in cash or by bank transfer, or who you&rsquo;re letting in free. They need an account on the website first. On a paid course, access lasts as long as a purchase would; for someone whose access has ended, this adds another period.
           </p>
         </div>
         <PrimaryButton type="submit" disabled={granting}>
@@ -83,11 +83,12 @@ function Students({ course }: { course: AdminCourseDetail }) {
       {students?.length === 0 ? <p className="text-ink-muted">Nobody has joined this course yet.</p> : null}
       {students && students.length > 0 ? (
         <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-navy-900/10">
-          <table className="w-full min-w-[640px] text-left text-sm">
+          <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="border-b border-navy-900/10 text-ink-muted">
               <tr>
                 <th scope="col" className="px-4 py-3 font-semibold">Student</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Joined</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Access</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Progress</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Certificate</th>
                 <th scope="col" className="px-4 py-3"><span className="sr-only">Actions</span></th>
@@ -103,6 +104,15 @@ function Students({ course }: { course: AdminCourseDetail }) {
                     </a>
                   </td>
                   <td className="px-4 py-3 text-ink-muted">{formatTimestamp(student.enrolled_at)}</td>
+                  <td className="px-4 py-3">
+                    {student.expires_at === null ? (
+                      <span className="text-ink-muted">No end date</span>
+                    ) : new Date(student.expires_at) > new Date() ? (
+                      <span className="text-ink-muted">Until {formatTimestamp(student.expires_at)}</span>
+                    ) : (
+                      <span className="font-semibold text-amber-800">Ended {formatTimestamp(student.expires_at)}</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-ink">
                     {student.lessons_done} of {total}
                   </td>

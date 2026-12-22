@@ -7,7 +7,7 @@ import { buttonClasses, ButtonArrow } from "@/components/button-link";
 import { fill } from "@/content";
 import { localizePath, type Locale } from "@/i18n/config";
 import { ApiError } from "@/lib/admin-api";
-import { formatMinutes, type LearnCourse } from "@/lib/api";
+import { formatMinutes, formatPrice, formatTimestamp, type LearnCourse } from "@/lib/api";
 import { studentApi } from "@/lib/student-api";
 
 import type { CourseText } from "./types";
@@ -78,6 +78,8 @@ export function CoursePlayer({ slug, locale, t }: { slug: string; locale: Locale
   const lesson = lessons[index];
   const { lessons_done: done, lesson_count: total, certificate } = course.progress;
   const percent = total ? Math.round((done / total) * 100) : 0;
+  const { active, expires_at: expiresAt } = course.access;
+  const endDate = expiresAt ? formatTimestamp(expiresAt, t.dateLocale) : "";
 
   async function markDone() {
     if (!lesson || lesson.is_done) return;
@@ -109,8 +111,24 @@ export function CoursePlayer({ slug, locale, t }: { slug: string; locale: Locale
           <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} aria-label={t.learn.lectures} className="mt-2 h-2.5 overflow-hidden rounded-full bg-sky-100">
             <div className="h-full rounded-full bg-navy-900 transition-[width] duration-500" style={{ width: `${percent}%` }} />
           </div>
+          {active && expiresAt ? <p className="mt-2 text-xs text-ink-muted">{fill(t.learn.accessUntil, { date: endDate })}</p> : null}
         </div>
       </div>
+
+      {!active ? (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-amber-50 p-6 ring-1 ring-amber-200 sm:p-8">
+          <div className="max-w-2xl">
+            <p className="font-display text-2xl font-extrabold text-navy-900">{t.learn.expiredTitle}</p>
+            <p className="mt-1 text-ink-muted">
+              {fill(t.learn.expiredBody, { date: endDate, price: formatPrice(course.access.renewal_price_inr), months: course.access.access_months })}
+            </p>
+          </div>
+          <Link href={coursePath} className={buttonClasses("primary")}>
+            {t.learn.renew}
+            <ButtonArrow />
+          </Link>
+        </div>
+      ) : null}
 
       {certificate ? (
         <div role="status" className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-navy-900 p-6 text-white shadow-panel sm:p-8">
@@ -135,6 +153,15 @@ export function CoursePlayer({ slug, locale, t }: { slug: string; locale: Locale
                 fallback={t.learn.fileFallback}
                 onEnded={markDone}
               />
+            ) : !active ? (
+              <div className="flex aspect-video w-full items-center justify-center rounded-2xl bg-navy-950 p-6 text-center text-white/80 shadow-photo">
+                <p className="flex items-center gap-2 font-semibold">
+                  <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5 fill-current">
+                    <path d="M10 2a4 4 0 0 0-4 4v2H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-1V6a4 4 0 0 0-4-4Zm-2 6V6a2 2 0 1 1 4 0v2H8Z" />
+                  </svg>
+                  {t.learn.locked}
+                </p>
+              </div>
             ) : null}
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
@@ -145,7 +172,7 @@ export function CoursePlayer({ slug, locale, t }: { slug: string; locale: Locale
                 <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-emerald-50 px-5 text-sm font-semibold text-emerald-800">
                   <CheckIcon /> {t.learn.watched}
                 </span>
-              ) : (
+              ) : !active ? null : (
                 <button type="button" onClick={markDone} disabled={marking} className={buttonClasses("primary", "disabled:cursor-wait disabled:opacity-70")}>
                   {marking ? t.learn.marking : t.learn.markDone}
                 </button>

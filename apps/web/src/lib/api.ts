@@ -141,7 +141,8 @@ export type CourseCategory = {
   course_count: number;
 };
 
-export type Video = { provider: "youtube" | "vimeo" | "drive" | "file"; embed_url: string };
+/** "upload" is a file uploaded to the site; its embed_url is a path on the API that only works for a few hours. */
+export type Video = { provider: "youtube" | "vimeo" | "drive" | "file" | "upload"; embed_url: string };
 
 export type Lesson = {
   id: number;
@@ -153,7 +154,13 @@ export type Lesson = {
   video: Video | null;
 };
 
-export type AdminLesson = Lesson & { video_url: string; is_published: boolean; sort_order: number };
+export type AdminLesson = Lesson & {
+  video_url: string;
+  /** A video file uploaded to the site, if the lesson has one. It plays instead of video_url. */
+  video_file: { name: string; size_bytes: number } | null;
+  is_published: boolean;
+  sort_order: number;
+};
 
 export type Course = {
   id: number;
@@ -166,6 +173,9 @@ export type Course = {
   cover_url: string | null;
   /** Whole rupees. 0 means free. */
   price_inr: number;
+  /** Paid courses: months one purchase lasts (0 = no time limit), and the price to renew after that. */
+  access_months: number;
+  renewal_price_inr: number;
   category: { id: number; name: string; slug: string } | null;
   lesson_count: number;
   total_minutes: number;
@@ -181,6 +191,8 @@ export type AdminCourseDetail = Course & {
   category_id: number | null;
   lessons: AdminLesson[];
   enrollment_count: number;
+  video_uploads_enabled: boolean;
+  max_video_upload_mb: number;
 };
 
 export type CourseStudent = {
@@ -188,6 +200,7 @@ export type CourseStudent = {
   name: string;
   email: string;
   enrolled_at: string;
+  expires_at: string | null;
   lessons_done: number;
   completed_at: string | null;
   certificate_code: string | null;
@@ -202,6 +215,7 @@ export type Payment = {
   student_email: string;
   course_title: string;
   course_slug: string | null;
+  kind: "purchase" | "renewal";
   amount_inr: number;
   status: PaymentStatus;
   method: string | null;
@@ -237,16 +251,30 @@ export type Progress = {
   certificate: Certificate | null;
 };
 
-export type LearnCourse = Course & {
-  description: string;
-  lessons: (Lesson & { is_done: boolean })[];
-  progress: Progress;
+/** How long a student can use a course. expires_at is null when access never ends. */
+export type Access = {
+  expires_at: string | null;
+  active: boolean;
+  can_renew: boolean;
+  renewal_price_inr: number;
+  access_months: number;
 };
 
-export type MyCourse = { course: Course; enrolled_at: string; progress: Progress };
+export type LearnCourse = Course & {
+  description: string;
+  /** Videos are left out once access has ended. */
+  lessons: (Lesson & { is_done: boolean })[];
+  progress: Progress;
+  access: Access;
+};
+
+export type MyCourse = { course: Course; enrolled_at: string; progress: Progress; access: Access };
+
+export type EnrollmentStatus = { enrolled: boolean; progress: Progress | null; access: Access | null };
 
 export type Checkout = {
   key_id: string;
+  kind: "purchase" | "renewal";
   order_id: string;
   amount_paise: number;
   currency: string;

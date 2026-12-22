@@ -94,6 +94,23 @@ Anyone can open `/courses` and each course page without an account, and watch th
 
 Enrolled students watch lectures at `/courses/<course>/learn` and mark each one as watched (a video file marks itself when it ends). When every visible lecture is watched, a certificate is issued with an ID such as `HO-AB2CD-EF3GH`. It lives at `/certificates/<ID>`, where anyone can check it is genuine, and it prints on one landscape page or saves as a PDF from the browser's print dialog. A certificate keeps the student's name and course title as they were when it was issued, even if the course is renamed or deleted later.
 
+### Lecture videos
+
+Each lecture plays either a video file uploaded in the admin panel or a link (YouTube, Vimeo, Google Drive, or a direct `.mp4`/`.webm` link). Uploaded files (MP4, MOV or WebM, up to `MAX_VIDEO_UPLOAD_MB`, 1024 by default) are private:
+
+- Locally they are saved in `apps/api/private-uploads/`, which the API never serves as public files.
+- The learn page gives each student whose access is current a link with a token that stops working after 6 hours. Students whose access has ended, and visitors, get no link. Free preview lectures have a public link, like before.
+- In production, with `MEDIA_STORAGE=s3`, uploads go to `S3_PRIVATE_BUCKET`: a second bucket (for example in Cloudflare R2) with public access turned **off**, using the same `S3_*` keys. Students are sent to a signed link that expires. Without that bucket, the admin panel asks for links instead of files.
+- If the API sits behind a proxy or host with a request size limit, raise it to fit your largest video.
+
+A student who has access can still save what plays in their browser with screen recording or download tools. Stopping that needs DRM, which this doesn't do.
+
+### Access periods and renewals
+
+A paid course gives **4 months** of access from the day it is bought. After that the lectures lock, but progress and certificates stay, and the student can renew for **₹50** to get another 4 months. Renewing is also open in the last 15 days, and then the new months are added to the end. Both numbers are set per course in the admin panel (0 months means no time limit). Free courses never expire. Access given by hand in the admin panel follows the same period. Renewals go through the same Razorpay checkout and show as "Renewal" in Payments.
+
+### Payments
+
 Paid courses are bought with **Razorpay**, following its recommended flow:
 
 1. The API creates an order (or reuses the student's open one, so a second click never charges twice) and the site opens Razorpay Checkout.

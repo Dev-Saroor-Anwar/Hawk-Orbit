@@ -62,6 +62,8 @@ export function CourseForm({
     form.set("is_published", form.get("is_published") ? "true" : "false");
     if (!form.get("category_id")) form.delete("category_id");
     form.set("price_inr", String(Number(form.get("price_inr") || 0)));
+    form.set("access_months", String(Number(form.get("access_months") || 0)));
+    form.set("renewal_price_inr", String(Number(form.get("renewal_price_inr") || 0)));
     const cover = form.get("cover");
     if (cover instanceof File && cover.size === 0) form.delete("cover");
     if (removeCover) form.set("remove_cover", "true");
@@ -126,6 +128,14 @@ export function CourseForm({
         </Field>
         <Field label="Order" htmlFor="sort_order" hint="Lower numbers show first.">
           <input id="sort_order" name="sort_order" type="number" min={0} defaultValue={course?.sort_order ?? 0} className={inputClass} />
+        </Field>
+      </div>
+      <div className="grid items-start gap-6 sm:grid-cols-3">
+        <Field label="Access in months" htmlFor="access_months" hint="For paid courses: how long one purchase lasts. Use 0 for no time limit. Free courses never expire.">
+          <input id="access_months" name="access_months" type="number" min={0} max={120} step={1} defaultValue={course?.access_months ?? 4} className={inputClass} />
+        </Field>
+        <Field label="Renewal price in rupees" htmlFor="renewal_price_inr" hint="What a student pays for another period once their access ends. Progress and certificates are kept.">
+          <input id="renewal_price_inr" name="renewal_price_inr" type="number" min={0} max={1000000} step={1} defaultValue={course?.renewal_price_inr ?? 50} className={inputClass} />
         </Field>
       </div>
 

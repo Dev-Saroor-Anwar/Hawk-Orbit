@@ -162,7 +162,7 @@ function Dashboard({ student, locale, t, onSignedOut }: { student: Student; loca
         ) : null}
         {courses && courses.length > 0 ? (
           <ul className="mt-5 grid gap-4 md:grid-cols-2">
-            {courses.map(({ course, progress }) => {
+            {courses.map(({ course, progress, access }) => {
               const percent = progress.lesson_count ? Math.round((progress.lessons_done / progress.lesson_count) * 100) : 0;
               return (
                 <li key={course.id} className="flex gap-4 rounded-2xl bg-white p-4 ring-1 ring-navy-900/10">
@@ -187,10 +187,21 @@ function Dashboard({ student, locale, t, onSignedOut }: { student: Student; loca
                     <p className="text-sm text-ink-muted">
                       {progress.completed_at ? a.completed : fill(a.progress, { done: progress.lessons_done, total: progress.lesson_count })}
                     </p>
+                    {access.expires_at ? (
+                      <p className={`text-sm ${access.active ? "text-ink-muted" : "font-semibold text-amber-800"}`}>
+                        {fill(access.active ? a.accessUntil : a.accessEnded, { date: formatTimestamp(access.expires_at, t.dateLocale) })}
+                      </p>
+                    ) : null}
                     <div className="flex flex-wrap gap-x-5">
-                      <Link href={localizePath(locale, `/courses/${course.slug}/learn`)} className="inline-flex min-h-11 items-center text-sm font-semibold text-sky-600 hover:text-navy-900">
-                        {a.continue} →
-                      </Link>
+                      {access.active ? (
+                        <Link href={localizePath(locale, `/courses/${course.slug}/learn`)} className="inline-flex min-h-11 items-center text-sm font-semibold text-sky-600 hover:text-navy-900">
+                          {a.continue} →
+                        </Link>
+                      ) : (
+                        <Link href={localizePath(locale, `/courses/${course.slug}`)} className="inline-flex min-h-11 items-center text-sm font-semibold text-sky-600 hover:text-navy-900">
+                          {fill(a.renew, { price: formatPrice(access.renewal_price_inr) })} →
+                        </Link>
+                      )}
                       {progress.certificate ? (
                         <Link
                           href={localizePath(locale, `/certificates/${progress.certificate.code}`)}
@@ -245,7 +256,9 @@ function Dashboard({ student, locale, t, onSignedOut }: { student: Student; loca
                   className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4 ring-1 ring-navy-900/10 hover:ring-navy-900/40"
                 >
                   <span>
-                    <span className="block font-semibold text-ink">{payment.course_title}</span>
+                    <span className="block font-semibold text-ink">
+                      {payment.kind === "renewal" ? fill(t.receipt.renewal, { course: payment.course_title }) : payment.course_title}
+                    </span>
                     <span className="block text-sm text-ink-muted">
                       {formatTimestamp(payment.paid_at ?? payment.created_at, t.dateLocale)} · {payment.receipt_number}
                       {payment.status === "refunded" ? ` · ${a.refunded}` : ""}

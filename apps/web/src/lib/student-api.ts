@@ -1,6 +1,6 @@
 "use client";
 
-import type { Checkout, Certificate, LearnCourse, MyCourse, Payment, PaymentCheck, Progress, Student } from "./api";
+import type { Checkout, Certificate, EnrollmentStatus, LearnCourse, MyCourse, Payment, PaymentCheck, Student } from "./api";
 import { request } from "./admin-api";
 
 const json = (body: unknown): RequestInit => ({
@@ -21,7 +21,7 @@ export const studentApi = {
 
   myCourses: () => request<MyCourse[]>("/learn/courses"),
   myCertificates: () => request<Certificate[]>("/learn/certificates"),
-  status: (slug: string) => request<{ enrolled: boolean; progress: Progress | null }>(`${path(slug)}/status`),
+  status: (slug: string) => request<EnrollmentStatus>(`${path(slug)}/status`),
   enroll: (slug: string) => request<LearnCourse>(`${path(slug)}/enroll`, { method: "POST" }),
   course: (slug: string) => request<LearnCourse>(path(slug)),
   completeLesson: (slug: string, lessonId: number) =>

@@ -85,7 +85,7 @@ function RefundControls({ payment, onDone }: { payment: Payment; onDone: (update
       </p>
       <label className="flex items-center gap-2 text-sm text-ink">
         <input type="checkbox" checked={removeAccess} onChange={(event) => setRemoveAccess(event.target.checked)} className="size-4 accent-navy-900" />
-        Also remove their access to the course
+        {payment.kind === "renewal" ? "Also end the renewed access now" : "Also remove their access to the course"}
       </label>
       <div className="flex flex-wrap gap-2">
         <DangerButton type="button" onClick={refund} disabled={busy}>
@@ -246,7 +246,10 @@ export function PaymentsAdmin() {
                       {payment.student_email}
                     </a>
                   </td>
-                  <td className="px-4 py-3 text-ink">{payment.course_title}</td>
+                  <td className="px-4 py-3 text-ink">
+                    {payment.course_title}
+                    {payment.kind === "renewal" ? <span className="ml-2 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-navy-900">Renewal</span> : null}
+                  </td>
                   <td className="px-4 py-3 text-right font-medium text-ink tabular-nums">{formatPrice(payment.amount_inr)}</td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${statusStyle[payment.status]}`}>{statusLabel[payment.status]}</span>

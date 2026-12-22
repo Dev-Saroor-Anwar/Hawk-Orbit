@@ -53,7 +53,7 @@ export function ReceiptView({ id, locale, t, site }: { id: number; locale: Local
     [r.number, payment.receipt_number],
     [r.date, formatTimestamp(payment.paid_at ?? payment.created_at, t.dateLocale)],
     [r.paidBy, `${payment.student_name} (${payment.student_email})`],
-    [r.course, payment.course_title],
+    [r.course, payment.kind === "renewal" ? fill(r.renewal, { course: payment.course_title }) : payment.course_title],
     ...(method ? ([[r.method, method]] as [string, string][]) : []),
     ...(payment.razorpay_payment_id ? ([[r.paymentId, payment.razorpay_payment_id]] as [string, string][]) : []),
     [

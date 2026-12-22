@@ -8,7 +8,7 @@ import { buttonClasses, ButtonArrow } from "@/components/button-link";
 import { fill } from "@/content";
 import { localizePath, type Locale } from "@/i18n/config";
 import { ApiError } from "@/lib/admin-api";
-import { formatPrice, type CourseDetail, type Progress } from "@/lib/api";
+import { formatPrice, formatTimestamp, type Access, type CourseDetail, type Progress } from "@/lib/api";
 import { payWithRazorpay } from "@/lib/razorpay";
 import { studentApi } from "@/lib/student-api";
 
@@ -18,7 +18,7 @@ type State =
   | { kind: "loading" }
   | { kind: "signed-out" }
   | { kind: "not-enrolled" }
-  | { kind: "enrolled"; progress: Progress };
+  | { kind: "enrolled"; progress: Progress; access: Access };
 
 /** The join or buy button on a course page. It checks who is signed in, in the browser. */
 export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDetail; locale: Locale; t: CourseText; siteName: string }) {
@@ -33,9 +33,12 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
   /** Reads whether the student is enrolled, and shows it. */
   const refresh = useCallback(async () => {
     const result = await studentApi.status(course.slug);
-    const enrolled = result.enrolled && result.progress;
-    setState(enrolled ? { kind: "enrolled", progress: result.progress! } : { kind: "not-enrolled" });
-    return Boolean(enrolled);
+    if (result.enrolled && result.progress && result.access) {
+      setState({ kind: "enrolled", progress: result.progress, access: result.access });
+      return result.access.active;
+    }
+    setState({ kind: "not-enrolled" });
+    return false;
   }, [course.slug]);
 
   /** Asks Razorpay, through the API, whether an earlier attempt was paid after all. */
@@ -58,12 +61,12 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
       .status(course.slug)
       .then((result) => {
         if (cancelled) return;
-        if (result.enrolled && result.progress) {
-          setState({ kind: "enrolled", progress: result.progress });
-          return;
-        }
-        setState({ kind: "not-enrolled" });
-        if (paid && course.payments_enabled) return checkEarlierPayment().catch(() => false);
+        const enrolled = result.enrolled && result.progress && result.access;
+        if (enrolled) setState({ kind: "enrolled", progress: result.progress!, access: result.access! });
+        else setState({ kind: "not-enrolled" });
+        // A purchase or renewal may have been paid without the browser reporting back.
+        const waiting = !enrolled || !result.access!.active;
+        if (waiting && paid && course.payments_enabled) return checkEarlierPayment().catch(() => false);
       })
       .catch(() => {
         if (!cancelled) setState({ kind: "signed-out" });
@@ -142,13 +145,34 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
   }
 
   const priceLabel = paid ? formatPrice(course.price_inr) : t.free;
+  const renewalLabel = formatPrice(course.renewal_price_inr);
   const cannotPay = paid && !course.payments_enabled;
+  const limited = paid && course.access_months > 0;
+  const date = (value: string | null) => (value ? formatTimestamp(value, t.dateLocale) : "");
+  const payButtonClasses = buttonClasses("primary", "w-full disabled:cursor-wait disabled:opacity-70");
 
   let action: React.ReactNode;
   if (state.kind === "loading") {
     action = <div aria-hidden="true" className="h-11 w-full animate-pulse rounded-full bg-sky-100" />;
+  } else if (state.kind === "enrolled" && !state.access.active) {
+    action = (
+      <>
+        <p className="font-semibold text-navy-900">{fill(t.course.accessEnded, { date: date(state.access.expires_at) })}</p>
+        {cannotPay ? (
+          <Link href={localizePath(locale, "/contact")} className={buttonClasses("secondary", "w-full")}>
+            {t.course.contactUs}
+          </Link>
+        ) : (
+          <button type="button" onClick={buy} disabled={busy !== null} className={payButtonClasses}>
+            {busy ?? fill(t.course.renew, { price: renewalLabel })}
+          </button>
+        )}
+        <p className="text-sm text-ink-muted">{fill(t.course.renewNote, { months: course.access_months })}</p>
+      </>
+    );
   } else if (state.kind === "enrolled") {
     const { lessons_done: done, lesson_count: total, certificate } = state.progress;
+    const { expires_at: expiresAt, can_renew: canRenew } = state.access;
     action = (
       <>
         <Link href={learnPath} className={buttonClasses("primary", "w-full")}>
@@ -156,6 +180,12 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
           <ButtonArrow />
         </Link>
         <p className="text-sm text-ink-muted">{fill(t.course.enrolled, { done, total })}</p>
+        {expiresAt ? <p className="text-sm text-ink-muted">{fill(t.course.accessUntil, { date: date(expiresAt) })}</p> : null}
+        {canRenew && !cannotPay ? (
+          <button type="button" onClick={buy} disabled={busy !== null} className={buttonClasses("secondary", "w-full disabled:cursor-wait disabled:opacity-70")}>
+            {busy ?? fill(t.course.renewEarly, { price: renewalLabel })}
+          </button>
+        ) : null}
         {certificate ? (
           <Link href={localizePath(locale, `/certificates/${certificate.code}`)} className="text-sm font-semibold text-sky-600 hover:text-navy-900">
             {t.account.viewCertificate} →
@@ -184,7 +214,7 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
     );
   } else {
     action = (
-      <button type="button" onClick={paid ? buy : join} disabled={busy !== null} className={buttonClasses("primary", "w-full disabled:cursor-wait disabled:opacity-70")}>
+      <button type="button" onClick={paid ? buy : join} disabled={busy !== null} className={payButtonClasses}>
         {busy ?? (paid ? fill(t.course.buy, { price: priceLabel }) : t.course.joinFree)}
       </button>
     );
@@ -193,6 +223,9 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
   return (
     <div className="grid gap-4 rounded-3xl bg-white p-6 shadow-panel ring-1 ring-navy-900/10">
       <p className="font-display text-3xl font-extrabold text-navy-900">{priceLabel}</p>
+      {limited && state.kind !== "enrolled" ? (
+        <p className="-mt-2 text-sm text-ink-muted">{fill(t.course.accessTerms, { months: course.access_months, price: renewalLabel })}</p>
+      ) : null}
       {action}
       <p role="status" aria-live="polite" className="text-sm text-red-700 empty:hidden">
         {message}

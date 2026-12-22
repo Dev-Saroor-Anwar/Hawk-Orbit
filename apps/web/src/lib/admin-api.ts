@@ -50,6 +50,38 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   return (await response.json()) as T;
 }
 
+/**
+ * Like request(), but reports upload progress (0 to 1), for large files such as lecture
+ * videos. fetch() can't report upload progress, so this uses XMLHttpRequest.
+ */
+export function requestWithProgress<T>(path: string, method: string, body: FormData, onProgress?: (fraction: number) => void): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, `${API_URL}${path}`);
+    xhr.withCredentials = true;
+    xhr.responseType = "json";
+    if (onProgress) {
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) onProgress(event.loaded / event.total);
+      };
+    }
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(xhr.response as T);
+        return;
+      }
+      const detail = xhr.response?.detail;
+      let message = "Something went wrong. Please try again.";
+      if (xhr.status === 413) message = "That file is too large for the server to accept.";
+      else if (typeof detail === "string") message = detail;
+      else if (Array.isArray(detail) && detail[0]?.msg) message = detail[0].msg;
+      reject(new ApiError(xhr.status, message));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "The upload stopped. Check your connection and that the API is running, then try again."));
+    xhr.send(body);
+  });
+}
+
 export type PaymentFilters = { status?: string; courseId?: number; q?: string };
 
 function paymentQuery({ status, courseId, q }: PaymentFilters): string {
@@ -138,10 +170,10 @@ export const adminApi = {
     request<AdminCourseDetail>(`/admin/courses/${id}`, { method: "PUT", body: data }),
   deleteCourse: (id: number) => request<void>(`/admin/courses/${id}`, { method: "DELETE" }),
   courseStudents: (id: number) => request<CourseStudent[]>(`/admin/courses/${id}/students`),
-  addLesson: (courseId: number, data: FormData) =>
-    request<AdminCourseDetail>(`/admin/courses/${courseId}/lessons`, { method: "POST", body: data }),
-  updateLesson: (id: number, data: FormData) =>
-    request<AdminCourseDetail>(`/admin/courses/lessons/${id}`, { method: "PUT", body: data }),
+  addLesson: (courseId: number, data: FormData, onProgress?: (fraction: number) => void) =>
+    requestWithProgress<AdminCourseDetail>(`/admin/courses/${courseId}/lessons`, "POST", data, onProgress),
+  updateLesson: (id: number, data: FormData, onProgress?: (fraction: number) => void) =>
+    requestWithProgress<AdminCourseDetail>(`/admin/courses/lessons/${id}`, "PUT", data, onProgress),
   deleteLesson: (id: number) => request<AdminCourseDetail>(`/admin/courses/lessons/${id}`, { method: "DELETE" }),
   reorderLessons: (courseId: number, lessonIds: number[]) =>
     request<AdminCourseDetail>(`/admin/courses/${courseId}/lessons/order`, {
