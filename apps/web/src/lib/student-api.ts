@@ -2,7 +2,7 @@
 
 import type { Locale } from "@/i18n/config";
 
-import type { Checkout, Certificate, EnrollmentStatus, LearnCourse, MyCourse, Payment, PaymentCheck, Student } from "./api";
+import type { Checkout, Certificate, EnrollmentStatus, LearnCourse, MyCourse, ParentCodeNeeded, Payment, PaymentCheck, Student } from "./api";
 import { request } from "./admin-api";
 
 const json = (body: unknown): RequestInit => ({
@@ -16,9 +16,20 @@ const path = (slug: string) => `/learn/courses/${encodeURIComponent(slug)}`;
 /** Calls for students on the public website. The API keeps them signed in with a cookie. */
 export const studentApi = {
   me: () => request<Student>("/students/me"),
-  signUp: (name: string, email: string, password: string) =>
-    request<Student>("/students/signup", json({ name, email, password })),
-  signIn: (email: string, password: string) => request<Student>("/students/login", json({ email, password })),
+  /** Students under 18 also give a parent's email, and get back `ParentCodeNeeded`. */
+  signUp: (details: {
+    name: string;
+    email: string;
+    password: string;
+    under_18: boolean;
+    parent_email: string | null;
+    language: Locale;
+  }) => request<Student | ParentCodeNeeded>("/students/signup", json(details)),
+  signIn: (email: string, password: string) =>
+    request<Student | ParentCodeNeeded>("/students/login", json({ email, password })),
+  enterParentCode: (token: string, code: string) => request<Student>("/students/parent-code", json({ token, code })),
+  resendParentCode: (token: string, language: Locale) =>
+    request<null>("/students/parent-code/resend", json({ token, language })),
   forgotPassword: (email: string, language: Locale) =>
     request<null>("/students/forgot-password", json({ email, language })),
   resetPassword: (token: string, password: string) =>

@@ -109,6 +109,12 @@ A student who has access can still save what plays in their browser with screen 
 
 A paid course gives **4 months** of access from the day it is bought. After that the lectures lock, but progress and certificates stay, and the student can renew for **₹50** to get another 4 months. Renewing is also open in the last 15 days, and then the new months are added to the end. Both numbers are set per course in the admin panel (0 months means no time limit). Free courses never expire. Access given by hand in the admin panel follows the same period. Renewals go through the same Razorpay checkout and show as "Renewal" in Payments.
 
+### Students under 18
+
+Sign-up asks whether the student is under 18. If so, they give a parent's or guardian's email, and the API emails that address a 6-digit code. The account can't be used until the student enters the code, which they do once. A code works for an hour and 5 tries, and one address gets at most 3 an hour. Sign-ups nobody confirms are deleted after 7 days. This needs email set up; without it, students under 18 can't sign up. Accounts made before this was added are not asked.
+
+An email code shows that someone with that inbox agreed. It doesn't prove who they are.
+
 ### Forgotten passwords
 
 "Forgot password?" on the student sign-in page emails a link for choosing a new password, in the language the student is using. The link works once, for an hour, and using it signs the student out everywhere else. It needs email set up (see [Application emails](#application-emails)) and `SITE_URL` set to the website's address, which the link is built from. Without email, students are asked to get in touch.

@@ -90,7 +90,7 @@ export const privacySections: PolicySection[] = [
           "Volunteer applications: your name, email address, optional phone number, your city or town, how you would like to help and when you are free.",
           "Mentor applications: your name, email address, optional phone number, your field or profession, your years of experience, how you would like to mentor, and an optional LinkedIn or portfolio link.",
           "Partner applications: your name, email address, optional phone number, your organisation's name, your role, the type of organisation, an optional website, and how you would like to work with us.",
-          "Student accounts: your name, your email address and a password. We store the password only as a one-way hash, so nobody, including our team, can read it.",
+          "Student accounts: your name, your email address and a password. We store the password only as a one-way hash, so nobody, including our team, can read it. We ask whether you are under 18, and if you are, we also ask for a parent's or guardian's email address and record when they confirmed the account.",
           "Contact form messages: your name, email address, optional phone number, the topic you choose and your message.",
           "Direct contact: anything you send us by email, phone, WhatsApp or social media, such as your name, contact details and what you write.",
         ],
@@ -243,7 +243,7 @@ export const privacySections: PolicySection[] = [
           "Website hosting and database provider: runs the website and stores applications, messages, student accounts, course and payment records and page-view counts in a secure database.",
           "File storage provider (Cloudflare R2): stores the photographs you see on the website and the lecture videos we upload. It does not receive form submissions or account details.",
           "Payment provider (Razorpay): takes course payments and makes refunds. We send it your name, your email address, the course and the amount. You give it your payment details directly.",
-          "Email delivery provider (Brevo): when someone sends a form, it delivers a notification with the form's contents to our team's inbox. It also delivers receipts and password reset links to students.",
+          "Email delivery provider (Brevo): when someone sends a form, it delivers a notification with the form's contents to our team's inbox. It also delivers receipts and password reset links to students, and codes to parents.",
           "Our team's email service: where those notifications are received and where we reply to you.",
         ],
       },
@@ -374,7 +374,9 @@ export const privacySections: PolicySection[] = [
       {
         title: "Consent from a parent or guardian",
         paragraphs: [
-          "Before we use the personal data of a child, we need the consent of their parent or lawful guardian. If you are under 18, please ask your parent or guardian to read this policy and to fill in the application, create the student account or buy the course with you. When we reply to an application from someone under 18, we will contact the parent or guardian to confirm their consent and, where needed, check that they are who they say they are, before the child takes part.",
+          "Before we use the personal data of a child, we need the consent of their parent or lawful guardian. If you are under 18, please ask your parent or guardian to read this policy and to fill in the application with you. When we reply to an application from someone under 18, we will contact the parent or guardian to confirm their consent and, where needed, check that they are who they say they are, before the child takes part.",
+          "To create a student account, a student under 18 must give us the email address of a parent or guardian. We send that address a code, with an explanation of the account and a link to this policy. The account stays closed until the student enters the code, and by passing it on the parent or guardian confirms that they are the student's parent or guardian and that they agree. If the code is not used, we delete the sign-up, including the parent's email address, after about 7 days. If it is used, we keep the parent's email address with the account, to show that consent was given and to reach them about it.",
+          "Please also ask your parent or guardian before you buy a course.",
           "If we learn that we have received a child's personal data without that consent, we will contact the parent or guardian, or delete the data.",
         ],
       },

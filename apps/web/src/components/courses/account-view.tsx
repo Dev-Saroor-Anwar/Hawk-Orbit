@@ -9,9 +9,10 @@ import { Field, inputClass } from "@/components/form-parts";
 import { fill } from "@/content";
 import { localizePath, type Locale } from "@/i18n/config";
 import { ApiError } from "@/lib/admin-api";
-import { formatPrice, formatTimestamp, mediaUrl, type Certificate, type MyCourse, type Payment, type Student } from "@/lib/api";
+import { formatPrice, formatTimestamp, mediaUrl, type Certificate, type MyCourse, type ParentCodeNeeded, type Payment, type Student } from "@/lib/api";
 import { studentApi } from "@/lib/student-api";
 
+import { ParentCode } from "./parent-code";
 import { ForgotPassword } from "./password-reset";
 import type { CourseText } from "./types";
 
@@ -38,6 +39,9 @@ function AuthForms({
   const signingUp = mode === "sign-up";
   // Kept between the forms, so nobody has to type their email twice.
   const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
+  const [under18, setUnder18] = useState(false);
+  const [pending, setPending] = useState<ParentCodeNeeded | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,16 +50,42 @@ function AuthForms({
     setBusy(true);
     setError(null);
     try {
-      const student = signingUp
-        ? await studentApi.signUp(String(form.get("name") ?? "").trim(), email.trim(), password)
+      const result = signingUp
+        ? await studentApi.signUp({
+            name: name.trim(),
+            email: email.trim(),
+            password,
+            under_18: under18,
+            parent_email: under18 ? String(form.get("parent-email") ?? "").trim() : null,
+            language: locale,
+          })
         : await studentApi.signIn(email.trim(), password);
-      onSignedIn(student);
+      if (!("parent_code_token" in result)) return onSignedIn(result);
+      setPending(result);
     } catch (err) {
       setError(err instanceof ApiError && err.status !== 0 ? err.message : t.errors.network);
-      setBusy(false);
     }
+    setBusy(false);
   }
 
+  if (pending) {
+    const leave = (next: "sign-in" | "sign-up", message: string | null = null) => {
+      setPending(null);
+      setMode(next);
+      setUnder18(next === "sign-up");
+      setError(message);
+    };
+    return (
+      <ParentCode
+        locale={locale}
+        t={t}
+        pending={pending}
+        onSignedIn={onSignedIn}
+        onStartAgain={() => leave("sign-up")}
+        onExpired={() => leave("sign-in", a.codeSignInAgain)}
+      />
+    );
+  }
   if (mode === "forgot") {
     return <ForgotPassword locale={locale} t={t} email={email} onEmail={setEmail} onBack={() => setMode("sign-in")} />;
   }
@@ -67,7 +97,7 @@ function AuthForms({
       <form key={mode} onSubmit={submit} className="mt-6 grid gap-5">
         {signingUp ? (
           <Field id="student-name" label={a.name}>
-            <input id="student-name" name="name" required maxLength={120} autoComplete="name" aria-describedby="student-name-hint" className={inputClass} />
+            <input id="student-name" name="name" required maxLength={120} autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} aria-describedby="student-name-hint" className={inputClass} />
             <p id="student-name-hint" className="text-sm text-ink-muted">
               {a.nameHint}
             </p>
@@ -104,6 +134,45 @@ function AuthForms({
             </button>
           )}
         </Field>
+        {signingUp ? (
+          <fieldset>
+            <legend className="text-sm font-semibold text-navy-900">{a.age}</legend>
+            <div className="mt-1 flex flex-wrap gap-x-6">
+              {[
+                { value: false, label: a.adult },
+                { value: true, label: a.under18 },
+              ].map((option) => (
+                <label key={option.label} className="flex min-h-11 cursor-pointer items-center gap-2.5 text-ink">
+                  <input
+                    type="radio"
+                    name="age"
+                    required
+                    defaultChecked={option.value && under18}
+                    onChange={() => setUnder18(option.value)}
+                    className="size-5 accent-navy-900"
+                  />
+                  {option.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
+        {signingUp && under18 ? (
+          <Field id="parent-email" label={a.parentEmail}>
+            <input
+              id="parent-email"
+              name="parent-email"
+              type="email"
+              required
+              autoComplete="off"
+              aria-describedby="parent-email-hint"
+              className={inputClass}
+            />
+            <p id="parent-email-hint" className="text-sm text-ink-muted">
+              {a.parentEmailHint}
+            </p>
+          </Field>
+        ) : null}
         {error ? (
           <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
             {error}
@@ -132,6 +201,7 @@ function AuthForms({
           type="button"
           onClick={() => {
             setMode(signingUp ? "sign-in" : "sign-up");
+            setUnder18(false);
             setError(null);
           }}
           className="min-h-11 font-semibold text-sky-600 hover:text-navy-900"

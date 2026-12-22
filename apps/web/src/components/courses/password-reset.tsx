@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 
 import { buttonClasses } from "@/components/button-link";
 import { Field, inputClass } from "@/components/form-parts";
@@ -11,40 +11,8 @@ import { localizePath, type Locale } from "@/i18n/config";
 import { ApiError } from "@/lib/admin-api";
 import { studentApi } from "@/lib/student-api";
 
+import { AccountCard as Card, accountError as errorText, accountLinkClass as linkClass, ErrorNote } from "./account-card";
 import type { CourseText } from "./types";
-
-const linkClass = "inline-flex min-h-11 items-center font-semibold text-sky-600 hover:text-navy-900";
-
-/** The card around each step. Its heading takes focus, so screen readers follow the change. */
-function Card({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), [title]);
-  return (
-    <div className="mx-auto w-full max-w-md rounded-3xl bg-white p-6 shadow-panel ring-1 ring-navy-900/10 sm:p-8">
-      <h1 ref={heading} tabIndex={-1} className="font-display text-3xl font-extrabold text-navy-900 outline-none">
-        {title}
-      </h1>
-      <p className="mt-2 break-words text-ink-muted">{intro}</p>
-      {children}
-    </div>
-  );
-}
-
-function ErrorNote({ children }: { children: ReactNode }) {
-  return (
-    <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
-      {children}
-    </p>
-  );
-}
-
-function errorText(err: unknown, t: CourseText): string {
-  if (!(err instanceof ApiError)) return t.errors.general;
-  if (err.status === 0) return t.errors.network;
-  if (err.status === 429) return t.account.tooMany;
-  if (err.status === 503) return t.account.emailUnavailable;
-  return t.errors.general;
-}
 
 /** Asks for an email address and sends it a link for choosing a new password. */
 export function ForgotPassword({

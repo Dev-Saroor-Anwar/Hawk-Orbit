@@ -235,6 +235,9 @@ export type PaymentCheck = { enrolled: boolean; status: "none" | "pending" | "pa
 
 export type Student = { id: number; name: string; email: string };
 
+/** A sign-up or sign-in by a student under 18 that waits for the code sent to their parent. */
+export type ParentCodeNeeded = { parent_email: string; parent_code_token: string };
+
 export type Certificate = {
   code: string;
   student_name: string;

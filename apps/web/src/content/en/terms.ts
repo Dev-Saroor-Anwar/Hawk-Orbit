@@ -34,7 +34,7 @@ export const termsSections: PolicySection[] = [
       "Give your real name and an email address you can open. Your name is printed on your certificates, and receipts and password reset links go to your email.",
       "Keep your password to yourself. The account is for one person, so please do not share it or let others sign in with it.",
       "Tell us straight away if you think someone else has used your account. You can choose a new password at any time with \"Forgot password?\" on the sign-in page, which also signs out every other device.",
-      "If you are under 18, ask your parent or guardian to read these terms and to create the account and make any purchase with you.",
+      "If you are under 18, you must say so and give us the email address of your parent or guardian. We send them a code, and your account opens once you enter it. Please ask them to read these terms, and ask them before you buy anything.",
     ],
   },
   {
