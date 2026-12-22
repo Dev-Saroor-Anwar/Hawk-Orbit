@@ -95,15 +95,22 @@ body {
   }
 }
 
-/* Printing a certificate: only the certificate, on one landscape page. */
+/* Printing a certificate or a receipt: only that, without the site header and footer.
+   A certificate fills one landscape page. */
 @media print {
   @page {
+    margin: 12mm;
+  }
+  @page certificate {
     size: A4 landscape;
     margin: 0;
   }
-  body:has(.certificate) > header,
-  body:has(.certificate) > footer,
-  body:has(.certificate) > a[href="#main"] {
+  body:has(.certificate) {
+    page: certificate;
+  }
+  body:has(.certificate, .printable) > header,
+  body:has(.certificate, .printable) > footer,
+  body:has(.certificate, .printable) > a[href="#main"] {
     display: none !important;
   }
   body:has(.certificate) .certificate {

@@ -1,6 +1,6 @@
 "use client";
 
-import type { Checkout } from "./api";
+import { API_URL, type Checkout } from "./api";
 
 const CHECKOUT_SCRIPT = "https://checkout.razorpay.com/v1/checkout.js";
 
@@ -22,6 +22,15 @@ declare global {
 }
 
 let loading: Promise<void> | null = null;
+
+/**
+ * In-app browsers (Instagram, Facebook, some others) can't show Checkout as a pop-up,
+ * so there Razorpay takes the buyer to its own page and sends them back to the API,
+ * which records the payment and returns them to the website.
+ */
+function isInAppBrowser(): boolean {
+  return /Instagram|FBAN|FBAV|FB_IAB|Messenger|OPR\/|Opera Mini|UCBrowser|Line\//i.test(navigator.userAgent);
+}
 
 /** Loads Razorpay Checkout once, the first time someone buys a course. */
 function loadCheckout(): Promise<void> {
@@ -47,7 +56,7 @@ function loadCheckout(): Promise<void> {
  */
 export async function payWithRazorpay(
   checkout: Checkout,
-  options: { name: string; color: string; language?: string },
+  options: { name: string; color: string; returnPath: string },
 ): Promise<RazorpaySuccess | null> {
   await loadCheckout();
   const Razorpay = window.Razorpay;
@@ -63,6 +72,12 @@ export async function payWithRazorpay(
       prefill: { name: checkout.student_name, email: checkout.student_email },
       theme: { color: options.color },
       handler: (response: RazorpaySuccess) => resolve(response),
+      ...(isInAppBrowser()
+        ? {
+            redirect: true,
+            callback_url: `${API_URL}/payments/razorpay/callback?next=${encodeURIComponent(options.returnPath)}`,
+          }
+        : {}),
       modal: { ondismiss: () => resolve(null), confirm_close: true },
     });
     instance.on("payment.failed", (response) => reject(new Error(response.error.description || "payment failed")));

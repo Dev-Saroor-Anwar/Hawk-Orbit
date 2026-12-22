@@ -193,18 +193,31 @@ export type CourseStudent = {
   certificate_code: string | null;
 };
 
+export type PaymentStatus = "created" | "paid" | "failed" | "refunded";
+
 export type Payment = {
   id: number;
+  receipt_number: string;
   student_name: string;
   student_email: string;
   course_title: string;
+  course_slug: string | null;
   amount_inr: number;
-  status: "created" | "paid";
+  status: PaymentStatus;
+  method: string | null;
+  failure_reason: string | null;
   razorpay_order_id: string;
   razorpay_payment_id: string | null;
   created_at: string;
   paid_at: string | null;
+  refunded_at: string | null;
 };
+
+export type PaymentSettings = { mode: "off" | "test" | "live"; webhook_configured: boolean; key_id_hint: string | null };
+
+export type PaymentSummary = { received_inr: number; refunded_inr: number; paid_count: number; refunded_count: number };
+
+export type PaymentCheck = { enrolled: boolean; status: "none" | "pending" | "paid" | "failed"; failure_reason: string | null };
 
 export type Student = { id: number; name: string; email: string };
 

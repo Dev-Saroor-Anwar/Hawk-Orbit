@@ -1,6 +1,6 @@
 "use client";
 
-import type { Checkout, Certificate, LearnCourse, MyCourse, Progress, Student } from "./api";
+import type { Checkout, Certificate, LearnCourse, MyCourse, Payment, PaymentCheck, Progress, Student } from "./api";
 import { request } from "./admin-api";
 
 const json = (body: unknown): RequestInit => ({
@@ -31,4 +31,7 @@ export const studentApi = {
     slug: string,
     payment: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string },
   ) => request<LearnCourse>(`${path(slug)}/payment`, json(payment)),
+  checkPayment: (slug: string) => request<PaymentCheck>(`${path(slug)}/payment/check`, { method: "POST" }),
+  myPayments: () => request<Payment[]>("/learn/payments"),
+  receipt: (id: number) => request<Payment>(`/learn/payments/${id}`),
 };

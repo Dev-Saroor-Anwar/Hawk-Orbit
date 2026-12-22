@@ -9,7 +9,7 @@ import { Field, inputClass } from "@/components/form-parts";
 import { fill } from "@/content";
 import { localizePath, type Locale } from "@/i18n/config";
 import { ApiError } from "@/lib/admin-api";
-import { formatTimestamp, mediaUrl, type Certificate, type MyCourse, type Student } from "@/lib/api";
+import { formatPrice, formatTimestamp, mediaUrl, type Certificate, type MyCourse, type Payment, type Student } from "@/lib/api";
 import { studentApi } from "@/lib/student-api";
 
 import type { CourseText } from "./types";
@@ -116,13 +116,15 @@ function Dashboard({ student, locale, t, onSignedOut }: { student: Student; loca
   const a = t.account;
   const [courses, setCourses] = useState<MyCourse[] | null>(null);
   const [certificates, setCertificates] = useState<Certificate[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([studentApi.myCourses(), studentApi.myCertificates()])
-      .then(([courseList, certificateList]) => {
+    Promise.all([studentApi.myCourses(), studentApi.myCertificates(), studentApi.myPayments()])
+      .then(([courseList, certificateList, paymentList]) => {
         setCourses(courseList);
         setCertificates(certificateList);
+        setPayments(paymentList);
       })
       .catch(() => setError(t.errors.network));
   }, [t.errors.network]);
@@ -229,6 +231,36 @@ function Dashboard({ student, locale, t, onSignedOut }: { student: Student; loca
           </ul>
         ) : null}
       </section>
+
+      {payments.length > 0 ? (
+        <section aria-labelledby="my-payments">
+          <h2 id="my-payments" className="font-display text-2xl font-extrabold text-navy-900">
+            {a.payments}
+          </h2>
+          <ul className="mt-5 grid gap-3">
+            {payments.map((payment) => (
+              <li key={payment.id}>
+                <Link
+                  href={localizePath(locale, `/account/receipts/${payment.id}`)}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4 ring-1 ring-navy-900/10 hover:ring-navy-900/40"
+                >
+                  <span>
+                    <span className="block font-semibold text-ink">{payment.course_title}</span>
+                    <span className="block text-sm text-ink-muted">
+                      {formatTimestamp(payment.paid_at ?? payment.created_at, t.dateLocale)} · {payment.receipt_number}
+                      {payment.status === "refunded" ? ` · ${a.refunded}` : ""}
+                    </span>
+                  </span>
+                  <span className="flex items-center gap-4">
+                    <span className="font-semibold text-navy-900 tabular-nums">{formatPrice(payment.amount_inr)}</span>
+                    <span className="text-sm font-semibold text-sky-600">{a.receipt} →</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

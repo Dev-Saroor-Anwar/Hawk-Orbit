@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { buttonClasses, ButtonArrow } from "@/components/button-link";
 import { fill } from "@/content";
@@ -30,13 +30,40 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
   const coursePath = `/courses/${course.slug}`;
   const paid = course.price_inr > 0;
 
+  /** Reads whether the student is enrolled, and shows it. */
+  const refresh = useCallback(async () => {
+    const result = await studentApi.status(course.slug);
+    const enrolled = result.enrolled && result.progress;
+    setState(enrolled ? { kind: "enrolled", progress: result.progress! } : { kind: "not-enrolled" });
+    return Boolean(enrolled);
+  }, [course.slug]);
+
+  /** Asks Razorpay, through the API, whether an earlier attempt was paid after all. */
+  const checkEarlierPayment = useCallback(async () => {
+    const check = await studentApi.checkPayment(course.slug);
+    if (check.status === "paid") {
+      await refresh();
+      setMessage(null);
+      return true;
+    }
+    if (check.status === "failed") {
+      setMessage(fill(t.course.lastPaymentFailed, { reason: check.failure_reason ?? "" }).replace(":  ", ": "));
+    }
+    return false;
+  }, [course.slug, refresh, t.course.lastPaymentFailed]);
+
   useEffect(() => {
     let cancelled = false;
     studentApi
       .status(course.slug)
       .then((result) => {
         if (cancelled) return;
-        setState(result.enrolled && result.progress ? { kind: "enrolled", progress: result.progress } : { kind: "not-enrolled" });
+        if (result.enrolled && result.progress) {
+          setState({ kind: "enrolled", progress: result.progress });
+          return;
+        }
+        setState({ kind: "not-enrolled" });
+        if (paid && course.payments_enabled) return checkEarlierPayment().catch(() => false);
       })
       .catch(() => {
         if (!cancelled) setState({ kind: "signed-out" });
@@ -44,7 +71,23 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
     return () => {
       cancelled = true;
     };
-  }, [course.slug]);
+  }, [course.slug, checkEarlierPayment, paid, course.payments_enabled]);
+
+  /** After a payment the API couldn't confirm yet, check again for about a minute. */
+  async function keepChecking() {
+    setMessage(t.course.stillConfirming);
+    for (let attempt = 0; attempt < 12; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      try {
+        if (await checkEarlierPayment()) {
+          router.push(learnPath);
+          return;
+        }
+      } catch {
+        // Try again on the next round.
+      }
+    }
+  }
 
   function errorText(err: unknown): string {
     if (err instanceof ApiError) return err.status === 0 ? t.errors.network : err.message;
@@ -69,13 +112,26 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
     try {
       const checkout = await studentApi.checkout(course.slug);
       setBusy(null);
-      const result = await payWithRazorpay(checkout, { name: siteName, color: "#03367a" });
+      const result = await payWithRazorpay(checkout, {
+        name: siteName,
+        color: "#03367a",
+        returnPath: localizePath(locale, coursePath),
+      });
       if (!result) {
         setMessage(t.course.paymentCancelled);
         return;
       }
       setBusy(t.course.confirming);
-      await studentApi.confirmPayment(course.slug, result);
+      try {
+        await studentApi.confirmPayment(course.slug, result);
+      } catch (err) {
+        if (err instanceof ApiError && (err.status === 409 || err.status === 0 || err.status >= 500)) {
+          setBusy(null);
+          await keepChecking();
+          return;
+        }
+        throw err;
+      }
       router.push(learnPath);
     } catch (err) {
       setBusy(null);

@@ -12,6 +12,8 @@ import {
   type GalleryCategory,
   type GalleryPhoto,
   type Payment,
+  type PaymentSettings,
+  type PaymentSummary,
   type SiteImageSlot,
   type TeamMember,
   type VisitInsights,
@@ -46,6 +48,17 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+export type PaymentFilters = { status?: string; courseId?: number; q?: string };
+
+function paymentQuery({ status, courseId, q }: PaymentFilters): string {
+  const params = new URLSearchParams();
+  if (status) params.set("status", status);
+  if (courseId) params.set("course_id", String(courseId));
+  if (q?.trim()) params.set("q", q.trim());
+  const text = params.toString();
+  return text ? `?${text}` : "";
 }
 
 export type Admin = { id: number; email: string; name: string };
@@ -136,7 +149,25 @@ export const adminApi = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ lesson_ids: lessonIds }),
     }),
-  listPayments: () => request<Payment[]>("/admin/payments"),
+  grantCourseAccess: (id: number, email: string) =>
+    request<CourseStudent[]>(`/admin/courses/${id}/students`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email }),
+    }),
+  removeCourseAccess: (id: number, studentId: number) =>
+    request<CourseStudent[]>(`/admin/courses/${id}/students/${studentId}`, { method: "DELETE" }),
+
+  listPayments: (filters: PaymentFilters = {}) => request<Payment[]>(`/admin/payments${paymentQuery(filters)}`),
+  paymentsExportUrl: (filters: PaymentFilters = {}) => `${API_URL}/admin/payments/export.csv${paymentQuery(filters)}`,
+  paymentSettings: () => request<PaymentSettings>("/admin/payments/settings"),
+  paymentSummary: () => request<PaymentSummary>("/admin/payments/summary"),
+  refundPayment: (id: number, removeAccess: boolean) =>
+    request<Payment>(`/admin/payments/${id}/refund`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ remove_access: removeAccess }),
+    }),
 
   listSiteImages: () => request<SiteImageSlot[]>("/admin/site-images"),
   setSiteImage: (key: string, data: FormData) =>

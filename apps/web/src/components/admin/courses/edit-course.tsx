@@ -2,19 +2,51 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { adminApi } from "@/lib/admin-api";
 import { formatTimestamp, type AdminCourseDetail, type CourseCategory, type CourseStudent } from "@/lib/api";
 
-import { DangerButton, SecondaryButton } from "../ui";
+import { DangerButton, inputClass, PrimaryButton, SecondaryButton } from "../ui";
 import { CourseForm } from "./course-form";
 import { LessonsEditor } from "./lessons-editor";
 
 function Students({ course }: { course: AdminCourseDetail }) {
   const [students, setStudents] = useState<CourseStudent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [granting, setGranting] = useState(false);
+  const [grantError, setGrantError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<number | null>(null);
   const total = course.lessons.filter((lesson) => lesson.is_published).length;
+
+  async function grant(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const email = String(new FormData(formElement).get("email") ?? "").trim();
+    setGranting(true);
+    setGrantError(null);
+    try {
+      setStudents(await adminApi.grantCourseAccess(course.id, email));
+      setNotice(`${email} can now open this course.`);
+      formElement.reset();
+    } catch (err) {
+      setGrantError(err instanceof Error ? err.message : "Could not give access.");
+    } finally {
+      setGranting(false);
+    }
+  }
+
+  async function remove(student: CourseStudent) {
+    try {
+      setStudents(await adminApi.removeCourseAccess(course.id, student.student_id));
+      setNotice(`${student.name} no longer has access.`);
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Could not remove access.");
+    } finally {
+      setRemoving(null);
+    }
+  }
 
   useEffect(() => {
     adminApi
@@ -28,6 +60,24 @@ function Students({ course }: { course: AdminCourseDetail }) {
       <h2 id="students-heading" className="font-display text-2xl font-extrabold text-navy-900">
         Students {students ? <span className="text-ink-muted">({students.length})</span> : null}
       </h2>
+      <form onSubmit={grant} className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-5 ring-1 ring-navy-900/10">
+        <div className="grid flex-[1_1_260px] gap-1.5">
+          <label htmlFor="grant-email" className="text-sm font-semibold text-ink">
+            Give access by hand
+          </label>
+          <input id="grant-email" name="email" type="email" required placeholder="student@example.com" aria-describedby="grant-hint" className={inputClass} />
+          <p id="grant-hint" className="text-sm text-ink-muted">
+            For someone who paid in cash or by bank transfer, or who you&rsquo;re letting in free. They need an account on the website first.
+          </p>
+        </div>
+        <PrimaryButton type="submit" disabled={granting}>
+          {granting ? "Adding…" : "Give access"}
+        </PrimaryButton>
+        {grantError ? <p role="alert" className="w-full text-sm text-red-700">{grantError}</p> : null}
+      </form>
+      <p aria-live="polite" className="text-sm text-ink-muted empty:hidden">
+        {notice}
+      </p>
       {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
       {students === null && !error ? <p className="text-ink-muted">Loading…</p> : null}
       {students?.length === 0 ? <p className="text-ink-muted">Nobody has joined this course yet.</p> : null}
@@ -40,6 +90,7 @@ function Students({ course }: { course: AdminCourseDetail }) {
                 <th scope="col" className="px-4 py-3 font-semibold">Joined</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Progress</th>
                 <th scope="col" className="px-4 py-3 font-semibold">Certificate</th>
+                <th scope="col" className="px-4 py-3"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -62,6 +113,22 @@ function Students({ course }: { course: AdminCourseDetail }) {
                       </a>
                     ) : (
                       <span className="text-ink-muted">Not yet</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    {removing === student.student_id ? (
+                      <span className="inline-flex flex-wrap items-center justify-end gap-2">
+                        <DangerButton type="button" onClick={() => remove(student)}>
+                          Remove
+                        </DangerButton>
+                        <SecondaryButton type="button" onClick={() => setRemoving(null)}>
+                          Cancel
+                        </SecondaryButton>
+                      </span>
+                    ) : (
+                      <SecondaryButton type="button" onClick={() => setRemoving(student.student_id)} aria-label={`Remove ${student.name} from this course`}>
+                        Remove…
+                      </SecondaryButton>
                     )}
                   </td>
                 </tr>
