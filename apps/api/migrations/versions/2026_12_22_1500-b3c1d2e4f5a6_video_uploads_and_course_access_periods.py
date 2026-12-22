@@ -49,9 +49,7 @@ def upgrade() -> None:
     op.add_column("lessons", sa.Column("video_type", sa.String(length=50), nullable=True))
     op.add_column("lessons", sa.Column("video_size", sa.BigInteger(), nullable=True))
     op.add_column("lessons", sa.Column("video_name", sa.String(length=255), nullable=True))
-    op.add_column(
-        "enrollments", sa.Column("expires_at", sa.DateTime(timezone=True), nullable=True)
-    )
+    op.add_column("enrollments", sa.Column("expires_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column(
         "payments",
         sa.Column("kind", sa.String(length=20), nullable=False, server_default="purchase"),
