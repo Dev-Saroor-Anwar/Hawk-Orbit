@@ -12,6 +12,7 @@ import { studentApi } from "@/lib/student-api";
 
 import type { CourseText } from "./types";
 import { VideoPlayer } from "./video-player";
+import { openWatchRecord } from "./watch-record";
 
 type Load = { kind: "loading" } | { kind: "signed-out" } | { kind: "not-enrolled" } | { kind: "error" } | { kind: "ready" };
 
@@ -30,6 +31,11 @@ export function CoursePlayer({ slug, locale, t }: { slug: string; locale: Locale
   const [currentId, setCurrentId] = useState<number | null>(null);
   const [marking, setMarking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [skipped, setSkipped] = useState(false);
+  // Uploaded lectures whose video failed: once, so it got a fresh link, and for good.
+  const [failures, setFailures] = useState<Record<number, number>>({});
+  // The uploaded lecture that has just played to the end, so saving it can be tried again.
+  const [played, setPlayed] = useState<number | null>(null);
   const coursePath = localizePath(locale, `/courses/${slug}`);
 
   useEffect(() => {
@@ -88,21 +94,51 @@ export function CoursePlayer({ slug, locale, t }: { slug: string; locale: Locale
     try {
       const updated = await studentApi.completeLesson(slug, lesson.id);
       setCourse(updated);
+      openWatchRecord(lesson.id).clear();
       const nextLesson = updated.lessons[index + 1];
-      if (nextLesson && !updated.progress.certificate) setCurrentId(nextLesson.id);
+      if (nextLesson && !updated.progress.certificate) goTo(nextLesson.id);
     } catch (err) {
-      setError(err instanceof ApiError && err.status !== 0 ? err.message : t.errors.network);
+      setError(err instanceof ApiError && err.status !== 0 ? t.errors.general : t.errors.network);
     } finally {
       setMarking(false);
     }
   }
 
+  function goTo(id: number) {
+    setCurrentId(id);
+    setSkipped(false);
+    setError(null);
+  }
+
+  /** Video links stop working after a few hours, so the first failure asks for a new one. */
+  async function videoFailed(id: number) {
+    const before = failures[id] ?? 0;
+    if (before === 0) {
+      try {
+        setCourse(await studentApi.course(slug));
+      } catch {
+        setError(t.errors.network);
+        return;
+      }
+    }
+    setFailures((all) => ({ ...all, [id]: before + 1 }));
+  }
+
+  // An uploaded lecture counts when it has played to the end. One that can't play at all
+  // keeps the button, so a bad file never stands between a student and their certificate.
+  const broken = lesson ? (failures[lesson.id] ?? 0) > 1 : false;
+  const countsAtEnd = lesson?.video?.provider === "upload" && !broken && played !== lesson.id;
+
   return (
     <div className="grid gap-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <Link href={coursePath} className="text-sm font-semibold text-sky-600 hover:text-navy-900">
-            ← {t.learn.backToCourse}
+          {/* A course hidden from the website has no public page to go back to. */}
+          <Link
+            href={course.is_published ? coursePath : localizePath(locale, "/account")}
+            className="text-sm font-semibold text-sky-600 hover:text-navy-900"
+          >
+            ← {course.is_published ? t.learn.backToCourse : t.list.myLearning}
           </Link>
           <h1 className="mt-2 font-display text-3xl font-extrabold text-navy-900 sm:text-4xl">{course.title}</h1>
         </div>
@@ -120,13 +156,17 @@ export function CoursePlayer({ slug, locale, t }: { slug: string; locale: Locale
           <div className="max-w-2xl">
             <p className="font-display text-2xl font-extrabold text-navy-900">{t.learn.expiredTitle}</p>
             <p className="mt-1 text-ink-muted">
-              {fill(t.learn.expiredBody, { date: endDate, price: formatPrice(course.access.renewal_price_inr), months: course.access.access_months })}
+              {course.is_published
+                ? fill(t.learn.expiredBody, { date: endDate, price: formatPrice(course.access.renewal_price_inr), months: course.access.access_months })
+                : fill(t.course.accessEnded, { date: endDate })}
             </p>
           </div>
-          <Link href={coursePath} className={buttonClasses("primary")}>
-            {t.learn.renew}
-            <ButtonArrow />
-          </Link>
+          {course.is_published ? (
+            <Link href={coursePath} className={buttonClasses("primary")}>
+              {t.learn.renew}
+              <ButtonArrow />
+            </Link>
+          ) : null}
         </div>
       ) : null}
 
@@ -148,10 +188,19 @@ export function CoursePlayer({ slug, locale, t }: { slug: string; locale: Locale
           <div className="grid gap-5">
             {lesson.video ? (
               <VideoPlayer
+                key={`${lesson.id}-${failures[lesson.id] ?? 0}`}
                 video={lesson.video}
                 title={fill(t.learn.videoTitle, { title: lesson.title })}
                 fallback={t.learn.fileFallback}
-                onEnded={markDone}
+                onEnded={() => {
+                  setPlayed(lesson.id);
+                  markDone();
+                }}
+                tracking={
+                  lesson.is_done || broken
+                    ? undefined
+                    : { lessonId: lesson.id, onSkipped: () => setSkipped(true), onBroken: () => videoFailed(lesson.id) }
+                }
               />
             ) : !active ? (
               <div className="flex aspect-video w-full items-center justify-center rounded-2xl bg-navy-950 p-6 text-center text-white/80 shadow-photo">
@@ -159,7 +208,7 @@ export function CoursePlayer({ slug, locale, t }: { slug: string; locale: Locale
                   <svg aria-hidden="true" viewBox="0 0 20 20" className="size-5 fill-current">
                     <path d="M10 2a4 4 0 0 0-4 4v2H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-1V6a4 4 0 0 0-4-4Zm-2 6V6a2 2 0 1 1 4 0v2H8Z" />
                   </svg>
-                  {t.learn.locked}
+                  {course.is_published ? t.learn.locked : t.learn.expiredTitle}
                 </p>
               </div>
             ) : null}
@@ -172,24 +221,30 @@ export function CoursePlayer({ slug, locale, t }: { slug: string; locale: Locale
                 <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-emerald-50 px-5 text-sm font-semibold text-emerald-800">
                   <CheckIcon /> {t.learn.watched}
                 </span>
-              ) : !active ? null : (
+              ) : !active ? null : countsAtEnd ? (
+                <p className="max-w-xs text-sm text-ink-muted">{t.learn.countsAtEnd}</p>
+              ) : (
                 <button type="button" onClick={markDone} disabled={marking} className={buttonClasses("primary", "disabled:cursor-wait disabled:opacity-70")}>
                   {marking ? t.learn.marking : t.learn.markDone}
                 </button>
               )}
             </div>
+            {skipped && !lesson.is_done ? (
+              <p role="status" className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">{t.learn.skipped}</p>
+            ) : null}
+            {broken ? <p role="alert" className="text-sm text-red-700">{t.learn.fileFallback}</p> : null}
             {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
             {lesson.description ? <p className="max-w-3xl whitespace-pre-line text-ink-muted">{lesson.description}</p> : null}
             <div className="flex flex-wrap justify-between gap-3 border-t border-navy-900/10 pt-5">
               {index > 0 ? (
-                <button type="button" onClick={() => setCurrentId(lessons[index - 1].id)} className={buttonClasses("secondary")}>
+                <button type="button" onClick={() => goTo(lessons[index - 1].id)} className={buttonClasses("secondary")}>
                   ← {t.learn.previous}
                 </button>
               ) : (
                 <span />
               )}
               {index < lessons.length - 1 ? (
-                <button type="button" onClick={() => setCurrentId(lessons[index + 1].id)} className={buttonClasses("secondary")}>
+                <button type="button" onClick={() => goTo(lessons[index + 1].id)} className={buttonClasses("secondary")}>
                   {t.learn.next} →
                 </button>
               ) : null}
@@ -203,7 +258,7 @@ export function CoursePlayer({ slug, locale, t }: { slug: string; locale: Locale
                 <li key={item.id}>
                   <button
                     type="button"
-                    onClick={() => setCurrentId(item.id)}
+                    onClick={() => goTo(item.id)}
                     aria-current={item.id === lesson.id ? "true" : undefined}
                     className="flex min-h-14 w-full items-center gap-3 border-b border-navy-900/5 px-5 py-3 text-left transition hover:bg-sky-50 aria-[current=true]:bg-sky-100"
                   >

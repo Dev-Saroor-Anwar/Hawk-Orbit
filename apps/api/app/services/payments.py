@@ -42,7 +42,7 @@ from app.schemas.course import (
 )
 from app.services import razorpay
 from app.services.access import access_end, aware, can_renew, is_active, renew, undo_renewal
-from app.services.courses import get_published_course_by_slug
+from app.services.courses import get_course_by_slug, get_published_course_by_slug
 from app.services.mailer import send_email
 
 logger = logging.getLogger(__name__)
@@ -255,7 +255,8 @@ async def confirm_payment(
     """Check what Razorpay Checkout handed back, then record the payment. Returns the
     payment and whether this call is the one that made it paid."""
     _require_enabled()
-    course = await get_published_course_by_slug(session, slug)
+    # The course may have been hidden while the student was paying.
+    course = await get_course_by_slug(session, slug)
     payment = await _payment_for_order(session, data.razorpay_order_id)
     if payment is None or payment.student_id != student.id or payment.course_id != course.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Payment not found.")

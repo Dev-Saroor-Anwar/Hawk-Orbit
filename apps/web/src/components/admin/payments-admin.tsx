@@ -140,7 +140,7 @@ export function PaymentsAdmin() {
   const paidCourses = courses.filter((course) => course.price_inr > 0);
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-6">
+    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6">
       <div>
         <h1 className="font-display text-3xl font-extrabold text-navy-900">Payments</h1>
         <p className="mt-1 max-w-2xl text-ink-muted">
@@ -220,7 +220,7 @@ export function PaymentsAdmin() {
         </div>
       ) : null}
       {payments && payments.length > 0 ? (
-        <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-navy-900/10">
+        <div className="relative overflow-x-auto rounded-2xl bg-white ring-1 ring-navy-900/10">
           <table className="w-full min-w-[900px] text-left text-sm">
             <thead className="border-b border-navy-900/10 text-ink-muted">
               <tr>

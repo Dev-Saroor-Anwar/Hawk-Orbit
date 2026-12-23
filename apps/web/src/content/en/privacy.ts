@@ -203,6 +203,7 @@ export const privacySections: PolicySection[] = [
         title: "The sign-in cookies we use",
         paragraphs: [
           "If you sign in to a student account, we set one strictly necessary cookie that keeps you signed in. It is removed when you sign out, or expires automatically after 30 days. If you do not sign in, you do not receive it.",
+          "While you watch a lecture video that we host, your browser remembers which parts you have played, so you can stop and finish later. This stays on your device. It is removed when you finish the lecture or sign out.",
           "Members of our team who sign in to the private admin area receive a strictly necessary sign-in cookie. It keeps them signed in securely while they manage the website, and it is removed when they sign out or expires automatically after a set number of hours. Visitors and students never receive this cookie.",
         ],
       },

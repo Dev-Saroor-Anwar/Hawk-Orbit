@@ -12,9 +12,11 @@ import { ApiError } from "@/lib/admin-api";
 import { formatPrice, formatTimestamp, mediaUrl, type Certificate, type MyCourse, type ParentCodeNeeded, type Payment, type Student } from "@/lib/api";
 import { studentApi } from "@/lib/student-api";
 
+import { accountError } from "./account-card";
 import { ParentCode } from "./parent-code";
 import { ForgotPassword } from "./password-reset";
 import type { CourseText } from "./types";
+import { forgetWatched } from "./watch-record";
 
 /** Only paths on this site, so the sign-in page can't send people elsewhere. */
 function safeNext(value: string | null): string | null {
@@ -47,6 +49,11 @@ function AuthForms({
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const password = String(form.get("password") ?? "");
+    const parentEmail = under18 ? String(form.get("parent-email") ?? "").trim() : null;
+    if (signingUp && parentEmail?.toLowerCase() === email.trim().toLowerCase()) {
+      setError(a.parentEmailSame);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -56,16 +63,24 @@ function AuthForms({
             email: email.trim(),
             password,
             under_18: under18,
-            parent_email: under18 ? String(form.get("parent-email") ?? "").trim() : null,
+            parent_email: parentEmail,
             language: locale,
           })
         : await studentApi.signIn(email.trim(), password);
       if (!("parent_code_token" in result)) return onSignedIn(result);
       setPending(result);
     } catch (err) {
-      setError(err instanceof ApiError && err.status !== 0 ? err.message : t.errors.network);
+      setError(errorText(err));
     }
     setBusy(false);
+  }
+
+  function errorText(err: unknown): string {
+    const status = err instanceof ApiError ? err.status : null;
+    if (status === 401) return a.wrongSignIn;
+    if (status === 409) return a.emailTaken;
+    if (status === 403) return a.emailAwaitsParent;
+    return accountError(err, t);
   }
 
   if (pending) {
@@ -232,6 +247,7 @@ function Dashboard({ student, locale, t, onSignedOut }: { student: Student; loca
 
   async function signOut() {
     await studentApi.signOut().catch(() => undefined);
+    forgetWatched();
     onSignedOut();
   }
 
@@ -298,11 +314,11 @@ function Dashboard({ student, locale, t, onSignedOut }: { student: Student; loca
                         <Link href={localizePath(locale, `/courses/${course.slug}/learn`)} className="inline-flex min-h-11 items-center text-sm font-semibold text-sky-600 hover:text-navy-900">
                           {a.continue} →
                         </Link>
-                      ) : (
+                      ) : course.is_published ? (
                         <Link href={localizePath(locale, `/courses/${course.slug}`)} className="inline-flex min-h-11 items-center text-sm font-semibold text-sky-600 hover:text-navy-900">
                           {fill(a.renew, { price: formatPrice(access.renewal_price_inr) })} →
                         </Link>
-                      )}
+                      ) : null}
                       {progress.certificate ? (
                         <Link
                           href={localizePath(locale, `/certificates/${progress.certificate.code}`)}

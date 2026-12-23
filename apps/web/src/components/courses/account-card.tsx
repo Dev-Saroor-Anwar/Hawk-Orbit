@@ -37,5 +37,6 @@ export function accountError(err: unknown, t: CourseText): string {
   if (err.status === 0) return t.errors.network;
   if (err.status === 429) return t.account.tooMany;
   if (err.status === 503) return t.account.emailUnavailable;
+  if (err.status === 422) return t.account.checkDetails;
   return t.errors.general;
 }

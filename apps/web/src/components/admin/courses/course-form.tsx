@@ -178,7 +178,7 @@ export function CourseForm({
         <input type="checkbox" name="is_published" defaultChecked={course?.is_published ?? false} className="mt-1 size-5 accent-navy-900" />
         <span>
           <span className="font-semibold text-ink">Show on the website</span>
-          <span className="block text-sm text-ink-muted">Leave this off while you add lessons. Turn it on when the course is ready.</span>
+          <span className="block text-sm text-ink-muted">Leave this off while you add lessons. Turn it on when the course is ready. If you hide a course later, students who already joined can still open it.</span>
         </span>
       </label>
 

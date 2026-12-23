@@ -42,7 +42,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** The root layout of the public website, in the language of the address. */
 export default async function SiteLayout({ children }: LayoutProps<"/[lang]">) {
   const locale = await getLocale();
-  const { navLinks, ui } = contentFor(locale);
+  const { courseText, navLinks, ui } = contentFor(locale);
 
   return (
     <html lang={localeInfo[locale].htmlLang} className={`${fontVariables} h-full antialiased`}>
@@ -54,7 +54,7 @@ export default async function SiteLayout({ children }: LayoutProps<"/[lang]">) {
         >
           {ui.common.skipToContent}
         </a>
-        <SiteHeader locale={locale} labels={{ ...ui.header, home: ui.common.homeLabel }} navLinks={navLinks} />
+        <SiteHeader locale={locale} labels={{ ...ui.header, home: ui.common.homeLabel, account: courseText.list.myLearning }} navLinks={navLinks} />
         <main id="main" className="flex-1">
           {children}
         </main>

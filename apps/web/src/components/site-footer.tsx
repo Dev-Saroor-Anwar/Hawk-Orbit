@@ -48,7 +48,7 @@ function ColumnTitle({ children }: { children: ReactNode }) {
 export async function SiteFooter() {
   const year = 2026;
   const locale = await getLocale();
-  const { involvement, navLinks, site, ui } = contentFor(locale);
+  const { courseText, involvement, navLinks, site, ui } = contentFor(locale);
   const t = ui.footer;
   const to = (path: string) => localizePath(locale, path);
 
@@ -69,7 +69,7 @@ export async function SiteFooter() {
         <nav aria-label={t.footerNav}>
           <ColumnTitle>{t.explore}</ColumnTitle>
           <ul className="mt-5 grid gap-3">
-            {navLinks.map((link) => (
+            {[...navLinks, { label: courseText.list.myLearning, href: "/account" }].map((link) => (
               <li key={link.href}>
                 <FooterLink href={to(link.href)}>{link.label}</FooterLink>
               </li>

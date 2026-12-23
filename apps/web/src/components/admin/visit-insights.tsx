@@ -187,13 +187,13 @@ export function VisitInsightsView() {
 
       {data ? (
         <div className="mt-6 grid gap-5">
-          <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Stat label="Page views" value={data.total_views} hint={`Last ${data.days} days`} />
             <Stat label="Visitors" value={data.total_visitors} hint="Each person counted once a day" />
             <Stat label="Views today" value={data.views_today} hint={`${count(data.visitors_today, "visitor", "visitors")} today`} />
             <Stat label="All-time views" value={data.all_time_views} hint="Since counting began" />
           </dl>
-          <div className="grid gap-5 lg:grid-cols-[1.6fr_1fr]">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.6fr_1fr]">
             <DailyChart daily={data.daily} />
             <TopPages pages={data.top_pages} />
           </div>

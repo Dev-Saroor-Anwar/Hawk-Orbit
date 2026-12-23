@@ -91,6 +91,9 @@ def test_too_many_applications_are_slowed_down(client: TestClient) -> None:
     for _ in range(5):
         assert client.post("/applications", json=STUDENT).status_code == 201
     assert client.post("/applications", json=STUDENT).status_code == 429
+    # A classmate on the same Wi-Fi can still apply.
+    classmate = STUDENT | {"email": "classmate@example.com"}
+    assert client.post("/applications", json=classmate).status_code == 201
 
 
 def test_admin_can_filter_mark_read_and_delete(admin_client: TestClient) -> None:

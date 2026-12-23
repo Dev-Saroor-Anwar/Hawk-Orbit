@@ -67,7 +67,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <p className="text-xs font-semibold tracking-wide text-ink-muted uppercase md:mt-3">Admin panel</p>
         </div>
         <nav aria-label="Admin" className="px-3 pb-3">
-          <ul className="flex gap-1 md:flex-col">
+          <ul className="flex flex-wrap gap-1 md:flex-col md:flex-nowrap">
             {sections.map((section) => (
               <li key={section.href}>
                 <Link
@@ -81,10 +81,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
             ))}
           </ul>
         </nav>
-        <div className="hidden border-t border-navy-900/10 p-5 text-sm md:block">
-          <p className="font-medium text-ink">{admin.name}</p>
-          <p className="truncate text-ink-muted">{admin.email}</p>
-          <div className="mt-3 flex gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 border-t border-navy-900/10 px-5 py-2 text-sm md:block md:p-5">
+          <div className="min-w-0">
+            <p className="font-medium text-ink">{admin.name}</p>
+            <p className="truncate text-ink-muted max-md:hidden">{admin.email}</p>
+          </div>
+          <div className="flex gap-4 md:mt-3">
             <button type="button" onClick={signOut} className="min-h-11 font-semibold text-sky-600 hover:text-navy-900">
               Sign out
             </button>

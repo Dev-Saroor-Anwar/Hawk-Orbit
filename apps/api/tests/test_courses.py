@@ -197,6 +197,38 @@ def test_sign_in_is_rate_limited(client: TestClient) -> None:
     assert blocked.status_code == 429
 
 
+def test_a_class_on_one_wifi_can_sign_up_and_sign_in(client: TestClient) -> None:
+    for number in range(12):
+        email = f"student{number}@example.com"
+        sign_up(client, email=email)
+        again = {"email": email, "password": STUDENT["password"]}
+        assert client.post("/students/login", json=again).status_code == 200
+
+
+def test_hidden_course_stays_open_to_students_who_joined(admin_client: TestClient) -> None:
+    course = create_course(admin_client)
+    lesson = add_lesson(admin_client, course["id"], "One")["lessons"][0]
+    slug = course["slug"]
+    sign_up(admin_client)
+    assert admin_client.post(f"/learn/courses/{slug}/enroll").status_code == 200
+    hidden = {"title": course["title"], "is_published": "false"}
+    assert admin_client.put(f"/admin/courses/{course['id']}", data=hidden).status_code == 200
+
+    assert [c["course"]["slug"] for c in admin_client.get("/learn/courses").json()] == [slug]
+    learning = admin_client.get(f"/learn/courses/{slug}").json()
+    assert learning["is_published"] is False
+    assert learning["lessons"][0]["video"]
+    done = admin_client.post(f"/learn/courses/{slug}/lessons/{lesson['id']}/complete")
+    assert done.json()["progress"]["certificate"]
+
+    # It stays invisible to visitors and to students who hadn't joined.
+    assert admin_client.get(f"/courses/{slug}").status_code == 404
+    sign_up(admin_client, email="late@example.com")
+    assert admin_client.get(f"/learn/courses/{slug}").status_code == 404
+    assert admin_client.get(f"/learn/courses/{slug}/status").status_code == 404
+    assert admin_client.post(f"/learn/courses/{slug}/enroll").status_code == 404
+
+
 def test_a_certificate_uses_the_summary_when_the_course_has_no_outcome(
     admin_client: TestClient,
 ) -> None:

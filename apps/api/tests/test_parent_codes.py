@@ -124,7 +124,7 @@ def test_signing_up_again_corrects_the_parents_email(
     assert enter(client, first, code_in(outbox[0])).status_code in (400, 401)
     # Choosing "18 or older" for the same email doesn't get around the parent.
     adult = client.post("/students/signup", json=STUDENT)
-    assert adult.status_code == 409
+    assert adult.status_code == 403
     assert enter(client, second, code_in(outbox[1])).status_code == 200
     # A finished account can't be replaced.
     assert client.post("/students/signup", json=CHILD).status_code == 409

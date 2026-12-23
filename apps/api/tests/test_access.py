@@ -227,6 +227,69 @@ def test_courses_without_a_time_limit_and_free_courses_never_expire(
         assert state["active"] and state["expires_at"] is None and not state["can_renew"]
 
 
+def test_a_free_renewal_adds_one_period(
+    admin_client: TestClient, rzp: FakeRazorpay, monkeypatch
+) -> None:
+    course = create_course(admin_client, price_inr=499, renewal_price_inr=0)
+    slug = course["slug"]
+    sign_up(admin_client)
+    buy(admin_client, rzp, slug, "pay_free1")
+    enroll = f"/learn/courses/{slug}/enroll"
+    before = admin_client.get(f"/learn/courses/{slug}").json()["access"]["expires_at"]
+    # Too early to renew, so nothing changes.
+    assert admin_client.post(enroll).json()["access"]["expires_at"] == before
+
+    travel(monkeypatch, days=130)
+    assert admin_client.get(f"/learn/courses/{slug}").json()["access"]["active"] is False
+    renewed = admin_client.post(enroll).json()["access"]
+    assert renewed["active"] is True
+    assert admin_client.post(enroll).json()["access"]["expires_at"] == renewed["expires_at"]
+
+
+def test_joining_again_does_not_renew_a_course_with_a_renewal_price(
+    admin_client: TestClient, rzp: FakeRazorpay, monkeypatch
+) -> None:
+    course = create_course(admin_client, price_inr=499, renewal_price_inr=50)
+    sign_up(admin_client)
+    buy(admin_client, rzp, course["slug"], "pay_free2")
+    travel(monkeypatch, days=130)
+    again = admin_client.post(f"/learn/courses/{course['slug']}/enroll")
+    assert again.json()["access"]["active"] is False
+
+
+def test_a_course_with_paying_students_cannot_be_deleted(
+    admin_client: TestClient, rzp: FakeRazorpay, monkeypatch
+) -> None:
+    course = create_course(admin_client, price_inr=499)
+    sign_up(admin_client)
+    buy(admin_client, rzp, course["slug"], "pay_keep")
+    path = f"/admin/courses/{course['id']}"
+    refused = admin_client.delete(path)
+    assert refused.status_code == 409
+    assert "1 student who paid" in refused.json()["detail"]
+    assert admin_client.get(f"/learn/courses/{course['slug']}").status_code == 200
+    # Once their access has ended, it can go.
+    travel(monkeypatch, days=130)
+    assert admin_client.delete(path).status_code == 204
+
+
+def test_a_payment_counts_if_the_course_was_hidden_meanwhile(
+    admin_client: TestClient, rzp: FakeRazorpay
+) -> None:
+    course = create_course(admin_client, price_inr=499)
+    slug = course["slug"]
+    sign_up(admin_client)
+    order = admin_client.post(f"/learn/courses/{slug}/checkout").json()["order_id"]
+    hidden = {"title": course["title"], "price_inr": "499", "is_published": "false"}
+    assert admin_client.put(f"/admin/courses/{course['id']}", data=hidden).status_code == 200
+    rzp.pay(order, "pay_hidden")
+    paid = admin_client.post(
+        f"/learn/courses/{slug}/payment", json=confirmation(order, "pay_hidden")
+    )
+    assert paid.status_code == 200, paid.text
+    assert paid.json()["access"]["active"] is True
+
+
 def test_course_access_settings_are_checked(admin_client: TestClient) -> None:
     for bad in ({"access_months": -1}, {"access_months": 999}, {"renewal_price_inr": -5}):
         response = admin_client.post(

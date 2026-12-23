@@ -95,8 +95,9 @@ export function LanguageSwitch({ locale, label }: Props) {
         className="group inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-full border border-navy-900/15 bg-paper px-3.5 text-sm font-semibold whitespace-nowrap text-navy-900 shadow-card transition hover:-translate-y-0.5 hover:border-navy-900/40 hover:bg-sky-50 hover:shadow-card-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 active:translate-y-0 active:scale-[0.97]"
       >
         <GlobeIcon />
-        <span className="hidden sm:inline">{localeInfo[locale].label}</span>
-        <span className="sm:hidden">{localeInfo[locale].short}</span>
+        {/* The short name also shows where the full menu row leaves little room. */}
+        <span className={`hidden sm:inline lg:hidden ${localeInfo[locale].longMenu ? "2xl:inline" : "xl:inline"}`}>{localeInfo[locale].label}</span>
+        <span className={`sm:hidden lg:inline ${localeInfo[locale].longMenu ? "2xl:hidden" : "xl:hidden"}`}>{localeInfo[locale].short}</span>
         <svg aria-hidden="true" viewBox="0 0 24 24" className={`size-4 transition-transform duration-200 ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
           <path d="m6 9 6 6 6-6" />
         </svg>

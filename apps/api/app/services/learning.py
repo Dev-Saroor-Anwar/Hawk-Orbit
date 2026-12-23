@@ -20,9 +20,11 @@ from app.constants import (
     PARENT_CODE_TOKEN_TYPE,
     PASSWORD_RESET_EMAILS_PER_HOUR,
     PASSWORD_RESET_MINUTES,
+    PASSWORD_RESET_RATE_LIMIT,
     PASSWORD_RESET_TOKEN_TYPE,
     STUDENT_AUTH_RATE_LIMIT,
     STUDENT_AUTH_RATE_WINDOW_SECONDS,
+    STUDENT_SIGN_IN_RATE_LIMIT,
     STUDENT_TOKEN_TYPE,
     UNCONFIRMED_SIGNUP_DAYS,
 )
@@ -41,7 +43,7 @@ from app.schemas.course import (
     StudentSignup,
 )
 from app.services import parent_codes
-from app.services.access import access_end, access_out, aware, is_active, renew
+from app.services.access import access_end, access_out, aware, can_renew, is_active, renew
 from app.services.auth import (
     DUMMY_HASH,
     create_token,
@@ -52,8 +54,8 @@ from app.services.auth import (
 )
 from app.services.courses import (
     course_out,
+    get_course_by_slug,
     get_course_or_404,
-    get_published_course_by_slug,
     lesson_out,
 )
 from app.services.gallery import not_found
@@ -69,17 +71,28 @@ _attempts: dict[str, deque[float]] = defaultdict(deque)
 _reset_emails: dict[int, deque[float]] = defaultdict(deque)
 
 
-def check_rate_limit(visitor: str) -> None:
+def check_rate_limit(visitor: str, limit: int = STUDENT_AUTH_RATE_LIMIT) -> None:
     now = time.monotonic()
     times = _attempts[visitor]
     while times and now - times[0] > STUDENT_AUTH_RATE_WINDOW_SECONDS:
         times.popleft()
-    if len(times) >= STUDENT_AUTH_RATE_LIMIT:
+    if len(times) >= limit:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many attempts. Please wait a few minutes and try again.",
         )
     times.append(now)
+
+
+def check_sign_in_limit(visitor: str, email: str) -> None:
+    """Stop someone guessing one student's password, without blocking their classmates."""
+    check_rate_limit(visitor)
+    check_rate_limit(f"{visitor} {email.lower()}", STUDENT_SIGN_IN_RATE_LIMIT)
+
+
+def check_reset_limit(visitor: str) -> None:
+    """Each request can email someone, so few are allowed from one address."""
+    check_rate_limit(f"{visitor} password reset", PASSWORD_RESET_RATE_LIMIT)
 
 
 def reset_rate_limit() -> None:
@@ -169,7 +182,7 @@ async def sign_up(session: AsyncSession, data: StudentSignup) -> Student:
             raise _email_taken()
         if not data.under_18:
             raise HTTPException(
-                status.HTTP_409_CONFLICT,
+                status.HTTP_403_FORBIDDEN,
                 "This email is waiting for a parent's code. Sign in to enter it, or contact "
                 "us if you are 18 or older.",
             )
@@ -406,6 +419,15 @@ async def _get_enrollment(
     )
 
 
+async def _course_for_student(session: AsyncSession, student: Student, slug: str) -> Course:
+    """A course the student can open: any published one, and a hidden one they joined
+    before it was hidden. To everyone else a hidden course doesn't exist."""
+    course = await get_course_by_slug(session, slug)
+    if not course.is_published and await _get_enrollment(session, student.id, course.id) is None:
+        raise not_found("Course")
+    return course
+
+
 async def _require_enrollment(session: AsyncSession, student: Student, course: Course):
     enrollment = await _get_enrollment(session, student.id, course.id)
     if enrollment is None:
@@ -424,7 +446,7 @@ def _require_active(course: Course, enrollment: Enrollment) -> None:
 async def enrollment_status(
     session: AsyncSession, student: Student, slug: str
 ) -> EnrollmentStatusOut:
-    course = await get_published_course_by_slug(session, slug)
+    course = await _course_for_student(session, student, slug)
     enrollment = await _get_enrollment(session, student.id, course.id)
     if enrollment is None:
         return EnrollmentStatusOut(enrolled=False)
@@ -435,9 +457,22 @@ async def enrollment_status(
 
 
 async def enroll(session: AsyncSession, student: Student, slug: str) -> LearnCourseOut:
-    """Enrol a student in a free course. Enrolling twice is harmless."""
-    course = await get_published_course_by_slug(session, slug)
-    if await _get_enrollment(session, student.id, course.id) is None:
+    """Enrol a student in a free course, or renew a paid one whose renewal is free.
+    Enrolling twice is harmless."""
+    course = await _course_for_student(session, student, slug)
+    # Locked, so two clicks at once can't add the free period twice.
+    enrollment = await session.scalar(
+        select(Enrollment)
+        .where(Enrollment.student_id == student.id, Enrollment.course_id == course.id)
+        .with_for_update(of=Enrollment)
+        .execution_options(populate_existing=True)
+    )
+    if enrollment is not None:
+        free_renewal = course.is_published and course.renewal_price_inr == 0
+        if free_renewal and can_renew(course, enrollment):
+            renew(course, enrollment)
+        await session.commit()
+    else:
         if course.price_inr > 0:
             raise HTTPException(
                 status.HTTP_402_PAYMENT_REQUIRED,
@@ -454,7 +489,7 @@ async def enroll(session: AsyncSession, student: Student, slug: str) -> LearnCou
 async def learn_course(session: AsyncSession, student: Student, slug: str) -> LearnCourseOut:
     """The course with the student's progress. Once their access ends, the lessons are
     still listed, without their videos, so they can see what renewing brings back."""
-    course = await get_published_course_by_slug(session, slug)
+    course = await _course_for_student(session, student, slug)
     enrollment = await _require_enrollment(session, student, course)
     progress, done = await _progress(session, student.id, course, enrollment)
     access = access_out(course, enrollment)
@@ -507,7 +542,7 @@ async def complete_lesson(
     session: AsyncSession, student: Student, slug: str, lesson_id: int
 ) -> LearnCourseOut:
     """Mark a lesson as watched. Finishing the last one issues the certificate."""
-    course = await get_published_course_by_slug(session, slug)
+    course = await _course_for_student(session, student, slug)
     enrollment = await _require_enrollment(session, student, course)
     _require_active(course, enrollment)
     lesson = next(
@@ -536,8 +571,6 @@ async def my_courses(session: AsyncSession, student: Student) -> list[MyCourseOu
     result = []
     for enrollment in enrollments.unique():
         course = await get_course_or_404(session, enrollment.course_id)
-        if not course.is_published:
-            continue
         progress, _ = await _progress(session, student.id, course, enrollment)
         out = MyCourseOut(
             course=course_out(course),

@@ -94,7 +94,10 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
   }
 
   function errorText(err: unknown): string {
-    if (err instanceof ApiError) return err.status === 0 ? t.errors.network : err.message;
+    if (!(err instanceof ApiError)) return t.errors.general;
+    if (err.status === 0) return t.errors.network;
+    if (err.status === 503) return t.course.paymentUnavailable;
+    if (err.status === 400) return t.course.confirmFailed;
     return t.errors.general;
   }
 
@@ -111,6 +114,7 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
   }
 
   async function buy() {
+    let failed = false;
     setBusy(t.course.opening);
     setMessage(null);
     try {
@@ -120,11 +124,17 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
         name: siteName,
         color: "#03367a",
         returnPath: localizePath(locale, coursePath),
+        onFailed: (reason) => {
+          failed = true;
+          setMessage(fill(t.course.paymentFailed, { reason }));
+        },
       });
       if (!result) {
-        setMessage(t.course.paymentCancelled);
+        // After a failed try, the reason stays on the page.
+        if (!failed) setMessage(t.course.paymentCancelled);
         return;
       }
+      setMessage(null);
       setBusy(t.course.confirming);
       try {
         await studentApi.confirmPayment(course.slug, result);
@@ -139,15 +149,19 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
       router.push(learnPath);
     } catch (err) {
       setBusy(null);
-      if (err instanceof ApiError) setMessage(errorText(err));
+      // Already enrolled, for example in another tab: show the course as it stands now.
+      if (err instanceof ApiError && err.status === 409) await refresh().catch(() => setMessage(t.errors.network));
       else if (err instanceof Error && err.message === "checkout-load-failed") setMessage(t.course.checkoutLoadFailed);
-      else setMessage(fill(t.course.paymentFailed, { reason: err instanceof Error ? err.message : "" }));
+      else setMessage(errorText(err));
     }
   }
 
   const priceLabel = paid ? formatPrice(course.price_inr) : t.free;
   const renewalLabel = formatPrice(course.renewal_price_inr);
   const cannotPay = paid && !course.payments_enabled;
+  // A renewal price of 0 means renewing is free, so it skips payment.
+  const freeRenewal = course.renewal_price_inr === 0;
+  const renew = freeRenewal ? join : buy;
   const limited = paid && course.access_months > 0;
   const date = (value: string | null) => (value ? formatTimestamp(value, t.dateLocale) : "");
   const payButtonClasses = buttonClasses("primary", "w-full disabled:cursor-wait disabled:opacity-70");
@@ -159,12 +173,12 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
     action = (
       <>
         <p className="font-semibold text-navy-900">{fill(t.course.accessEnded, { date: date(state.access.expires_at) })}</p>
-        {cannotPay ? (
+        {cannotPay && !freeRenewal ? (
           <Link href={localizePath(locale, "/contact")} className={buttonClasses("secondary", "w-full")}>
             {t.course.contactUs}
           </Link>
         ) : (
-          <button type="button" onClick={buy} disabled={busy !== null} className={payButtonClasses}>
+          <button type="button" onClick={renew} disabled={busy !== null} className={payButtonClasses}>
             {busy ?? fill(t.course.renew, { price: renewalLabel })}
           </button>
         )}
@@ -182,8 +196,8 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
         </Link>
         <p className="text-sm text-ink-muted">{fill(t.course.enrolled, { done, total })}</p>
         {expiresAt ? <p className="text-sm text-ink-muted">{fill(t.course.accessUntil, { date: date(expiresAt) })}</p> : null}
-        {canRenew && !cannotPay ? (
-          <button type="button" onClick={buy} disabled={busy !== null} className={buttonClasses("secondary", "w-full disabled:cursor-wait disabled:opacity-70")}>
+        {canRenew && (freeRenewal || !cannotPay) ? (
+          <button type="button" onClick={renew} disabled={busy !== null} className={buttonClasses("secondary", "w-full disabled:cursor-wait disabled:opacity-70")}>
             {busy ?? fill(t.course.renewEarly, { price: renewalLabel })}
           </button>
         ) : null}
@@ -231,7 +245,7 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
       <p role="status" aria-live="polite" className="text-sm text-red-700 empty:hidden">
         {message}
       </p>
-      {paid && !cannotPay && (state.kind !== "enrolled" || state.access.can_renew) ? (
+      {paid && !cannotPay && (state.kind !== "enrolled" || (state.access.can_renew && !freeRenewal)) ? (
         <p className="text-sm text-ink-muted">
           {state.kind === "enrolled" ? t.course.renewalRefundNote : t.course.refundNote}{" "}
           <Link href={localizePath(locale, "/refund-policy")} className="font-semibold text-sky-600 hover:text-navy-900">

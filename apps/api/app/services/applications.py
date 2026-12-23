@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.constants import (
+    APPLICATION_EMAIL_RATE_LIMIT,
     APPLICATION_KINDS,
     APPLICATION_RATE_LIMIT,
     APPLICATION_RATE_WINDOW_SECONDS,
@@ -40,17 +41,25 @@ def to_out(application: Application) -> ApplicationOut:
     )
 
 
-def check_rate_limit(visitor: str) -> None:
+def check_rate_limit(visitor: str, email: str) -> None:
+    """Limit how much one address sends, and more tightly how much one person sends."""
     now = time.monotonic()
-    times = _recent[visitor]
-    while times and now - times[0] > APPLICATION_RATE_WINDOW_SECONDS:
-        times.popleft()
-    if len(times) >= APPLICATION_RATE_LIMIT:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="You have sent several applications already. Please try again in a few minutes.",
-        )
-    times.append(now)
+    limits = (
+        (f"{visitor} {email.lower()}", APPLICATION_EMAIL_RATE_LIMIT),
+        (visitor, APPLICATION_RATE_LIMIT),
+    )
+    for key, limit in limits:
+        times = _recent[key]
+        while times and now - times[0] > APPLICATION_RATE_WINDOW_SECONDS:
+            times.popleft()
+        if len(times) >= limit:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="You have sent several applications already. "
+                "Please try again in a few minutes.",
+            )
+    for key, _ in limits:
+        _recent[key].append(now)
 
 
 def reset_rate_limit() -> None:

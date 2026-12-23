@@ -12,7 +12,7 @@ import { Container } from "./container";
 import { LanguageSwitch } from "./language-switch";
 import { NavLink } from "./nav-link";
 
-type Props = { locale: Locale; labels: Content["ui"]["header"] & { home: string }; navLinks: Content["navLinks"] };
+type Props = { locale: Locale; labels: Content["ui"]["header"] & { home: string; account: string }; navLinks: Content["navLinks"] };
 
 export function SiteHeader({ locale, labels, navLinks }: Props) {
   const to = (path: string) => localizePath(locale, path);
@@ -63,7 +63,7 @@ export function SiteHeader({ locale, labels, navLinks }: Props) {
               <li key={link.href}>
                 <NavLink
                   href={to(link.href)}
-                  className="relative rounded-full whitespace-nowrap px-3 py-2 text-sm font-medium text-ink-muted transition-colors after:absolute after:inset-x-3 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-sky-500 after:transition-transform after:duration-300 hover:bg-navy-900/5 hover:text-navy-900 hover:after:scale-x-100 active:bg-navy-900/10 aria-[current=page]:text-navy-900 aria-[current=page]:after:scale-x-100"
+                  className="relative rounded-full whitespace-nowrap px-2.5 py-2 xl:px-3 text-sm font-medium text-ink-muted transition-colors after:absolute after:inset-x-2.5 xl:after:inset-x-3 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-sky-500 after:transition-transform after:duration-300 hover:bg-navy-900/5 hover:text-navy-900 hover:after:scale-x-100 active:bg-navy-900/10 aria-[current=page]:text-navy-900 aria-[current=page]:after:scale-x-100"
                 >
                   {link.label}
                 </NavLink>
@@ -74,6 +74,17 @@ export function SiteHeader({ locale, labels, navLinks }: Props) {
 
         <div className="flex items-center gap-2">
           <LanguageSwitch locale={locale} label={labels.language} />
+          <Link
+            href={to("/account")}
+            aria-label={labels.account}
+            title={labels.account}
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border max-[359px]:hidden border-navy-900/15 bg-paper text-navy-900 shadow-card transition hover:-translate-y-0.5 hover:border-navy-900/40 hover:bg-sky-50 hover:shadow-card-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 active:translate-y-0 active:scale-[0.97]"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
+            </svg>
+          </Link>
           <ButtonLink href={to("/get-involved")} className="whitespace-nowrap max-sm:hidden">
             {labels.joinUs}
           </ButtonLink>
@@ -96,7 +107,7 @@ export function SiteHeader({ locale, labels, navLinks }: Props) {
         <nav id="mobile-menu" aria-label={labels.mainNav} className={`border-t border-navy-900/10 bg-paper ${menuHidden}`}>
           <Container className="py-4">
             <ul className="flex flex-col">
-              {navLinks.map((link) => (
+              {[...navLinks, { label: labels.account, href: "/account" }].map((link) => (
                 <li key={link.href}>
                   <NavLink
                     href={to(link.href)}

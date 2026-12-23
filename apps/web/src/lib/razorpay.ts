@@ -52,16 +52,17 @@ function loadCheckout(): Promise<void> {
 
 /**
  * Opens Razorpay Checkout for an order. Resolves with the payment details to confirm, or
- * null if the buyer closed the window. Rejects with the reason if the payment failed.
+ * null if the buyer closed the window. A failed try doesn't end it: the window stays open
+ * so the buyer can try again, and `onFailed` gets the reason each time.
  */
 export async function payWithRazorpay(
   checkout: Checkout,
-  options: { name: string; color: string; returnPath: string },
+  options: { name: string; color: string; returnPath: string; onFailed: (reason: string) => void },
 ): Promise<RazorpaySuccess | null> {
   await loadCheckout();
   const Razorpay = window.Razorpay;
   if (!Razorpay) throw new Error("checkout-load-failed");
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     const instance = new Razorpay({
       key: checkout.key_id,
       order_id: checkout.order_id,
@@ -80,7 +81,7 @@ export async function payWithRazorpay(
         : {}),
       modal: { ondismiss: () => resolve(null), confirm_close: true },
     });
-    instance.on("payment.failed", (response) => reject(new Error(response.error.description || "payment failed")));
+    instance.on("payment.failed", (response) => options.onFailed(response.error.description ?? ""));
     instance.open();
   });
 }

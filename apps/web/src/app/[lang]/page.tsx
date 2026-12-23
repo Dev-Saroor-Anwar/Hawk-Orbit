@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { ButtonLink } from "@/components/button-link";
 import { Container } from "@/components/container";
+import { CourseCard } from "@/components/courses/course-card";
 import { PhotoPlaceholder } from "@/components/photo-placeholder";
 import { SectionDivider } from "@/components/section-divider";
 import { SectionHeading } from "@/components/section-heading";
@@ -12,6 +13,7 @@ import { contentFor, fill } from "@/content";
 import { localizePath } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
 import { mediaUrl, photoAlt } from "@/lib/api";
+import { getCourses } from "@/lib/courses";
 import { getGalleryPhotos } from "@/lib/gallery";
 import { pageMetadata } from "@/lib/seo";
 import { getSiteImages } from "@/lib/site-images";
@@ -28,13 +30,14 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Home() {
   const locale = await getLocale();
-  const { foundingBatch, galleryPreview, impactStats, involvement, latestUpdates, mission, site, vision, whatWeDo, ui } =
+  const { courseText, foundingBatch, galleryPreview, impactStats, involvement, latestUpdates, mission, site, vision, whatWeDo, ui } =
     contentFor(locale);
   const t = ui.home;
   const to = (path: string) => localizePath(locale, path);
-  const [images, team, featured, latest] = await Promise.all([
+  const [images, team, courses, featured, latest] = await Promise.all([
     getSiteImages(),
     getTeam(),
+    getCourses(),
     getGalleryPhotos({ featured: true, limit: 5 }),
     getGalleryPhotos({ limit: 5 }),
   ]);
@@ -124,6 +127,27 @@ export default async function Home() {
           </ol>
         </Container>
       </section>
+
+      {/* Courses, once there are some on the website */}
+      {courses.length > 0 ? (
+        <section>
+          <Container className="pb-14 lg:pb-16">
+            <div className="flex flex-wrap items-end justify-between gap-6">
+              <SectionHeading eyebrow={courseText.list.eyebrow} title={courseText.list.title} />
+              <ButtonLink href={to("/courses")} variant="secondary" arrow>
+                {courseText.account.browse}
+              </ButtonLink>
+            </div>
+            <ul className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {courses.slice(0, 3).map((course) => (
+                <li key={course.id}>
+                  <CourseCard course={course} href={to(`/courses/${course.slug}`)} t={courseText} />
+                </li>
+              ))}
+            </ul>
+          </Container>
+        </section>
+      ) : null}
 
       <SectionDivider from="bg-paper" to="text-navy-900" shape="wave" flip />
 

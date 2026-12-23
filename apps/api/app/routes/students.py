@@ -75,7 +75,7 @@ async def sign_up(
 async def sign_in(
     body: StudentLogin, request: Request, response: Response, session: SessionDep
 ) -> StudentOut | ParentCodeNeeded:
-    learning_service.check_rate_limit(_visitor(request))
+    learning_service.check_sign_in_limit(_visitor(request), str(body.email))
     student = await learning_service.sign_in(session, str(body.email), body.password)
     if student is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
@@ -115,7 +115,7 @@ async def forgot_password(
 ) -> None:
     """Email a link for choosing a new password. The answer is the same whether or not
     the address has an account."""
-    learning_service.check_rate_limit(_visitor(request))
+    learning_service.check_reset_limit(_visitor(request))
     message = await learning_service.reset_email(session, str(body.email), body.language)
     if message is not None:
         background.add_task(learning_service.send_reset_email, message)
@@ -169,7 +169,8 @@ async def enrollment_status(
 
 @learn_router.post("/courses/{slug}/enroll", response_model=LearnCourseOut)
 async def enroll(slug: str, student: CurrentStudent, session: SessionDep) -> LearnCourseOut:
-    """Join a free course. Paid courses answer 402 until online payment is added."""
+    """Join a free course, or renew a paid one whose renewal is free. Buying a paid
+    course goes through checkout, so it answers 402 here."""
     return await learning_service.enroll(session, student, slug)
 
 

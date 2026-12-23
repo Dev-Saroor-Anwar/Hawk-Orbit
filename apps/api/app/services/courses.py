@@ -1,8 +1,8 @@
 """Course categories, courses and their video lessons, as admins manage them and
 visitors browse them."""
 
-from fastapi import UploadFile
-from sqlalchemy import func, select, update
+from fastapi import HTTPException, UploadFile, status
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -15,7 +15,7 @@ from app.constants import (
     LESSON_DURATION_MAX_MINUTES,
     LESSON_VIDEO_NAME_MAX_LENGTH,
 )
-from app.models import Course, CourseCategory, Enrollment, Lesson
+from app.models import Course, CourseCategory, Enrollment, Lesson, Payment
 from app.schemas.course import (
     AdminCourseDetailOut,
     AdminLessonOut,
@@ -30,6 +30,7 @@ from app.schemas.course import (
     Video,
     VideoFileOut,
 )
+from app.services.access import is_active
 from app.services.gallery import invalid, not_found, slugify
 from app.services.media import delete_media, media_url, save_image
 from app.services.private_videos import delete_video, preview_path, save_video, stream_path
@@ -229,13 +230,19 @@ async def get_course_or_404(session: AsyncSession, course_id: int) -> Course:
     return course
 
 
-async def get_published_course_by_slug(session: AsyncSession, slug: str) -> Course:
+async def get_course_by_slug(session: AsyncSession, slug: str) -> Course:
+    """A course, hidden or not. Check who is asking before showing a hidden one."""
     course = await session.scalar(
-        select(Course)
-        .where(Course.slug == slug, Course.is_published.is_(True))
-        .options(_with_lessons())
+        select(Course).where(Course.slug == slug).options(_with_lessons())
     )
     if course is None:
+        raise not_found("Course")
+    return course
+
+
+async def get_published_course_by_slug(session: AsyncSession, slug: str) -> Course:
+    course = await get_course_by_slug(session, slug)
+    if not course.is_published:
         raise not_found("Course")
     return course
 
@@ -337,9 +344,34 @@ async def update_course(
     return await admin_course(session, course_id)
 
 
+async def _paying_students(session: AsyncSession, course: Course) -> int:
+    """How many students bought this course and still have access to it."""
+    enrollments = await session.scalars(
+        select(Enrollment).where(
+            Enrollment.course_id == course.id,
+            exists().where(
+                Payment.course_id == course.id,
+                Payment.student_id == Enrollment.student_id,
+                Payment.status == "paid",
+            ),
+        )
+    )
+    return sum(is_active(enrollment, course=course) for enrollment in enrollments.unique())
+
+
 async def delete_course(session: AsyncSession, course_id: int) -> None:
-    """Delete a course and its lessons. Certificates already issued stay valid."""
+    """Delete a course and its lessons. Certificates already issued stay valid. Refused
+    while students who paid for it can still watch."""
     course = await get_course_or_404(session, course_id)
+    paying = await _paying_students(session, course)
+    if paying:
+        who = "1 student who paid" if paying == 1 else f"{paying} students who paid"
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"{who} can still watch this course, so it can't be deleted. Turn off "
+            '"Show on the website" to hide it from everyone else, or remove those '
+            "students from the course first.",
+        )
     cover = course.cover_path
     videos = [lesson.video_path for lesson in course.lessons]
     await session.delete(course)

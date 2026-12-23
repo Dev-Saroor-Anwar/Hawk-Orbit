@@ -75,7 +75,10 @@ ANSWER_LABEL_MAX_LENGTH = 80
 ANSWER_MAX_LENGTH = 500
 ANSWERS_MAX_COUNT = 10
 # Each visitor may send this many applications per window, to slow down spam.
-APPLICATION_RATE_LIMIT = 5
+# A whole class can share one Wi-Fi address, so the limit for an address is generous and
+# the one for each email from it is small.
+APPLICATION_RATE_LIMIT = 60
+APPLICATION_EMAIL_RATE_LIMIT = 5
 APPLICATION_RATE_WINDOW_SECONDS = 600
 
 # Page views. Each page load counts, refreshes included. Visitors are told apart by a
@@ -111,7 +114,11 @@ CERTIFICATE_CODE_LENGTH = 10
 CERTIFICATE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 CERTIFICATE_CODE_PREFIX = "HO"
 # Each visitor may try to sign in or sign up this many times per window.
-STUDENT_AUTH_RATE_LIMIT = 10
+# The limit for an address is generous, because a whole class can share one Wi-Fi. Sign-in
+# tries for one email from that address are limited separately.
+STUDENT_AUTH_RATE_LIMIT = 150
+STUDENT_SIGN_IN_RATE_LIMIT = 10
+PASSWORD_RESET_RATE_LIMIT = 10
 STUDENT_AUTH_RATE_WINDOW_SECONDS = 600
 # "Forgot password" links: how long one works, and how many one account can be sent an hour.
 PASSWORD_RESET_TOKEN_TYPE = "password-reset"

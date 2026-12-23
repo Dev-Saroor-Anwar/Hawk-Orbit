@@ -56,7 +56,7 @@ function Students({ course }: { course: AdminCourseDetail }) {
   }, [course.id]);
 
   return (
-    <section aria-labelledby="students-heading" className="grid gap-4">
+    <section aria-labelledby="students-heading" className="grid grid-cols-1 gap-4">
       <h2 id="students-heading" className="font-display text-2xl font-extrabold text-navy-900">
         Students {students ? <span className="text-ink-muted">({students.length})</span> : null}
       </h2>
@@ -82,7 +82,7 @@ function Students({ course }: { course: AdminCourseDetail }) {
       {students === null && !error ? <p className="text-ink-muted">Loading…</p> : null}
       {students?.length === 0 ? <p className="text-ink-muted">Nobody has joined this course yet.</p> : null}
       {students && students.length > 0 ? (
-        <div className="overflow-x-auto rounded-2xl bg-white ring-1 ring-navy-900/10">
+        <div className="relative overflow-x-auto rounded-2xl bg-white ring-1 ring-navy-900/10">
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="border-b border-navy-900/10 text-ink-muted">
               <tr>
@@ -177,6 +177,7 @@ export function EditCourse({ id }: { id: number }) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not delete the course.");
       setDeleting(false);
+      setConfirming(false);
     }
   }
 
@@ -190,7 +191,7 @@ export function EditCourse({ id }: { id: number }) {
   if (!course) return <p className="mx-auto max-w-4xl text-ink-muted">Loading course…</p>;
 
   return (
-    <div className="mx-auto grid max-w-4xl gap-10">
+    <div className="mx-auto grid max-w-4xl grid-cols-1 gap-10">
       <div>
         <Link href="/admin/courses" className="text-sm font-semibold text-sky-600 hover:text-navy-900">
           ← Courses
@@ -239,11 +240,15 @@ export function EditCourse({ id }: { id: number }) {
           Delete this course
         </h2>
         <p className="text-ink-muted">
-          This removes the course, its lectures and students&rsquo; progress. Certificates already issued stay valid. To take the course off the website for now, turn off &ldquo;Show on the website&rdquo; instead.
+          This removes the course, its lectures and students&rsquo; progress. Certificates already issued stay valid. To take the course off the website for now, turn off &ldquo;Show on the website&rdquo; instead: students who already joined keep it. A course can&rsquo;t be deleted while students who paid can still watch it.
         </p>
         {confirming ? (
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-sm font-semibold text-ink">Delete {course.title} for good?</span>
+            <span className="text-sm font-semibold text-ink">Delete {course.title} for good?
+              {course.enrollment_count > 0
+                ? ` ${course.enrollment_count} ${course.enrollment_count === 1 ? "student has" : "students have"} joined it and will lose it.`
+                : ""}
+            </span>
             <DangerButton type="button" onClick={remove} disabled={deleting}>
               {deleting ? "Deleting…" : "Delete course"}
             </DangerButton>
