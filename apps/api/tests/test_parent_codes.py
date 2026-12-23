@@ -99,7 +99,7 @@ def test_the_code_cannot_be_guessed(client: TestClient, outbox: list[dict]) -> N
     assert enter(client, pending, code_in(outbox[1])).status_code == 200
 
 
-@pytest.mark.parametrize("language", ["hi", "ta", "ml"])
+@pytest.mark.parametrize("language", ["hi", "ta", "ml", "kn"])
 def test_the_email_uses_the_students_language(
     client: TestClient, outbox: list[dict], language: str
 ) -> None:

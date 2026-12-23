@@ -7,7 +7,7 @@ export type { PolicyBlock, PolicySection, PolicySubsection } from "../en/privacy
  * and update both files together when the policy changes.
  */
 
-export const privacyLastUpdated: string = "22 दिसंबर 2026";
+export const privacyLastUpdated: string = "23 दिसंबर 2026";
 export const privacyEffectiveFrom: string = "21 दिसंबर 2026";
 
 export const privacySummary: string[] = [

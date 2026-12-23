@@ -1,9 +1,9 @@
 /**
  * The languages the public website is available in. English lives at the plain
- * addresses (/about); the others live under their code (/hi/about, /ta/about, /ml/about).
+ * addresses (/about); the others live under their code (/hi/about, /ta/about, /ml/about, /kn/about).
  * The proxy maps the plain addresses onto the [lang] route internally, so visitors never see /en.
  */
-export const locales = ["en", "hi", "ta", "ml"] as const;
+export const locales = ["en", "hi", "ta", "ml", "kn"] as const;
 
 export type Locale = (typeof locales)[number];
 
@@ -24,6 +24,7 @@ export const localeInfo: Record<
   hi: { label: "हिन्दी", short: "हिं", name: "Hindi", htmlLang: "hi-IN", ogLocale: "hi_IN" },
   ta: { label: "தமிழ்", short: "த", name: "Tamil", htmlLang: "ta-IN", ogLocale: "ta_IN", longMenu: true },
   ml: { label: "മലയാളം", short: "മ", name: "Malayalam", htmlLang: "ml-IN", ogLocale: "ml_IN", longMenu: true },
+  kn: { label: "ಕನ್ನಡ", short: "ಕ", name: "Kannada", htmlLang: "kn-IN", ogLocale: "kn_IN", longMenu: true },
 };
 
 /** A site path in the given language: "/about" stays "/about" in English and becomes "/hi/about" in Hindi. */

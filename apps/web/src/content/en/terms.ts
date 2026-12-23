@@ -8,7 +8,7 @@
 
 import type { PolicySection } from "./privacy";
 
-export const termsLastUpdated: string = "22 December 2026";
+export const termsLastUpdated: string = "23 December 2026";
 export const termsEffectiveFrom: string = "22 December 2026";
 
 export const termsSummary: string[] = [

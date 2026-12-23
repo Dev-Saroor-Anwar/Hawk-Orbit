@@ -1,7 +1,7 @@
 /**
  * Every fixed piece of wording on the public website that is not in site.ts,
  * applications.ts or privacy.ts: page headings, buttons, labels and messages.
- * The versions in content/hi, content/ta and content/ml must have exactly the same shape.
+ * The versions in the other languages must have exactly the same shape.
  */
 
 export const seo = {
@@ -267,7 +267,7 @@ export const ui = {
     contactIntro:
       "To use any of your rights, withdraw your consent, raise a complaint or ask a question about this policy, contact our Grievance Officer. Please tell us your name, how you have been in touch with us, and what you would like us to do.",
     contactOfficer:
-      "Our Grievance Officer is the person in our team responsible for answering questions and complaints about personal data. You can write in English or Hindi, and you do not need to use any special form or legal language.",
+      "Our Grievance Officer is the person in our team responsible for answering questions and complaints about personal data. Please write in English. You do not need to use any special form or legal language.",
     email: "Email",
     phone: "Phone",
     contactPageBefore: "You can also reach us through our",
@@ -282,7 +282,7 @@ export const ui = {
     intro:
       "These are the rules for using our website, your student account and our courses, in plain language: what you get, what it costs, and what we ask of each other.",
     contactTitle: "Questions about these terms",
-    contactIntro: "Write to us or call us if anything here is unclear, or if you have a complaint about a course or a payment. You can write in English or Hindi.",
+    contactIntro: "Write to us or call us if anything here is unclear, or if you have a complaint about a course or a payment. Please write in English.",
   },
   refundPage: {
     eyebrow: "Refund Policy",
@@ -290,7 +290,7 @@ export const ui = {
     intro:
       "We want you to be happy with the course you chose. If you are not, ask us within 7 days of buying it and we will refund you in full. Renewals can't be refunded.",
     contactTitle: "Ask for a refund",
-    contactIntro: "Send us the course name and your receipt number. You can write in English or Hindi.",
+    contactIntro: "Send us the course name and your receipt number. Please write in English.",
   },
   notFound: {
     eyebrow: "Page not found",

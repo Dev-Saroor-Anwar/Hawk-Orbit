@@ -74,7 +74,7 @@ def test_reset_from_the_emailed_link(client: TestClient, outbox: list[dict]) -> 
 
 
 @pytest.mark.parametrize(
-    ("language", "word"), [("hi", "पासवर्ड"), ("ta", "கடவுச்சொல்"), ("ml", "പാസ്‌വേഡ്")]
+    ("language", "word"), [("hi", "पासवर्ड"), ("ta", "கடவுச்சொல்"), ("ml", "പാസ്‌വേഡ്"), ("kn", "ಪಾಸ್‌ವರ್ಡ್")]
 )
 def test_email_and_link_use_the_students_language(
     client: TestClient, outbox: list[dict], language: str, word: str

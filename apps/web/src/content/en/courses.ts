@@ -1,6 +1,6 @@
 /**
  * Wording for the Courses pages, student accounts, the course player and certificates.
- * The versions in content/hi, content/ta and content/ml must have exactly the same shape.
+ * The versions in the other languages must have exactly the same shape.
  */
 
 export const courseSeo = {

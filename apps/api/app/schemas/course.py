@@ -161,7 +161,7 @@ class CourseStudentOut(BaseModel):
 # Students
 
 # The languages of the public website, which student emails are written in too.
-SiteLanguage = Literal["en", "hi", "ta", "ml"]
+SiteLanguage = Literal["en", "hi", "ta", "ml", "kn"]
 
 
 class StudentSignup(BaseModel):

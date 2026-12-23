@@ -67,12 +67,12 @@ Home, About Us, Our Work, Programmes, Gallery, Get Involved and Contact, plus an
 
 ## Languages
 
-The public website is available in English, Hindi, Tamil and Malayalam. A language menu in the header switches between them and stays on the same page.
+The public website is available in English, Hindi, Tamil, Malayalam and Kannada. A language menu in the header switches between them and stays on the same page.
 
-- English pages keep their plain addresses (`/about`); the others live under `/hi`, `/ta` and `/ml` (`/hi/about`). `src/proxy.ts` serves English from the `[lang]` route without showing `/en`.
-- All wording lives in `apps/web/src/content/<language>/` (`en`, `hi`, `ta`, `ml`). Each file has the same shape as its English twin, and the type checker fails the build if a text is missing. Change every language when you edit the wording.
+- English pages keep their plain addresses (`/about`); the others live under `/hi`, `/ta`, `/ml` and `/kn` (`/hi/about`). `src/proxy.ts` serves English from the `[lang]` route without showing `/en`.
+- All wording lives in `apps/web/src/content/<language>/` (`en`, `hi`, `ta`, `ml`, `kn`). Each file has the same shape as its English twin, and the type checker fails the build if a text is missing. Change every language when you edit the wording.
 - To add a language, add it to `src/i18n/config.ts`, `src/content/` and, for its letters, `src/lib/fonts.ts`; and to `SiteLanguage` and the student emails in the API (`app/schemas/course.py`, `app/services/learning.py`, `app/services/parent_codes.py`).
-- Tamil and Malayalam words are long, so `globals.css` gives those languages smaller headings and lets very long words wrap.
+- Tamil, Malayalam and Kannada words are long, so `globals.css` gives those languages smaller headings and lets very long words wrap.
 - Text added in the admin panel (team members, albums, captions) shows as it was typed, in every language.
 - Applications and contact messages sent from a page that isn't English reach the team with English questions and choices, plus the language (such as `Language: Tamil`), so the team knows which language the person uses.
 

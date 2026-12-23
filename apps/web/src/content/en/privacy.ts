@@ -7,7 +7,7 @@
  * whenever it changes.
  */
 
-export const privacyLastUpdated: string = "22 December 2026";
+export const privacyLastUpdated: string = "23 December 2026";
 export const privacyEffectiveFrom: string = "21 December 2026";
 
 export type PolicyBlock = {

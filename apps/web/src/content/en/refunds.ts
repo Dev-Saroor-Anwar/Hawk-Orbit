@@ -9,7 +9,7 @@
 
 import type { PolicySection } from "./privacy";
 
-export const refundsLastUpdated: string = "22 December 2026";
+export const refundsLastUpdated: string = "23 December 2026";
 export const refundsEffectiveFrom: string = "22 December 2026";
 
 export const refundsSummary: string[] = [

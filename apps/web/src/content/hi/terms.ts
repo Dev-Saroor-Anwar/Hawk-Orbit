@@ -5,7 +5,7 @@ import type { PolicySection } from "../en/privacy";
  * and update both files together.
  */
 
-export const termsLastUpdated: string = "22 दिसंबर 2026";
+export const termsLastUpdated: string = "23 दिसंबर 2026";
 export const termsEffectiveFrom: string = "22 दिसंबर 2026";
 
 export const termsSummary: string[] = [

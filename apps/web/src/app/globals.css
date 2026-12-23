@@ -29,8 +29,8 @@
   --animate-sway-mid: sway 11s ease-in-out -3s infinite reverse;
   --animate-sway-slow: sway 14s ease-in-out -6s infinite;
 
-  --font-sans: var(--font-inter), var(--font-devanagari), var(--font-tamil), var(--font-malayalam), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-archivo), var(--font-inter), var(--font-devanagari), var(--font-tamil), var(--font-malayalam), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-inter), var(--font-devanagari), var(--font-tamil), var(--font-malayalam), var(--font-kannada), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-archivo), var(--font-inter), var(--font-devanagari), var(--font-tamil), var(--font-malayalam), var(--font-kannada), ui-sans-serif, sans-serif;
 }
 
 html {
@@ -78,9 +78,9 @@ body {
   color: var(--color-ink);
 }
 
-/* Tamil and Malayalam words are long and their letters are tall: smaller headings with
+/* Tamil, Malayalam and Kannada words are long and their letters are tall: smaller headings with
    more room between lines, and a word breaks only when it is wider than its column. */
-:root:is(:lang(ta), :lang(ml)) {
+:root:is(:lang(ta), :lang(ml), :lang(kn)) {
   --text-xl: 1.125rem;
   --text-2xl: 1.1875rem;
   --text-3xl: 1.375rem;
@@ -106,7 +106,7 @@ body {
   }
 }
 
-:is(:lang(ta), :lang(ml)) {
+:is(:lang(ta), :lang(ml), :lang(kn)) {
   overflow-wrap: anywhere;
 
   &:is(h1, h2, h3) {

@@ -1,4 +1,4 @@
-import { Archivo, Inter, Noto_Sans_Devanagari, Noto_Sans_Malayalam, Noto_Sans_Tamil } from "next/font/google";
+import { Archivo, Inter, Noto_Sans_Devanagari, Noto_Sans_Kannada, Noto_Sans_Malayalam, Noto_Sans_Tamil } from "next/font/google";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], weight: ["700", "800", "900"] });
@@ -7,6 +7,7 @@ const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"], weight
 const devanagari = Noto_Sans_Devanagari({ variable: "--font-devanagari", subsets: ["devanagari"], preload: false });
 const tamil = Noto_Sans_Tamil({ variable: "--font-tamil", subsets: ["tamil"], preload: false });
 const malayalam = Noto_Sans_Malayalam({ variable: "--font-malayalam", subsets: ["malayalam"], preload: false });
+const kannada = Noto_Sans_Kannada({ variable: "--font-kannada", subsets: ["kannada"], preload: false });
 
 /** The font variables for the <html> element of every root layout. */
-export const fontVariables = [inter, archivo, devanagari, tamil, malayalam].map((font) => font.variable).join(" ");
+export const fontVariables = [inter, archivo, devanagari, tamil, malayalam, kannada].map((font) => font.variable).join(" ");

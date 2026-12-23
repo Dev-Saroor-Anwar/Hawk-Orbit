@@ -5,7 +5,7 @@ import type { PolicySection } from "../en/privacy";
  * content/en/refunds.ts, and update both files together.
  */
 
-export const refundsLastUpdated: string = "22 दिसंबर 2026";
+export const refundsLastUpdated: string = "23 दिसंबर 2026";
 export const refundsEffectiveFrom: string = "22 दिसंबर 2026";
 
 export const refundsSummary: string[] = [
