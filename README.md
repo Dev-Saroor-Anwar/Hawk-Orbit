@@ -94,7 +94,7 @@ Uploaded images are checked, resized and saved as WebP under `apps/api/uploads/`
 
 Anyone can open `/courses` and each course page without an account, and watch the lectures marked as free previews. Joining or buying a course asks the visitor to sign in or create a free student account at `/account`, which also lists their courses and certificates.
 
-Enrolled students watch lectures at `/courses/<course>/learn` and mark each one as watched (a video file marks itself when it ends). When every visible lecture is watched, a certificate is issued with an ID such as `HO-AB2CD-EF3GH`. It lives at `/certificates/<ID>`, where anyone can check it is genuine, and it prints on one landscape page or saves as a PDF from the browser's print dialog. A certificate keeps the student's name and course title as they were when it was issued, even if the course is renamed or deleted later.
+Enrolled students watch lectures at `/courses/<course>/learn` and mark each one as watched (a video file marks itself when it ends). When every visible lecture is watched, a certificate is issued with an ID such as `HO-AB2CD-EF3GH`. It lives at `/certificates/<ID>`, where anyone can check it is genuine, download it as a one-page A4 PDF, or print it. Its QR code opens that page, so set `NEXT_PUBLIC_SITE_URL` before issuing real certificates. A certificate shows the student's name, the course title, what the student learned, the issue date and the ID, all kept as they were when it was issued, even if the course is changed or deleted later. "What students learn" is a field on the course form (up to 200 characters); if it is empty, the short summary is printed.
 
 ### Lecture videos
 

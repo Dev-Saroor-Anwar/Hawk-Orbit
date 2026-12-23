@@ -262,6 +262,7 @@ async def admin_course(session: AsyncSession, course_id: int) -> AdminCourseDeta
     return AdminCourseDetailOut(
         **course_out(course).model_dump(),
         description=course.description,
+        outcome=course.outcome,
         category_id=course.category_id,
         lessons=[admin_lesson_out(lesson) for lesson in course.lessons],
         enrollment_count=enrollments or 0,
@@ -292,6 +293,7 @@ async def _apply_course(session: AsyncSession, course: Course, data: CourseInput
     course.category_id = data.category_id
     course.summary = data.summary.strip()
     course.description = data.description.strip()
+    course.outcome = data.outcome.strip()
     course.instructor = data.instructor.strip()
     course.level = data.level.strip()
     course.language = data.language.strip()

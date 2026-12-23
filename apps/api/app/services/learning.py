@@ -348,6 +348,7 @@ def certificate_out(certificate: Certificate, course_slug: str | None) -> Certif
         code=certificate.code,
         student_name=certificate.student_name,
         course_title=certificate.course_title,
+        course_outcome=certificate.course_outcome,
         course_slug=course_slug,
         issued_at=certificate.issued_at,
     )
@@ -496,6 +497,7 @@ async def _issue_certificate_if_complete(
                 course_id=course.id,
                 student_name=student.name,
                 course_title=course.title,
+                course_outcome=course.outcome or course.summary,
             )
         )
     await session.commit()

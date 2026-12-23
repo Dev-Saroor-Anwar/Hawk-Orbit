@@ -197,8 +197,25 @@ def test_sign_in_is_rate_limited(client: TestClient) -> None:
     assert blocked.status_code == 429
 
 
+def test_a_certificate_uses_the_summary_when_the_course_has_no_outcome(
+    admin_client: TestClient,
+) -> None:
+    course = create_course(admin_client, summary="A first course.")
+    lesson = add_lesson(admin_client, course["id"], "One")["lessons"][0]["id"]
+    sign_up(admin_client)
+    base = f"/learn/courses/{course['slug']}"
+    admin_client.post(f"{base}/enroll")
+    done = admin_client.post(f"{base}/lessons/{lesson}/complete").json()
+    assert done["progress"]["certificate"]["course_outcome"] == "A first course."
+
+
 def test_finishing_every_lesson_issues_a_certificate(admin_client: TestClient) -> None:
-    course = create_course(admin_client, instructor="R. Khan")
+    course = create_course(
+        admin_client,
+        instructor="R. Khan",
+        summary="A first course.",
+        outcome="  Email, documents and staying safe online.  ",
+    )
     lessons = [
         add_lesson(admin_client, course["id"], "One")["lessons"][0]["id"],
         add_lesson(admin_client, course["id"], "Two")["lessons"][1]["id"],
@@ -236,6 +253,7 @@ def test_finishing_every_lesson_issues_a_certificate(admin_client: TestClient) -
     assert done["progress"]["completed_at"] is not None
     assert certificate["student_name"] == "Asha Verma"
     assert certificate["course_title"] == "Digital Basics"
+    assert certificate["course_outcome"] == "Email, documents and staying safe online."
     assert certificate["code"].startswith("HO-")
 
     # Marking a lesson again keeps the same certificate.
@@ -255,7 +273,12 @@ def test_finishing_every_lesson_issues_a_certificate(admin_client: TestClient) -
         students[0]["lessons_done"] == 2 and students[0]["certificate_code"] == certificate["code"]
     )
 
-    # Certificates outlive their course.
+    # The text on a certificate stays as it was, and it outlives its course.
+    edit = {"title": "Digital Basics", "is_published": "true", "outcome": "Something else."}
+    edited = client.put(f"/admin/courses/{course['id']}", data=edit)
+    assert edited.status_code == 200 and edited.json()["outcome"] == "Something else."
+    kept = client.get(f"/certificates/{certificate['code']}").json()
+    assert kept["course_outcome"] == certificate["course_outcome"]
     assert client.delete(f"/admin/courses/{course['id']}").status_code == 204
     assert client.get(f"/certificates/{certificate['code']}").json()["course_slug"] is None
 

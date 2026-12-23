@@ -8,6 +8,7 @@ from app.constants import (
     COURSE_DESCRIPTION_MAX_LENGTH,
     COURSE_LANGUAGE_MAX_LENGTH,
     COURSE_LEVEL_MAX_LENGTH,
+    COURSE_OUTCOME_MAX_LENGTH,
     COURSE_RENEWAL_PRICE_DEFAULT_INR,
     COURSE_SUMMARY_MAX_LENGTH,
     COURSE_TITLE_MAX_LENGTH,
@@ -118,6 +119,7 @@ def _course_input(
     category_id: int | None,
     summary: str,
     description: str,
+    outcome: str,
     instructor: str,
     level: str,
     language: str,
@@ -132,6 +134,7 @@ def _course_input(
         category_id=category_id,
         summary=summary,
         description=description,
+        outcome=outcome,
         instructor=instructor,
         level=level,
         language=language,
@@ -145,6 +148,7 @@ def _course_input(
 
 TitleField = Annotated[str, Form(max_length=COURSE_TITLE_MAX_LENGTH)]
 CategoryIdField = Annotated[int | None, Form()]
+OutcomeField = Annotated[str, Form(max_length=COURSE_OUTCOME_MAX_LENGTH)]
 SummaryField = Annotated[str, Form(max_length=COURSE_SUMMARY_MAX_LENGTH)]
 CourseDescriptionField = Annotated[str, Form(max_length=COURSE_DESCRIPTION_MAX_LENGTH)]
 InstructorField = Annotated[str, Form(max_length=NAME_MAX_LENGTH)]
@@ -170,6 +174,7 @@ async def create_course(
     category_id: CategoryIdField = None,
     summary: SummaryField = "",
     description: CourseDescriptionField = "",
+    outcome: OutcomeField = "",
     instructor: InstructorField = "",
     level: LevelField = "",
     language: LanguageField = "",
@@ -186,6 +191,7 @@ async def create_course(
         category_id,
         summary,
         description,
+        outcome,
         instructor,
         level,
         language,
@@ -207,6 +213,7 @@ async def update_course(
     category_id: CategoryIdField = None,
     summary: SummaryField = "",
     description: CourseDescriptionField = "",
+    outcome: OutcomeField = "",
     instructor: InstructorField = "",
     level: LevelField = "",
     language: LanguageField = "",
@@ -225,6 +232,7 @@ async def update_course(
         category_id,
         summary,
         description,
+        outcome,
         instructor,
         level,
         language,

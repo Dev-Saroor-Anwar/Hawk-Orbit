@@ -91,6 +91,8 @@ BOT_MARKERS = ("bot", "crawl", "spider", "slurp", "preview", "headless", "lighth
 COURSE_TITLE_MAX_LENGTH = 150
 COURSE_SLUG_MAX_LENGTH = 160
 COURSE_SUMMARY_MAX_LENGTH = 300
+# Printed on the certificate, where there is room for about three lines.
+COURSE_OUTCOME_MAX_LENGTH = 200
 COURSE_LEVEL_MAX_LENGTH = 40
 COURSE_LANGUAGE_MAX_LENGTH = 40
 COURSE_DESCRIPTION_MAX_LENGTH = 10000

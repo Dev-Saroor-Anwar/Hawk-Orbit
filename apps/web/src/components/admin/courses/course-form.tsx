@@ -98,6 +98,14 @@ export function CourseForm({
       <Field label="Short summary" htmlFor="summary" optional hint="One or two sentences, shown on the course card. Up to 300 characters.">
         <textarea id="summary" name="summary" rows={2} maxLength={300} defaultValue={course?.summary} className={inputClass} />
       </Field>
+      <Field
+        label="What students learn"
+        htmlFor="outcome"
+        optional
+        hint="Printed on the certificate, up to 200 characters. Leave empty to print the short summary. Certificates already issued don't change."
+      >
+        <textarea id="outcome" name="outcome" rows={2} maxLength={200} defaultValue={course?.outcome} className={inputClass} />
+      </Field>
       <Field label="About this course" htmlFor="description" optional hint="Shown on the course page. Leave a blank line between paragraphs.">
         <textarea id="description" name="description" rows={7} maxLength={10000} defaultValue={course?.description} className={inputClass} />
       </Field>

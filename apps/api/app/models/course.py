@@ -7,6 +7,7 @@ from app.constants import (
     COURSE_ACCESS_MONTHS_DEFAULT,
     COURSE_LANGUAGE_MAX_LENGTH,
     COURSE_LEVEL_MAX_LENGTH,
+    COURSE_OUTCOME_MAX_LENGTH,
     COURSE_RENEWAL_PRICE_DEFAULT_INR,
     COURSE_SLUG_MAX_LENGTH,
     COURSE_SUMMARY_MAX_LENGTH,
@@ -45,6 +46,10 @@ class Course(TimestampMixin, Base):
     slug: Mapped[str] = mapped_column(String(COURSE_SLUG_MAX_LENGTH), unique=True, index=True)
     summary: Mapped[str] = mapped_column(String(COURSE_SUMMARY_MAX_LENGTH), default="")
     description: Mapped[str] = mapped_column(Text, default="")
+    # What students learn, printed on their certificate.
+    outcome: Mapped[str] = mapped_column(
+        String(COURSE_OUTCOME_MAX_LENGTH), default="", server_default=""
+    )
     instructor: Mapped[str] = mapped_column(String(NAME_MAX_LENGTH), default="")
     level: Mapped[str] = mapped_column(String(COURSE_LEVEL_MAX_LENGTH), default="")
     language: Mapped[str] = mapped_column(String(COURSE_LANGUAGE_MAX_LENGTH), default="")

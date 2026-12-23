@@ -29,6 +29,7 @@ class CourseInput:
     category_id: int | None = None
     summary: str = ""
     description: str = ""
+    outcome: str = ""
     instructor: str = ""
     level: str = ""
     language: str = ""
@@ -138,6 +139,7 @@ class AccessOut(BaseModel):
 
 class AdminCourseDetailOut(CourseOut):
     description: str
+    outcome: str
     category_id: int | None
     lessons: list[AdminLessonOut]
     enrollment_count: int
@@ -217,6 +219,7 @@ class CertificateOut(BaseModel):
     code: str
     student_name: str
     course_title: str
+    course_outcome: str
     course_slug: str | None
     issued_at: datetime
 

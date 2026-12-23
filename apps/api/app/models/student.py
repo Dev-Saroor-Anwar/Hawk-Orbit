@@ -4,6 +4,7 @@ from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueCon
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.constants import (
+    COURSE_SUMMARY_MAX_LENGTH,
     COURSE_TITLE_MAX_LENGTH,
     EMAIL_MAX_LENGTH,
     NAME_MAX_LENGTH,
@@ -72,7 +73,7 @@ class LessonProgress(Base):
 
 
 class Certificate(Base):
-    """Proof that a student finished a course. The name and title are copied in, so a
+    """Proof that a student finished a course. The name, title and outcome are copied in, so a
     certificate keeps reading the same if the course is renamed or deleted later."""
 
     __tablename__ = "certificates"
@@ -88,6 +89,10 @@ class Certificate(Base):
     )
     student_name: Mapped[str] = mapped_column(String(NAME_MAX_LENGTH))
     course_title: Mapped[str] = mapped_column(String(COURSE_TITLE_MAX_LENGTH))
+    # What the student learned: the course's outcome, or its summary if it has none.
+    course_outcome: Mapped[str] = mapped_column(
+        String(COURSE_SUMMARY_MAX_LENGTH), default="", server_default=""
+    )
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 

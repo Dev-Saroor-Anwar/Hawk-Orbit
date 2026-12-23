@@ -188,6 +188,8 @@ export type CourseDetail = Course & { description: string; lessons: Lesson[]; pa
 
 export type AdminCourseDetail = Course & {
   description: string;
+  /** What students learn, printed on the certificate. */
+  outcome: string;
   category_id: number | null;
   lessons: AdminLesson[];
   enrollment_count: number;
@@ -242,6 +244,8 @@ export type Certificate = {
   code: string;
   student_name: string;
   course_title: string;
+  /** What the student learned. Empty if the course had no text for it. */
+  course_outcome: string;
   /** Null when the course has since been removed or hidden. */
   course_slug: string | null;
   issued_at: string;
