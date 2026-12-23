@@ -39,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-/** The root layout of the public website, in English or Hindi. */
+/** The root layout of the public website, in the language of the address. */
 export default async function SiteLayout({ children }: LayoutProps<"/[lang]">) {
   const locale = await getLocale();
   const { navLinks, ui } = contentFor(locale);

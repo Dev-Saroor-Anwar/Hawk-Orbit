@@ -3,7 +3,7 @@
  * heading on /terms.
  *
  * Have this reviewed before relying on it legally, and update `termsLastUpdated`
- * whenever it changes. Keep content/hi/terms.ts in step.
+ * whenever it changes. Keep terms.ts in the other languages in step.
  */
 
 import type { PolicySection } from "./privacy";

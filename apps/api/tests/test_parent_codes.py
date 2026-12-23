@@ -99,6 +99,15 @@ def test_the_code_cannot_be_guessed(client: TestClient, outbox: list[dict]) -> N
     assert enter(client, pending, code_in(outbox[1])).status_code == 200
 
 
+@pytest.mark.parametrize("language", ["hi", "ta", "ml"])
+def test_the_email_uses_the_students_language(
+    client: TestClient, outbox: list[dict], language: str
+) -> None:
+    pending = start(client, language=language)
+    assert f"/{language}/privacy-policy" in outbox[0]["body"]
+    assert enter(client, pending, code_in(outbox[0])).status_code == 200
+
+
 def test_the_code_expires(client: TestClient, outbox: list[dict], monkeypatch) -> None:
     pending = start(client)
     later = utcnow() + timedelta(minutes=61)

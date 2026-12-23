@@ -160,6 +160,9 @@ class CourseStudentOut(BaseModel):
 
 # Students
 
+# The languages of the public website, which student emails are written in too.
+SiteLanguage = Literal["en", "hi", "ta", "ml"]
+
 
 class StudentSignup(BaseModel):
     name: str = Field(min_length=1, max_length=NAME_MAX_LENGTH)
@@ -168,7 +171,7 @@ class StudentSignup(BaseModel):
     under_18: bool
     # Needed when under_18 is true. The code that finishes the sign-up is sent here.
     parent_email: EmailStr | None = None
-    language: Literal["en", "hi"] = "en"
+    language: SiteLanguage = "en"
 
 
 class ParentCodeNeeded(BaseModel):
@@ -180,7 +183,7 @@ class ParentCodeNeeded(BaseModel):
 
 class ParentCodeResend(BaseModel):
     token: str = Field(max_length=1000)
-    language: Literal["en", "hi"] = "en"
+    language: SiteLanguage = "en"
 
 
 class ParentCodeEntry(BaseModel):
@@ -196,7 +199,7 @@ class StudentLogin(BaseModel):
 class ForgotPassword(BaseModel):
     email: EmailStr
     # The language of the email and of the page its link opens.
-    language: Literal["en", "hi"] = "en"
+    language: SiteLanguage = "en"
 
 
 class ResetPassword(BaseModel):

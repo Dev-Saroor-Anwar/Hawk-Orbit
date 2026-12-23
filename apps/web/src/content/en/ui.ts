@@ -1,7 +1,7 @@
 /**
  * Every fixed piece of wording on the public website that is not in site.ts,
  * applications.ts or privacy.ts: page headings, buttons, labels and messages.
- * The Hindi version in content/hi/ui.ts must have exactly the same shape.
+ * The versions in content/hi, content/ta and content/ml must have exactly the same shape.
  */
 
 export const seo = {
@@ -71,7 +71,6 @@ export const ui = {
     openMenu: "Open menu",
     closeMenu: "Close menu",
     language: "Language",
-    switchTo: "हिन्दी में देखें",
   },
   footer: {
     footerNav: "Footer",

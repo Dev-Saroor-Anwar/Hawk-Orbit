@@ -29,8 +29,8 @@
   --animate-sway-mid: sway 11s ease-in-out -3s infinite reverse;
   --animate-sway-slow: sway 14s ease-in-out -6s infinite;
 
-  --font-sans: var(--font-inter), var(--font-devanagari), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-archivo), var(--font-inter), var(--font-devanagari), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-inter), var(--font-devanagari), var(--font-tamil), var(--font-malayalam), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-archivo), var(--font-inter), var(--font-devanagari), var(--font-tamil), var(--font-malayalam), ui-sans-serif, sans-serif;
 }
 
 html {
@@ -76,6 +76,52 @@ html {
 body {
   background: var(--color-paper);
   color: var(--color-ink);
+}
+
+/* Tamil and Malayalam words are long and their letters are tall: smaller headings with
+   more room between lines, and a word breaks only when it is wider than its column. */
+:root:is(:lang(ta), :lang(ml)) {
+  --text-xl: 1.125rem;
+  --text-2xl: 1.1875rem;
+  --text-3xl: 1.375rem;
+  --text-4xl: 1.4375rem;
+
+  @media (width >= 40rem) {
+    --text-2xl: 1.375rem;
+    --text-3xl: 1.625rem;
+    --text-4xl: 1.875rem;
+    --text-5xl: 2.25rem;
+    --text-6xl: 2.75rem;
+    --text-7xl: 3.25rem;
+  }
+
+  /* Four cards in a row are too narrow for the words here, so they go two by two. */
+  @media (64rem <= width < 80rem) {
+    --text-xl: 1rem;
+
+    .sm\:grid-cols-2.lg\:grid-cols-4,
+    footer > .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
+:is(:lang(ta), :lang(ml)) {
+  overflow-wrap: anywhere;
+
+  &:is(h1, h2, h3) {
+    line-height: 1.35;
+    letter-spacing: normal;
+  }
+
+  &:is(h3) {
+    --text-lg: 1rem;
+  }
+
+  /* Buttons and links keep their words whole, and the text beside them gives way. */
+  &:is(a, button) {
+    overflow-wrap: break-word;
+  }
 }
 
 ::selection {

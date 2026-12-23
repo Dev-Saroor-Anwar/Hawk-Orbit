@@ -1,9 +1,9 @@
 /**
  * The languages the public website is available in. English lives at the plain
- * addresses (/about); Hindi lives under /hi (/hi/about). The proxy maps the plain
- * addresses onto the [lang] route internally, so visitors never see /en.
+ * addresses (/about); the others live under their code (/hi/about, /ta/about, /ml/about).
+ * The proxy maps the plain addresses onto the [lang] route internally, so visitors never see /en.
  */
-export const locales = ["en", "hi"] as const;
+export const locales = ["en", "hi", "ta", "ml"] as const;
 
 export type Locale = (typeof locales)[number];
 
@@ -12,10 +12,18 @@ export const defaultLocale: Locale = "en";
 export const hasLocale = (value: string | undefined): value is Locale =>
   locales.includes(value as Locale);
 
-/** Details used by the language switch and in page metadata. */
-export const localeInfo: Record<Locale, { label: string; short: string; htmlLang: string; ogLocale: string }> = {
-  en: { label: "English", short: "EN", htmlLang: "en-IN", ogLocale: "en_IN" },
-  hi: { label: "हिन्दी", short: "हिं", htmlLang: "hi-IN", ogLocale: "hi_IN" },
+/**
+ * Details used by the language menu and in page metadata. `name` is the language's English
+ * name, which tells the team what language an application was written in. `longMenu` marks languages whose menu needs a wider screen before it fits in one row.
+ */
+export const localeInfo: Record<
+  Locale,
+  { label: string; short: string; name: string; htmlLang: string; ogLocale: string; longMenu?: boolean }
+> = {
+  en: { label: "English", short: "EN", name: "English", htmlLang: "en-IN", ogLocale: "en_IN" },
+  hi: { label: "हिन्दी", short: "हिं", name: "Hindi", htmlLang: "hi-IN", ogLocale: "hi_IN" },
+  ta: { label: "தமிழ்", short: "த", name: "Tamil", htmlLang: "ta-IN", ogLocale: "ta_IN", longMenu: true },
+  ml: { label: "മലയാളം", short: "മ", name: "Malayalam", htmlLang: "ml-IN", ogLocale: "ml_IN", longMenu: true },
 };
 
 /** A site path in the given language: "/about" stays "/about" in English and becomes "/hi/about" in Hindi. */

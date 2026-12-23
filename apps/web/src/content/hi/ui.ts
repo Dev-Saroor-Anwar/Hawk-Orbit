@@ -71,7 +71,6 @@ export const ui: typeof englishUi = {
     openMenu: "मेन्यू खोलें",
     closeMenu: "मेन्यू बंद करें",
     language: "भाषा",
-    switchTo: "View in English",
   },
   footer: {
     footerNav: "फ़ुटर",

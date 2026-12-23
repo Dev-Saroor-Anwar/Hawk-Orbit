@@ -67,12 +67,14 @@ Home, About Us, Our Work, Programmes, Gallery, Get Involved and Contact, plus an
 
 ## Languages
 
-The public website is available in English and Hindi. A language button in the header switches between them and stays on the same page.
+The public website is available in English, Hindi, Tamil and Malayalam. A language menu in the header switches between them and stays on the same page.
 
-- English pages keep their plain addresses (`/about`); Hindi pages live under `/hi` (`/hi/about`). `src/proxy.ts` serves English from the `[lang]` route without showing `/en`.
-- All wording lives in `apps/web/src/content/en/` and `apps/web/src/content/hi/`. Each Hindi file has the same shape as its English twin, and the type checker fails the build if a Hindi text is missing. Change both when you edit the wording.
-- Text added in the admin panel (team members, albums, captions) shows as it was typed, in both languages.
-- Applications sent from the Hindi website reach the team with English questions and answers, plus `Language: Hindi`, so the team knows to reply in Hindi.
+- English pages keep their plain addresses (`/about`); the others live under `/hi`, `/ta` and `/ml` (`/hi/about`). `src/proxy.ts` serves English from the `[lang]` route without showing `/en`.
+- All wording lives in `apps/web/src/content/<language>/` (`en`, `hi`, `ta`, `ml`). Each file has the same shape as its English twin, and the type checker fails the build if a text is missing. Change every language when you edit the wording.
+- To add a language, add it to `src/i18n/config.ts`, `src/content/` and, for its letters, `src/lib/fonts.ts`; and to `SiteLanguage` and the student emails in the API (`app/schemas/course.py`, `app/services/learning.py`, `app/services/parent_codes.py`).
+- Tamil and Malayalam words are long, so `globals.css` gives those languages smaller headings and lets very long words wrap.
+- Text added in the admin panel (team members, albums, captions) shows as it was typed, in every language.
+- Applications and contact messages sent from a page that isn't English reach the team with English questions and choices, plus the language (such as `Language: Tamil`), so the team knows which language the person uses.
 
 ## Admin panel
 
@@ -137,7 +139,7 @@ Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `apps/api/.env` (test keys st
 
 ## Policies
 
-The Privacy Policy, Terms of Use and Refund Policy are plain text in `apps/web/src/content/en/` and `content/hi/`: `privacy.ts`, `terms.ts` and `refunds.ts`. Change both languages together and update the date at the top of each file. Have them reviewed before relying on them legally.
+The Privacy Policy, Terms of Use and Refund Policy are plain text in each language's folder in `apps/web/src/content/`: `privacy.ts`, `terms.ts` and `refunds.ts`. Change all languages together and update the date at the top of each file. Have them reviewed before relying on them legally.
 
 ## Application emails
 
@@ -154,8 +156,8 @@ If neither is set, applications are still saved and shown in the admin panel, ju
 
 ## SEO
 
-- Every public page has its own title, description, canonical link and social share tags in both languages, with `hreflang` links between the English and Hindi versions (`src/lib/seo.ts`).
-- `/sitemap.xml` lists every page and each published gallery album in both languages. `/robots.txt` points to it and keeps `/admin` out of search engines.
+- Every public page has its own title, description, canonical link and social share tags in every language, with `hreflang` links between the versions (`src/lib/seo.ts`).
+- `/sitemap.xml` lists every page and each published gallery album in every language. `/robots.txt` points to it and keeps `/admin` out of search engines.
 - A share image is generated at `/opengraph-image`. Album pages use their cover photo instead.
 - Structured data (JSON-LD) describes Hawk Orbit as an educational organisation on every page, the Digital Skills Foundation Programme as a course, and albums as image galleries with breadcrumbs.
 

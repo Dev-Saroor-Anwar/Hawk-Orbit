@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import type { Content } from "@/content";
-import { localizePath, type Locale } from "@/i18n/config";
+import { localeInfo, localizePath, type Locale } from "@/i18n/config";
 
 import { ButtonLink } from "./button-link";
 import { Container } from "./container";
@@ -16,6 +16,7 @@ type Props = { locale: Locale; labels: Content["ui"]["header"] & { home: string 
 
 export function SiteHeader({ locale, labels, navLinks }: Props) {
   const to = (path: string) => localizePath(locale, path);
+  const menuHidden = localeInfo[locale].longMenu ? "xl:hidden" : "lg:hidden";
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -56,13 +57,13 @@ export function SiteHeader({ locale, labels, navLinks }: Props) {
           />
         </Link>
 
-        <nav aria-label={labels.mainNav} className="hidden lg:block">
+        <nav aria-label={labels.mainNav} className={`hidden ${localeInfo[locale].longMenu ? "xl:block" : "lg:block"}`}>
           <ul className="flex items-center gap-1">
             {navLinks.map((link) => (
               <li key={link.href}>
                 <NavLink
                   href={to(link.href)}
-                  className="relative rounded-full px-3 py-2 text-sm font-medium text-ink-muted transition-colors after:absolute after:inset-x-3 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-sky-500 after:transition-transform after:duration-300 hover:bg-navy-900/5 hover:text-navy-900 hover:after:scale-x-100 active:bg-navy-900/10 aria-[current=page]:text-navy-900 aria-[current=page]:after:scale-x-100"
+                  className="relative rounded-full whitespace-nowrap px-3 py-2 text-sm font-medium text-ink-muted transition-colors after:absolute after:inset-x-3 after:-bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-sky-500 after:transition-transform after:duration-300 hover:bg-navy-900/5 hover:text-navy-900 hover:after:scale-x-100 active:bg-navy-900/10 aria-[current=page]:text-navy-900 aria-[current=page]:after:scale-x-100"
                 >
                   {link.label}
                 </NavLink>
@@ -72,13 +73,13 @@ export function SiteHeader({ locale, labels, navLinks }: Props) {
         </nav>
 
         <div className="flex items-center gap-2">
-          <LanguageSwitch locale={locale} label={labels.language} switchTo={labels.switchTo} />
+          <LanguageSwitch locale={locale} label={labels.language} />
           <ButtonLink href={to("/get-involved")} className="whitespace-nowrap max-sm:hidden">
             {labels.joinUs}
           </ButtonLink>
           <button
             type="button"
-            className="inline-flex size-11 items-center justify-center rounded-full text-navy-900 transition hover:bg-navy-900/5 active:scale-95 active:bg-navy-900/10 lg:hidden"
+            className={`inline-flex size-11 items-center justify-center rounded-full text-navy-900 transition hover:bg-navy-900/5 active:scale-95 active:bg-navy-900/10 ${menuHidden}`}
             aria-expanded={open}
             aria-controls="mobile-menu"
             aria-label={open ? labels.closeMenu : labels.openMenu}
@@ -92,7 +93,7 @@ export function SiteHeader({ locale, labels, navLinks }: Props) {
       </Container>
 
       {open ? (
-        <nav id="mobile-menu" aria-label={labels.mainNav} className="border-t border-navy-900/10 bg-paper lg:hidden">
+        <nav id="mobile-menu" aria-label={labels.mainNav} className={`border-t border-navy-900/10 bg-paper ${menuHidden}`}>
           <Container className="py-4">
             <ul className="flex flex-col">
               {navLinks.map((link) => (

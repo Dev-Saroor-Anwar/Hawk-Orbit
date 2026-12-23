@@ -10,7 +10,7 @@ import type { Content } from "@/content";
 /**
  * The general enquiry form on the Contact page. Messages reach the team's inbox and the admin panel.
  * Topics are sent in English (`reference`) whatever the page's language, and `language` tells the
- * team when the visitor wrote from the Hindi website.
+ * team which language the visitor used, when it is not English.
  */
 export function ContactForm({
   labels,

@@ -49,7 +49,7 @@ export async function PolicyPage({ path, text: t, effectiveFrom, lastUpdated, su
                     href={`#${section.id}`}
                     className="-ml-px flex gap-2 border-l-2 border-transparent py-1.5 pl-4 text-sm text-ink-muted transition-colors hover:border-sky-500 hover:text-navy-900"
                   >
-                    <span className="text-sky-600 tabular-nums">{sectionNumber(index)}</span>
+                    <span className="shrink-0 text-sky-600 tabular-nums">{sectionNumber(index)}</span>
                     {section.title}
                   </a>
                 </li>
@@ -59,7 +59,7 @@ export async function PolicyPage({ path, text: t, effectiveFrom, lastUpdated, su
                   href="#contact"
                   className="-ml-px flex gap-2 border-l-2 border-transparent py-1.5 pl-4 text-sm text-ink-muted transition-colors hover:border-sky-500 hover:text-navy-900"
                 >
-                  <span className="text-sky-600 tabular-nums">{sectionNumber(sections.length)}</span>
+                  <span className="shrink-0 text-sky-600 tabular-nums">{sectionNumber(sections.length)}</span>
                   {t.contactTitle}
                 </a>
               </li>
@@ -100,7 +100,7 @@ export async function PolicyPage({ path, text: t, effectiveFrom, lastUpdated, su
             {sections.map((section, index) => (
               <section key={section.id} id={section.id} className="scroll-mt-28 border-b border-navy-900/10 py-10 first:pt-0">
                 <h2 className="flex items-baseline gap-3 font-display text-2xl font-extrabold text-navy-900">
-                  <span className="text-base font-bold text-sky-600 tabular-nums">{sectionNumber(index)}</span>
+                  <span className="shrink-0 text-base font-bold text-sky-600 tabular-nums">{sectionNumber(index)}</span>
                   {section.title}
                 </h2>
                 <PolicyBody block={section} />
@@ -115,7 +115,7 @@ export async function PolicyPage({ path, text: t, effectiveFrom, lastUpdated, su
 
             <section id="contact" className="mt-10 scroll-mt-28 rounded-2xl bg-sky-50 p-8 shadow-card">
               <h2 className="flex items-baseline gap-3 font-display text-2xl font-extrabold text-navy-900">
-                <span className="text-base font-bold text-sky-600 tabular-nums">{sectionNumber(sections.length)}</span>
+                <span className="shrink-0 text-base font-bold text-sky-600 tabular-nums">{sectionNumber(sections.length)}</span>
                 {t.contactTitle}
               </h2>
               <p className="mt-4 text-lg leading-relaxed text-ink-muted">

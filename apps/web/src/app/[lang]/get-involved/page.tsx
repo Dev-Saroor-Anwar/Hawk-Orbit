@@ -4,6 +4,7 @@ import { ApplyDialog } from "@/components/apply-dialog";
 import { Container } from "@/components/container";
 import { PageIntro } from "@/components/page-intro";
 import { contentFor } from "@/content";
+import { localeInfo } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
 import { pageMetadata } from "@/lib/seo";
 
@@ -48,7 +49,7 @@ export default async function Page() {
                   cta={item.cta}
                   form={applicationForms[item.slug]}
                   reference={reference[item.slug]}
-                  language={locale === "en" ? "" : "Hindi"}
+                  language={locale === "en" ? "" : localeInfo[locale].name}
                   labels={ui.forms}
                 />
               </li>

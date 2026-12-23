@@ -6,7 +6,7 @@ import { Container } from "@/components/container";
 import { PageIntro } from "@/components/page-intro";
 import { SocialLinks } from "@/components/social-links";
 import { contentFor } from "@/content";
-import { localizePath } from "@/i18n/config";
+import { localeInfo, localizePath } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
 import { pageMetadata } from "@/lib/seo";
 
@@ -78,7 +78,7 @@ export default async function Page() {
           <ContactForm
             labels={ui.forms}
             reference={contentFor("en").ui.forms.contact.topics}
-            language={locale === "en" ? "" : "Hindi"}
+            language={locale === "en" ? "" : localeInfo[locale].name}
             privacyHref={localizePath(locale, "/privacy-policy")}
           />
         </Container>

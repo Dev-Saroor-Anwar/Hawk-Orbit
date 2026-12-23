@@ -73,11 +73,16 @@ def test_reset_from_the_emailed_link(client: TestClient, outbox: list[dict]) -> 
     assert login(client, NEW_PASSWORD) == 200
 
 
-def test_hindi_email_links_to_the_hindi_page(client: TestClient, outbox: list[dict]) -> None:
+@pytest.mark.parametrize(
+    ("language", "word"), [("hi", "पासवर्ड"), ("ta", "கடவுச்சொல்"), ("ml", "പാസ്‌വേഡ്")]
+)
+def test_email_and_link_use_the_students_language(
+    client: TestClient, outbox: list[dict], language: str, word: str
+) -> None:
     sign_up(client)
-    ask(client, language="hi")
-    assert "https://example.org/hi/account/reset-password#" in outbox[0]["body"]
-    assert "पासवर्ड" in outbox[0]["subject"]
+    ask(client, language=language)
+    assert f"https://example.org/{language}/account/reset-password#" in outbox[0]["body"]
+    assert word in outbox[0]["subject"]
 
 
 def test_unknown_emails_get_the_same_answer(client: TestClient, outbox: list[dict]) -> None:

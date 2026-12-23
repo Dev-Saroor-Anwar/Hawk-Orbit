@@ -4,7 +4,7 @@
  *
  * The rule is a full refund within 7 days of buying a course, and none for renewals. It is also mentioned in terms.ts
  * and under the Buy button (courseText.course.refundNote and renewalRefundNote), so change all of them
- * together, in both languages. Update `refundsLastUpdated` whenever this changes.
+ * together, in every language. Update `refundsLastUpdated` whenever this changes.
  */
 
 import type { PolicySection } from "./privacy";
