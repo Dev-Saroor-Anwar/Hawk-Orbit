@@ -1,4 +1,19 @@
+/**
+ * The API address the browser uses. Either the API's own address, or "/api" when the
+ * website forwards API requests itself (see app/api/[...path]/route.ts), which keeps the
+ * sign-in cookies on the website's own address.
+ */
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+
+/** Where server code reaches the API directly: API_ORIGIN when it is set, otherwise API_URL. */
+export function serverApiUrl(): string {
+  return (process.env.API_ORIGIN || API_URL).replace(/\/$/, "");
+}
+
+/** API_URL as a full address, for links handed to other sites, such as Razorpay's callback. */
+export function absoluteApiUrl(): string {
+  return API_URL.startsWith("/") && typeof window !== "undefined" ? `${window.location.origin}${API_URL}` : API_URL;
+}
 
 export type TeamMember = {
   id: number;

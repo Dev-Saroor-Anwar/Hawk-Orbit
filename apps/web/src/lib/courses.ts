@@ -2,11 +2,11 @@ import "server-only";
 
 import { cacheLife } from "next/cache";
 
-import { API_URL, type Certificate, type Course, type CourseCategory, type CourseDetail } from "./api";
+import { serverApiUrl, type Certificate, type Course, type CourseCategory, type CourseDetail } from "./api";
 
 async function getJson<T>(path: string, fallback: T): Promise<T> {
   try {
-    const response = await fetch(`${API_URL}${path}`);
+    const response = await fetch(`${serverApiUrl()}${path}`);
     if (!response.ok) return fallback;
     return (await response.json()) as T;
   } catch {
