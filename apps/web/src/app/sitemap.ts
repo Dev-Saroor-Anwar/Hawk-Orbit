@@ -1,6 +1,4 @@
 import type { MetadataRoute } from "next";
-import { cacheLife } from "next/cache";
-
 import { contentFor } from "@/content";
 import { locales, localizePath } from "@/i18n/config";
 import { mediaUrl } from "@/lib/api";
@@ -20,10 +18,11 @@ function entries(path: string, details: Omit<MetadataRoute.Sitemap[number], "url
   }));
 }
 
+/** Rebuilt at most once an hour. */
+export const revalidate = 3600;
+
 /** Every public page in each language, plus each published course and gallery album with its image. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  "use cache";
-  cacheLife("hours");
 
   const pages: MetadataRoute.Sitemap = contentFor("en").navLinks.flatMap((link) =>
     entries(link.href, {
