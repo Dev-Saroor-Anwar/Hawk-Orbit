@@ -9,11 +9,12 @@ export const alt = `${site.name}: ${site.tagline}`;
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const logo = await readFile(join(process.cwd(), "public/brand/hawk-orbit-logo.png"));
-const logoSrc = `data:image/png;base64,${logo.toString("base64")}`;
-
-/** The default share image for links to the website. */
+/** The default share image for links to the website. It is made once, at build time. */
 export default async function OpengraphImage() {
+  // Read here rather than when the file loads: pages import this file for its size and alt
+  // text, and on Cloudflare Workers there is no file system to read the logo from at runtime.
+  const logo = await readFile(join(process.cwd(), "public/brand/hawk-orbit-logo.png"));
+  const logoSrc = `data:image/png;base64,${logo.toString("base64")}`;
   return new ImageResponse(
     (
       <div

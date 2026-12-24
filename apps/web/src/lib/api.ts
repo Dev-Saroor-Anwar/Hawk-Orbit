@@ -10,6 +10,9 @@ export function serverApiUrl(): string {
   return (process.env.API_ORIGIN || API_URL).replace(/\/$/, "");
 }
 
+/** How long the website reuses what the API returned before asking again. */
+export const API_REVALIDATE_SECONDS = 60;
+
 /** API_URL as a full address, for links handed to other sites, such as Razorpay's callback. */
 export function absoluteApiUrl(): string {
   return API_URL.startsWith("/") && typeof window !== "undefined" ? `${window.location.origin}${API_URL}` : API_URL;
