@@ -176,7 +176,7 @@ If neither is set, applications are still saved and shown in the admin panel, ju
 
 ## Deploying
 
-A setup that fits the free and low tiers: the website on **Vercel**, the API and a **Postgres** database on **Railway** or **Render**, images in **Cloudflare R2**, and emails through **Brevo**.
+A setup that fits the free and low tiers: the website on **Cloudflare Workers** or **Vercel**, the API and a **Postgres** database on **Railway** or **Render**, images in **Cloudflare R2**, and emails through **Brevo**.
 
 ### 1. Images: Cloudflare R2
 
@@ -206,9 +206,30 @@ A setup that fits the free and low tiers: the website on **Vercel**, the API and
    The API refuses to start with unsafe settings, such as the default `SECRET_KEY` in production, and says which one to fix.
 3. Create the first admin from the service's shell: `uv run python -m app.cli create-admin`.
 
-### 3. Website: Vercel
+### 3. Website: Cloudflare Workers (or Vercel)
 
-Import the repo with **root directory `apps/web`** and set `NEXT_PUBLIC_API_URL` to the API's address and `NEXT_PUBLIC_SITE_URL` to the website's address.
+**Cloudflare Workers** runs the site through `@opennextjs/cloudflare` (settings in `apps/web/wrangler.jsonc` and `apps/web/open-next.config.ts`).
+
+1. In Cloudflare, create an R2 bucket named `hawk-orbit-cache`. The site keeps its page and data cache there.
+2. **Workers & Pages** > **Create** > **Import a repository**, pick this repo, and set:
+   - Root directory: `apps/web`
+   - Build command: `pnpm install --frozen-lockfile && pnpm exec opennextjs-cloudflare build`
+   - Deploy command: `pnpm exec opennextjs-cloudflare deploy`
+3. Under the Worker's **Settings**, add these both as **build variables** and as **variables** (runtime):
+
+   | Variable | Value |
+   | --- | --- |
+   | `NEXT_PUBLIC_API_URL` | `/api` |
+   | `API_ORIGIN` | The API's address, such as `https://hawk-orbit-api.up.railway.app` |
+   | `NEXT_PUBLIC_SITE_URL` | The website's address, such as `https://hawk-orbit.<your-subdomain>.workers.dev` |
+
+With `NEXT_PUBLIC_API_URL=/api`, the browser sends every API request to the website, and `app/api/[...path]/route.ts` forwards it to `API_ORIGIN`. Sign-in cookies then belong to the website's own address, so admins and students stay signed in even though the website and the API are on unrelated addresses. Use `COOKIE_SAMESITE=lax` on the API, and set `CORS_ORIGINS` and `SITE_URL` to the website's address.
+
+Limits on the Workers Free plan: each request gets 10 ms of CPU time, which a busy page can go over (visitors then see error 1102; the $5 Workers Paid plan lifts it to 30 s), and a request body can be at most 100 MB, so set `MAX_VIDEO_UPLOAD_MB=100` on the API, or use YouTube, Vimeo or Drive links for longer videos.
+
+Try the Workers build locally with `pnpm --filter @hawk-orbit/web cf:preview`, with `API_ORIGIN` in `apps/web/.dev.vars`.
+
+**Vercel** also works: import the repo with **root directory `apps/web`** and set `NEXT_PUBLIC_API_URL` to the API's address and `NEXT_PUBLIC_SITE_URL` to the website's address. To use the forwarding route there too, set `NEXT_PUBLIC_API_URL=/api` and `API_ORIGIN` as above.
 
 ### Wrong admin passwords
 

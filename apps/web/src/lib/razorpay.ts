@@ -1,6 +1,6 @@
 "use client";
 
-import { API_URL, type Checkout } from "./api";
+import { absoluteApiUrl, type Checkout } from "./api";
 
 const CHECKOUT_SCRIPT = "https://checkout.razorpay.com/v1/checkout.js";
 
@@ -76,7 +76,7 @@ export async function payWithRazorpay(
       ...(isInAppBrowser()
         ? {
             redirect: true,
-            callback_url: `${API_URL}/payments/razorpay/callback?next=${encodeURIComponent(options.returnPath)}`,
+            callback_url: `${absoluteApiUrl()}/payments/razorpay/callback?next=${encodeURIComponent(options.returnPath)}`,
           }
         : {}),
       modal: { ondismiss: () => resolve(null), confirm_close: true },
