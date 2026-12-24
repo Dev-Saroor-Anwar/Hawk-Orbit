@@ -98,13 +98,17 @@ class Settings(BaseSettings):
         """Accept database URLs as Railway, Render and Heroku give them.
 
         They look like ``postgres://…`` or ``postgresql://…``; the API needs the async
-        driver, and asyncpg spells ``sslmode=require`` as ``ssl=require``.
+        driver, and asyncpg spells ``sslmode=require`` as ``ssl=require``. Neon adds
+        ``channel_binding=require``, which asyncpg doesn't accept, so it is dropped.
         """
         for prefix in ("postgres://", "postgresql://"):
             if url.startswith(prefix):
                 url = "postgresql+asyncpg://" + url.removeprefix(prefix)
         if url.startswith("postgresql+asyncpg://"):
             url = url.replace("sslmode=", "ssl=")
+            base, _, query = url.partition("?")
+            params = [p for p in query.split("&") if p and not p.startswith("channel_binding=")]
+            url = f"{base}?{'&'.join(params)}" if params else base
         return url
 
     @model_validator(mode="after")

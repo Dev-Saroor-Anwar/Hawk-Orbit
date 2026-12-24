@@ -71,6 +71,15 @@ def test_local_storage_is_the_default() -> None:
             "postgresql://u:p@host/db?sslmode=require",
             "postgresql+asyncpg://u:p@host/db?ssl=require",
         ),
+        (
+            # Neon's connection string
+            "postgresql://u:p@ep-x.aws.neon.tech/db?sslmode=require&channel_binding=require",
+            "postgresql+asyncpg://u:p@ep-x.aws.neon.tech/db?ssl=require",
+        ),
+        (
+            "postgresql://u:p@host/db?channel_binding=require",
+            "postgresql+asyncpg://u:p@host/db",
+        ),
         ("postgresql+asyncpg://u:p@host/db", "postgresql+asyncpg://u:p@host/db"),
         ("sqlite+aiosqlite:///local.db", "sqlite+aiosqlite:///local.db"),
     ],
