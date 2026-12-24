@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Form, UploadFile, status
+from fastapi import APIRouter, Body, Form, Response, UploadFile, status
 
 from app.constants import (
     CATEGORY_NAME_MAX_LENGTH,
@@ -30,6 +30,7 @@ from app.schemas.course import (
     GrantAccessRequest,
     LessonInput,
 )
+from app.services import cache
 from app.services import courses as course_service
 from app.services import learning as learning_service
 
@@ -46,20 +47,36 @@ DescriptionField = Annotated[str, Form(max_length=DESCRIPTION_MAX_LENGTH)]
 
 
 @public_router.get("/courses/categories", response_model=list[CourseCategoryOut])
-async def list_public_categories(session: SessionDep) -> list[CourseCategoryOut]:
+async def list_public_categories(session: SessionDep) -> Response:
     """Categories that have at least one published course."""
-    return await course_service.list_categories(session, published_only=True)
+    return await cache.respond(
+        "course-categories",
+        list[CourseCategoryOut],
+        lambda: course_service.list_categories(session, published_only=True),
+    )
 
 
 @public_router.get("/courses", response_model=list[CourseOut])
-async def list_public_courses(session: SessionDep, category: str | None = None) -> list[CourseOut]:
-    return await course_service.list_courses(session, published_only=True, category_slug=category)
+async def list_public_courses(
+    session: SessionDep, category: str | None = None
+) -> list[CourseOut] | Response:
+    if category is not None:
+        return await course_service.list_courses(
+            session, published_only=True, category_slug=category
+        )
+    return await cache.respond(
+        "courses",
+        list[CourseOut],
+        lambda: course_service.list_courses(session, published_only=True),
+    )
 
 
 @public_router.get("/courses/{slug}", response_model=CourseDetailOut)
-async def get_public_course(slug: str, session: SessionDep) -> CourseDetailOut:
+async def get_public_course(slug: str, session: SessionDep) -> Response:
     """A published course and its lessons. Videos are only included for preview lessons."""
-    return await course_service.public_course(session, slug)
+    return await cache.respond(
+        f"course:{slug}", CourseDetailOut, lambda: course_service.public_course(session, slug)
+    )
 
 
 @public_router.get("/certificates/{code}", response_model=CertificateOut)

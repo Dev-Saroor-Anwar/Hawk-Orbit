@@ -2,7 +2,6 @@
 
 import hashlib
 import hmac
-import time
 from datetime import timedelta
 
 import jwt
@@ -20,6 +19,7 @@ from app.constants import (
 )
 from app.database import utcnow
 from app.models import AdminUser
+from app.services import rate_limit
 
 password_hash = PasswordHash.recommended()
 
@@ -82,21 +82,17 @@ def read_session_token(token: str) -> int | None:
     return read_token(token, ADMIN_TOKEN_TYPE)
 
 
-# Wrong passwords in a row for each email: how many, and when the last one was. Counted by
-# email and not by IP address, because an attacker can change or fake their address. Emails
-# without an account are counted too, so the answer never shows which ones exist.
-_failures: dict[str, tuple[int, float]] = {}
-
-
-def _claim_attempt(email: str) -> None:
+async def _claim_attempt(email: str) -> None:
     """Count this sign-in as wrong until it proves right, or refuse it if the email is
-    blocked. Counting first means guesses sent all at once can't slip past the limit."""
-    now = time.monotonic()
-    for key in [k for k, (_, at) in _failures.items() if now - at >= ADMIN_LOGIN_LOCK_SECONDS]:
-        del _failures[key]
-    count, last = _failures.get(email, (0, now))
-    if count >= ADMIN_LOGIN_MAX_FAILURES:
-        wait = max(1, int(ADMIN_LOGIN_LOCK_SECONDS - (now - last)))
+    blocked. Counting first means guesses sent all at once can't slip past the limit.
+
+    Counted by email and not by IP address, because an attacker can change or fake their
+    address. Emails without an account are counted too, so the answer never shows which
+    ones exist."""
+    wait = await rate_limit.claim_failure(
+        _failure_key(email), ADMIN_LOGIN_MAX_FAILURES, ADMIN_LOGIN_LOCK_SECONDS
+    )
+    if wait:
         minutes = (wait + 59) // 60
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
@@ -104,11 +100,10 @@ def _claim_attempt(email: str) -> None:
             f"Try again in {minutes} minute{'' if minutes == 1 else 's'}.",
             headers={"Retry-After": str(wait)},
         )
-    _failures[email] = (count + 1, now)
 
 
-def reset_login_failures() -> None:
-    _failures.clear()
+def _failure_key(email: str) -> str:
+    return f"admin sign-in {email.lower()}"
 
 
 async def get_admin_by_email(session: AsyncSession, email: str) -> AdminUser | None:
@@ -120,15 +115,14 @@ async def get_admin_by_email(session: AsyncSession, email: str) -> AdminUser | N
 async def authenticate(session: AsyncSession, email: str, password: str) -> AdminUser | None:
     """Return the active admin with this email and password, or None. Answers 429 after
     too many wrong passwords in a row, even for the right one, until the block ends."""
-    key = email.lower()
-    _claim_attempt(key)
+    await _claim_attempt(email)
     admin = await get_admin_by_email(session, email)
     if admin is None:
         verify_password(password, DUMMY_HASH)
         return None
     if not admin.is_active or not verify_password(password, admin.password_hash):
         return None
-    _failures.pop(key, None)
+    await rate_limit.clear_failures(_failure_key(email))
     return admin
 
 

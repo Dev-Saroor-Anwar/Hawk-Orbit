@@ -5,6 +5,8 @@ from collections.abc import AsyncIterator, Iterator
 # Point the app at throwaway storage before it is imported.
 os.environ["MEDIA_DIR"] = tempfile.mkdtemp(prefix="ho-media-")
 os.environ["SECRET_KEY"] = "test-secret-key-for-the-test-suite-only"
+# Tests that need Redis use a fake one (see test_redis.py), never a real server.
+os.environ["REDIS_URL"] = ""
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -15,17 +17,18 @@ from app.database import Base  # noqa: E402
 from app.dependencies import get_session  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import AdminUser  # noqa: E402
-from app.services.auth import hash_password, reset_login_failures  # noqa: E402
+from app.services import rate_limit  # noqa: E402
+from app.services.auth import hash_password  # noqa: E402
 
 ADMIN_EMAIL = "admin@example.com"
 ADMIN_PASSWORD = "correct-horse-battery"
 
 
 @pytest.fixture(autouse=True)
-def _reset_login_failures() -> Iterator[None]:
-    reset_login_failures()
+def _reset_rate_limits() -> Iterator[None]:
+    rate_limit.reset_memory()
     yield
-    reset_login_failures()
+    rate_limit.reset_memory()
 
 
 @pytest.fixture

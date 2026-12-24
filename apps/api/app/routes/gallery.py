@@ -1,11 +1,12 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Query, UploadFile, status
+from fastapi import APIRouter, Form, Query, Response, UploadFile, status
 
 from app.constants import (
     ALBUM_TITLE_MAX_LENGTH,
     ALT_TEXT_MAX_LENGTH,
+    CACHED_PHOTO_LIMITS,
     CAPTION_MAX_LENGTH,
     CATEGORY_NAME_MAX_LENGTH,
     DESCRIPTION_MAX_LENGTH,
@@ -22,6 +23,7 @@ from app.schemas.gallery import (
     PhotoInput,
     PhotoOut,
 )
+from app.services import cache
 from app.services import gallery as gallery_service
 from app.services import gallery_albums as album_service
 from app.services.media import parse_crop
@@ -48,9 +50,13 @@ IntField = Annotated[int, Form()]
 
 
 @public_router.get("/categories", response_model=list[CategoryOut])
-async def list_public_categories(session: SessionDep) -> list[CategoryOut]:
+async def list_public_categories(session: SessionDep) -> Response:
     """Categories that have at least one published photo."""
-    return await gallery_service.list_categories(session, published_only=True)
+    return await cache.respond(
+        "gallery-categories",
+        list[CategoryOut],
+        lambda: gallery_service.list_categories(session, published_only=True),
+    )
 
 
 @public_router.get("/photos", response_model=list[PhotoOut])
@@ -60,27 +66,39 @@ async def list_public_photos(
     featured: bool = False,
     limit: Limit = 100,
     offset: Offset = 0,
-) -> list[PhotoOut]:
-    photos = await gallery_service.list_photos(
-        session,
-        published_only=True,
-        category_slug=category,
-        featured_only=featured,
-        limit=limit,
-        offset=offset,
-    )
-    return [gallery_service.photo_out(photo) for photo in photos]
+) -> list[PhotoOut] | Response:
+    async def load() -> list[PhotoOut]:
+        photos = await gallery_service.list_photos(
+            session,
+            published_only=True,
+            category_slug=category,
+            featured_only=featured,
+            limit=limit,
+            offset=offset,
+        )
+        return [gallery_service.photo_out(photo) for photo in photos]
+
+    if category is not None or offset or limit not in CACHED_PHOTO_LIMITS:
+        return await load()
+    name = f"photos:{'featured' if featured else 'all'}:{limit}"
+    return await cache.respond(name, list[PhotoOut], load)
 
 
 @public_router.get("/albums", response_model=list[AlbumOut])
-async def list_public_albums(session: SessionDep) -> list[AlbumOut]:
+async def list_public_albums(session: SessionDep) -> Response:
     """Published albums that have at least one published photo, newest event first."""
-    return await album_service.list_albums(session, published_only=True)
+    return await cache.respond(
+        "albums",
+        list[AlbumOut],
+        lambda: album_service.list_albums(session, published_only=True),
+    )
 
 
 @public_router.get("/albums/{slug}", response_model=AlbumDetailOut)
-async def get_public_album(slug: str, session: SessionDep) -> AlbumDetailOut:
-    return await album_service.public_album(session, slug)
+async def get_public_album(slug: str, session: SessionDep) -> Response:
+    return await cache.respond(
+        f"album:{slug}", AlbumDetailOut, lambda: album_service.public_album(session, slug)
+    )
 
 
 # Admin: categories

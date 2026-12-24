@@ -1,5 +1,3 @@
-from collections.abc import Iterator
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -15,13 +13,6 @@ STUDENT = {
     "answers": {"Age": "19", "What would you like to learn?": "Design", "Empty": "  "},
     "message": "I would love to join.",
 }
-
-
-@pytest.fixture(autouse=True)
-def fresh_rate_limit() -> Iterator[None]:
-    application_service.reset_rate_limit()
-    yield
-    application_service.reset_rate_limit()
 
 
 @pytest.fixture

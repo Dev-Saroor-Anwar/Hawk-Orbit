@@ -62,7 +62,7 @@ async def sign_up(
 ) -> StudentOut | ParentCodeNeeded:
     """Create an account and sign in. For a student under 18, a code goes to the parent's
     email first, and the student is signed in once they enter it."""
-    learning_service.check_rate_limit(_visitor(request))
+    await learning_service.check_rate_limit(_visitor(request))
     student = await learning_service.sign_up(session, body)
     if student.awaits_parent:
         await _email_parent(session, background, student, body.language)
@@ -75,7 +75,7 @@ async def sign_up(
 async def sign_in(
     body: StudentLogin, request: Request, response: Response, session: SessionDep
 ) -> StudentOut | ParentCodeNeeded:
-    learning_service.check_sign_in_limit(_visitor(request), str(body.email))
+    await learning_service.check_sign_in_limit(_visitor(request), str(body.email))
     student = await learning_service.sign_in(session, str(body.email), body.password)
     if student is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
@@ -90,7 +90,7 @@ async def enter_parent_code(
     body: ParentCodeEntry, request: Request, response: Response, session: SessionDep
 ) -> StudentOut:
     """Finish the sign-up of a student under 18 with the code their parent received."""
-    learning_service.check_rate_limit(_visitor(request))
+    await learning_service.check_rate_limit(_visitor(request))
     student = await learning_service.student_awaiting_parent(session, body.token)
     await parent_codes.confirm(session, student, body.code)
     _set_cookie(response, learning_service.create_student_token(student))
@@ -102,10 +102,10 @@ async def resend_parent_code(
     body: ParentCodeResend, request: Request, session: SessionDep, background: BackgroundTasks
 ) -> None:
     """Email the parent a new code. The one sent before stops working."""
-    learning_service.check_rate_limit(_visitor(request))
+    await learning_service.check_rate_limit(_visitor(request))
     student = await learning_service.student_awaiting_parent(session, body.token)
     parent_codes.require_email()
-    parent_codes.claim_email(student.parent_email or "")
+    await parent_codes.claim_email(student.parent_email or "")
     await _email_parent(session, background, student, body.language)
 
 
@@ -115,7 +115,7 @@ async def forgot_password(
 ) -> None:
     """Email a link for choosing a new password. The answer is the same whether or not
     the address has an account."""
-    learning_service.check_reset_limit(_visitor(request))
+    await learning_service.check_reset_limit(_visitor(request))
     message = await learning_service.reset_email(session, str(body.email), body.language)
     if message is not None:
         background.add_task(learning_service.send_reset_email, message)
@@ -126,7 +126,7 @@ async def reset_password(
     body: ResetPassword, request: Request, response: Response, session: SessionDep
 ) -> StudentOut:
     """Set a new password with the emailed link's token, and sign the student in."""
-    learning_service.check_rate_limit(_visitor(request))
+    await learning_service.check_rate_limit(_visitor(request))
     student = await learning_service.reset_password(session, body.token, body.password)
     _set_cookie(response, learning_service.create_student_token(student))
     return learning_service.student_out(student)

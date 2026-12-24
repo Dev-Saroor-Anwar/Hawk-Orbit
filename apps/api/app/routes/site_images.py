@@ -1,10 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Form, UploadFile, status
+from fastapi import APIRouter, Form, Response, UploadFile, status
 
 from app.constants import ALT_TEXT_MAX_LENGTH
 from app.dependencies import CurrentAdmin, SessionDep
 from app.schemas.site_image import SiteImageOut, SiteImageSlotOut
+from app.services import cache
 from app.services import site_images as site_images_service
 from app.services.media import parse_crop
 
@@ -13,9 +14,13 @@ admin_router = APIRouter(prefix="/admin/site-images", tags=["admin: site images"
 
 
 @public_router.get("", response_model=dict[str, SiteImageOut])
-async def get_site_images(session: SessionDep) -> dict[str, SiteImageOut]:
+async def get_site_images(session: SessionDep) -> Response:
     """Images chosen for the website's fixed spots, by spot key. Empty spots are left out."""
-    return await site_images_service.public_images(session)
+    return await cache.respond(
+        "site-images",
+        dict[str, SiteImageOut],
+        lambda: site_images_service.public_images(session),
+    )
 
 
 @admin_router.get("", response_model=list[SiteImageSlotOut])

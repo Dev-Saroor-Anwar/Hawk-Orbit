@@ -8,7 +8,7 @@
     "lint:web": "pnpm --filter @hawk-orbit/web lint",
     "lint:api": "cd apps/api && uv run ruff check . && uv run ruff format --check .",
     "test:api": "cd apps/api && uv run pytest",
-    "db:up": "docker compose up -d db",
+    "db:up": "docker compose up -d db redis",
     "db:down": "docker compose down",
     "db:migrate": "cd apps/api && uv run alembic upgrade head",
     "admin:create": "cd apps/api && uv run python -m app.cli create-admin"

@@ -16,13 +16,6 @@ PARENT = "parent@example.com"
 CHILD = STUDENT | {"under_18": True, "parent_email": PARENT}
 
 
-@pytest.fixture(autouse=True)
-def _reset_limits():
-    learning_service.reset_rate_limit()
-    yield
-    learning_service.reset_rate_limit()
-
-
 @pytest.fixture
 def outbox(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
     monkeypatch.setattr(get_settings(), "brevo_api_key", "test-key")
@@ -92,7 +85,6 @@ def test_the_code_cannot_be_guessed(client: TestClient, outbox: list[dict]) -> N
     assert [enter(client, pending, wrong(code)).status_code for _ in range(5)] == [400] * 5
     assert enter(client, pending, code).status_code == 410
 
-    learning_service._attempts.clear()
     resend = {"token": pending["parent_code_token"], "language": "hi"}
     assert client.post("/students/parent-code/resend", json=resend).status_code == 202
     assert "/hi/privacy-policy" in outbox[1]["body"]

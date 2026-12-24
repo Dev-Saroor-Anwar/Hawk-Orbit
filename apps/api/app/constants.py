@@ -133,6 +133,15 @@ PARENT_CODE_EMAILS_PER_HOUR = 3
 # Sign-ups a parent never confirmed are deleted after this many days.
 UNCONFIRMED_SIGNUP_DAYS = 7
 
+# Every address may make REQUESTS_PER_MINUTE requests (config.py) per window.
+FLOOD_WINDOW_SECONDS = 60
+# How long Redis keeps the answers for public pages. Changes in the admin panel empty them
+# at once, so this only bounds mistakes.
+PAGE_CACHE_SECONDS = 300
+# The photo list is only kept for the sizes the website asks for, so made-up queries can't
+# fill Redis. Keep in step with getGalleryPhotos() in apps/web.
+CACHED_PHOTO_LIMITS = frozenset({5, 16, GALLERY_PAGE_MAX})
+
 # Database constraint names, so Alembic migrations get predictable names
 DB_NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",

@@ -2,8 +2,6 @@
 saving, emailing and managing them."""
 
 import asyncio
-import time
-from collections import defaultdict, deque
 
 from fastapi import HTTPException, status
 from sqlalchemy import select
@@ -19,10 +17,9 @@ from app.constants import (
 )
 from app.models import Application
 from app.schemas.application import ApplicationIn, ApplicationOut
+from app.services import rate_limit
 from app.services.mailer import send_email
-
-# Recent application times per visitor, kept in memory. Good enough for one server.
-_recent: dict[str, deque[float]] = defaultdict(deque)
+from app.services.rate_limit import Limit
 
 
 def to_out(application: Application) -> ApplicationOut:
@@ -41,29 +38,14 @@ def to_out(application: Application) -> ApplicationOut:
     )
 
 
-def check_rate_limit(visitor: str, email: str) -> None:
+async def check_rate_limit(visitor: str, email: str) -> None:
     """Limit how much one address sends, and more tightly how much one person sends."""
-    now = time.monotonic()
-    limits = (
-        (f"{visitor} {email.lower()}", APPLICATION_EMAIL_RATE_LIMIT),
-        (visitor, APPLICATION_RATE_LIMIT),
+    seconds = APPLICATION_RATE_WINDOW_SECONDS
+    await rate_limit.check(
+        "You have sent several applications already. Please try again in a few minutes.",
+        Limit(f"application {visitor} {email.lower()}", APPLICATION_EMAIL_RATE_LIMIT, seconds),
+        Limit(f"application {visitor}", APPLICATION_RATE_LIMIT, seconds),
     )
-    for key, limit in limits:
-        times = _recent[key]
-        while times and now - times[0] > APPLICATION_RATE_WINDOW_SECONDS:
-            times.popleft()
-        if len(times) >= limit:
-            raise HTTPException(
-                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="You have sent several applications already. "
-                "Please try again in a few minutes.",
-            )
-    for key, _ in limits:
-        _recent[key].append(now)
-
-
-def reset_rate_limit() -> None:
-    _recent.clear()
 
 
 async def create_application(session: AsyncSession, data: ApplicationIn) -> Application:

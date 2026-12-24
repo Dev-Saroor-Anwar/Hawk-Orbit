@@ -2,7 +2,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import get_settings
-from app.services import learning as learning_service
 from app.services.video import parse_video_url
 
 STUDENT = {
@@ -11,13 +10,6 @@ STUDENT = {
     "password": "a-long-password",
     "under_18": False,
 }
-
-
-@pytest.fixture(autouse=True)
-def _reset_limits():
-    learning_service.reset_rate_limit()
-    yield
-    learning_service.reset_rate_limit()
 
 
 def create_course(client: TestClient, title: str = "Digital Basics", **fields) -> dict:

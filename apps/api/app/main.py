@@ -1,13 +1,32 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
+from app import redis_store
 from app.config import get_settings
+from app.middleware import ClearCacheMiddleware, TrafficLimitMiddleware
 from app.routes import api_router
+from app.services import cache
 
 settings = get_settings()
 
-app = FastAPI(title=settings.app_name)
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    # A new version may answer differently, or have other settings.
+    await cache.clear()
+    yield
+    await redis_store.close()
+
+
+app = FastAPI(title=settings.app_name, lifespan=lifespan)
+
+# The last one added runs first. CORS comes first, so the website can read a 429 too.
+app.add_middleware(ClearCacheMiddleware)
+app.add_middleware(TrafficLimitMiddleware)
 
 app.add_middleware(
     CORSMiddleware,

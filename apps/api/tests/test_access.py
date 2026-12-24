@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 from app.config import get_settings
 from app.database import utcnow
 from app.services import access
-from app.services import learning as learning_service
 from app.services import payments as payment_service
 from app.services.auth import create_token
 from tests import test_payments
@@ -20,13 +19,6 @@ rzp = test_payments.rzp
 emails = test_payments.emails
 
 MP4 = b"\x00\x00\x00\x18ftypmp42" + bytes(range(256)) * 40
-
-
-@pytest.fixture(autouse=True)
-def _reset_limits():
-    learning_service.reset_rate_limit()
-    yield
-    learning_service.reset_rate_limit()
 
 
 @pytest.fixture(autouse=True)

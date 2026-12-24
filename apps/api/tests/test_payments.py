@@ -6,17 +6,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.config import get_settings
-from app.services import learning as learning_service
 from app.services import payments as payment_service
 from app.services import razorpay
 from tests.test_courses import add_lesson, create_course, sign_up
-
-
-@pytest.fixture(autouse=True)
-def _reset_limits():
-    learning_service.reset_rate_limit()
-    yield
-    learning_service.reset_rate_limit()
 
 
 class FakeRazorpay:

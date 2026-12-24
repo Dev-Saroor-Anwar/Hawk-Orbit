@@ -10,14 +10,14 @@ Official website of **Hawk Orbit**, an education initiative that makes practical
 | --- | --- | --- |
 | `apps/web` | Public website and admin panel for managing programmes, gallery, updates and enquiries | Next.js (App Router), TypeScript, Tailwind CSS, pnpm |
 | `apps/api` | Backend API, admin authentication, image uploads and form handling | Python 3.13, FastAPI, SQLAlchemy, Alembic, uv |
-| `docker-compose.yml` | Local PostgreSQL database | PostgreSQL 17 |
+| `docker-compose.yml` | Local PostgreSQL database and Redis | PostgreSQL 17, Redis 8 |
 
 ## Requirements
 
 - Node.js 22 or newer
 - pnpm 10 (`corepack enable` sets it up)
 - uv (https://docs.astral.sh/uv/)
-- Docker, for the local database
+- Docker, for the local database and Redis
 
 ## Getting started
 
@@ -30,7 +30,7 @@ cd apps/api && uv sync && cd ../..
 cp apps/web/.env.example apps/web/.env.local
 cp apps/api/.env.example apps/api/.env
 
-# 3. Start the database
+# 3. Start the database and Redis
 pnpm db:up
 
 # 4. Create the database tables
@@ -57,7 +57,7 @@ pnpm dev:web
 | `pnpm lint:web` | Lint the website |
 | `pnpm lint:api` | Lint and format-check the API with Ruff |
 | `pnpm test:api` | Run the API tests with pytest |
-| `pnpm db:up` / `pnpm db:down` | Start or stop the local database |
+| `pnpm db:up` / `pnpm db:down` | Start or stop the local database and Redis |
 | `pnpm db:migrate` | Apply database migrations |
 | `pnpm admin:create --email … --name …` | Create an admin, or reset their password |
 
@@ -137,6 +137,17 @@ Paid courses are bought with **Razorpay**, following its recommended flow:
 
 Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `apps/api/.env` (test keys start with `rzp_test_`, and keys from another project on the same Razorpay account work). Without them, paid courses show a "contact us" note instead of a Buy button. Once the API has a public address, add a webhook in the Razorpay dashboard pointing to `https://<your api address>/payments/razorpay/webhook` with the `payment.captured`, `payment.failed`, `order.paid` and `refund.processed` events, and put its secret in `RAZORPAY_WEBHOOK_SECRET`. Payments and refunds for orders this site didn't create are ignored, so sharing a Razorpay account with another site is safe. Test card numbers and UPI IDs are in Razorpay's test integration docs.
 
+## Redis: traffic limits and faster pages
+
+Redis is optional. Set `REDIS_URL` to turn it on. It does two jobs:
+
+- **Traffic limits.** Wrong passwords, sign-ups, password resets, parents' codes, applications and contact messages are limited, as is the total number of requests from one IP address (`REQUESTS_PER_MINUTE`, 3000 by default). Redis keeps the counts when the API restarts and shares them between copies of the API. The limits for one address are generous, because a whole class can share one Wi-Fi. Emails and IP addresses are stored only as scrambled codes.
+- **Faster pages.** The answers for the public team, gallery, album, course and site image pages are kept for up to 5 minutes, so they don't need the database. Any change in the admin panel empties them at once. (The website keeps its own copy of these pages for about a minute, as before.) Accounts, payments, certificates and lecture progress are never kept in Redis.
+
+If Redis stops, the site keeps working: limits are counted in memory and pages are read from the database until it is back. `/health` shows `"redis": "ok"`, `"down"` or `"off"`.
+
+Nothing in Redis needs a backup.
+
 ## Policies
 
 The Privacy Policy, Terms of Use and Refund Policy are plain text in each language's folder in `apps/web/src/content/`: `privacy.ts`, `terms.ts` and `refunds.ts`. Change all languages together and update the date at the top of each file. Have them reviewed before relying on them legally.
@@ -182,6 +193,7 @@ A setup that fits the free and low tiers: the website on **Vercel**, the API and
    | --- | --- |
    | `ENVIRONMENT` | `production` |
    | `DATABASE_URL` | The database's connection URL, pasted as it is. `postgres://` and `postgresql://` are converted for the API. |
+   | `REDIS_URL` | The connection URL of a Redis database added next to Postgres. Optional but recommended, see [Redis](#redis-traffic-limits-and-faster-pages). |
    | `SECRET_KEY` | A long random value: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
    | `CORS_ORIGINS` | `["https://hawkorbit.org"]`, the website's address |
    | `COOKIE_SECURE` | `true` |
@@ -200,7 +212,7 @@ Import the repo with **root directory `apps/web`** and set `NEXT_PUBLIC_API_URL`
 
 ### Wrong admin passwords
 
-After 5 wrong passwords in a row for an email, sign-in for that email is blocked for 15 minutes, even with the right password. Admins who are already signed in are not affected. The count is kept in the API's memory, so restarting the API clears it, and each copy of the API counts separately if you ever run more than one.
+After 5 wrong passwords in a row for an email, sign-in for that email is blocked for 15 minutes, even with the right password. Admins who are already signed in are not affected. The count is kept in Redis (see [Redis](#redis-traffic-limits-and-faster-pages)). Without Redis it is kept in the API's memory, so restarting the API clears it.
 
 ### Admin sign-in across domains
 
@@ -213,6 +225,8 @@ apps/api/app/
 ├── main.py           # creates the FastAPI app and mounts the routes
 ├── config.py         # settings read from the environment (.env)
 ├── constants.py      # fixed values: field lengths, image rules, token algorithm
+├── redis_store.py    # the optional Redis connection
+├── middleware.py     # overall traffic limit, and emptying the page cache after admin changes
 ├── database.py       # engine, session factory, Base and TimestampMixin
 ├── dependencies.py   # shared FastAPI dependencies (DB session, signed-in admin)
 ├── cli.py            # admin command line tools

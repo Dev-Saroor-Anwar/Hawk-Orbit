@@ -1,8 +1,11 @@
 from fastapi import APIRouter
 
+from app import redis_store
+
 router = APIRouter(tags=["system"])
 
 
 @router.get("/health")
 async def health() -> dict[str, str]:
-    return {"status": "ok"}
+    """Always "ok" when the API runs, because it works without Redis too."""
+    return {"status": "ok", "redis": await redis_store.status()}

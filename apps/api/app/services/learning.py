@@ -3,8 +3,6 @@
 import hmac
 import logging
 import secrets
-import time
-from collections import defaultdict, deque
 from datetime import timedelta
 
 from fastapi import HTTPException, status
@@ -42,7 +40,7 @@ from app.schemas.course import (
     StudentOut,
     StudentSignup,
 )
-from app.services import parent_codes
+from app.services import parent_codes, rate_limit
 from app.services.access import access_end, access_out, aware, can_renew, is_active, renew
 from app.services.auth import (
     DUMMY_HASH,
@@ -60,45 +58,40 @@ from app.services.courses import (
 )
 from app.services.gallery import not_found
 from app.services.mailer import send_email
+from app.services.rate_limit import Limit
 
 logger = logging.getLogger(__name__)
 
 # Accounts
 
 
-_attempts: dict[str, deque[float]] = defaultdict(deque)
-# When each student was last sent password reset links, by student id.
-_reset_emails: dict[int, deque[float]] = defaultdict(deque)
+TOO_MANY_ATTEMPTS = "Too many attempts. Please wait a few minutes and try again."
 
 
-def check_rate_limit(visitor: str, limit: int = STUDENT_AUTH_RATE_LIMIT) -> None:
-    now = time.monotonic()
-    times = _attempts[visitor]
-    while times and now - times[0] > STUDENT_AUTH_RATE_WINDOW_SECONDS:
-        times.popleft()
-    if len(times) >= limit:
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many attempts. Please wait a few minutes and try again.",
-        )
-    times.append(now)
+def _address_limit(visitor: str) -> Limit:
+    return Limit(f"student {visitor}", STUDENT_AUTH_RATE_LIMIT, STUDENT_AUTH_RATE_WINDOW_SECONDS)
 
 
-def check_sign_in_limit(visitor: str, email: str) -> None:
+async def check_rate_limit(visitor: str) -> None:
+    await rate_limit.check(TOO_MANY_ATTEMPTS, _address_limit(visitor))
+
+
+async def check_sign_in_limit(visitor: str, email: str) -> None:
     """Stop someone guessing one student's password, without blocking their classmates."""
-    check_rate_limit(visitor)
-    check_rate_limit(f"{visitor} {email.lower()}", STUDENT_SIGN_IN_RATE_LIMIT)
+    one_student = Limit(
+        f"student sign-in {visitor} {email.lower()}",
+        STUDENT_SIGN_IN_RATE_LIMIT,
+        STUDENT_AUTH_RATE_WINDOW_SECONDS,
+    )
+    await rate_limit.check(TOO_MANY_ATTEMPTS, _address_limit(visitor), one_student)
 
 
-def check_reset_limit(visitor: str) -> None:
+async def check_reset_limit(visitor: str) -> None:
     """Each request can email someone, so few are allowed from one address."""
-    check_rate_limit(f"{visitor} password reset", PASSWORD_RESET_RATE_LIMIT)
-
-
-def reset_rate_limit() -> None:
-    _attempts.clear()
-    _reset_emails.clear()
-    parent_codes.reset_limits()
+    limit = Limit(
+        f"password reset {visitor}", PASSWORD_RESET_RATE_LIMIT, STUDENT_AUTH_RATE_WINDOW_SECONDS
+    )
+    await rate_limit.check(TOO_MANY_ATTEMPTS, limit)
 
 
 def student_out(student: Student) -> StudentOut:
@@ -187,7 +180,7 @@ async def sign_up(session: AsyncSession, data: StudentSignup) -> Student:
                 "us if you are 18 or older.",
             )
     if parent_email:
-        parent_codes.claim_email(parent_email)
+        await parent_codes.claim_email(parent_email)
     if existing is not None:
         # Starting again, for example to correct the parent's email.
         await session.delete(existing)
@@ -307,13 +300,9 @@ async def reset_email(session: AsyncSession, email: str, language: str) -> dict[
     student = await _student_by_email(session, email)
     if student is None or not student.is_active or student.awaits_parent:
         return None
-    now = time.monotonic()
-    sent = _reset_emails[student.id]
-    while sent and now - sent[0] > 3600:
-        sent.popleft()
-    if len(sent) >= PASSWORD_RESET_EMAILS_PER_HOUR:
+    limit = Limit(f"reset email {student.id}", PASSWORD_RESET_EMAILS_PER_HOUR, 3600)
+    if await rate_limit.wait_time(limit):
         return None
-    sent.append(now)
 
     token = create_token(
         student.id,

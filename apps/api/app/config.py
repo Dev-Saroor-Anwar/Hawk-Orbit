@@ -16,6 +16,15 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+asyncpg://hawk:hawk@localhost:5432/hawk_orbit"
     cors_origins: list[str] = ["http://localhost:3000"]
 
+    # Optional. Keeps the traffic limits across restarts and copies of the API, and the
+    # answers for public pages. Without it, limits are counted in memory and every page
+    # is read from the database.
+    redis_url: str = ""
+    # How many requests one IP address may make a minute, 0 for no limit. A whole class can
+    # share one address, and so do all visitors whose pages the website builds, so this is
+    # only meant to stop floods.
+    requests_per_minute: int = 3000
+
     # Admin sessions. Set SECRET_KEY to a long random value outside development.
     secret_key: str = "change-me-in-production"
     session_cookie_name: str = "ho_admin_session"

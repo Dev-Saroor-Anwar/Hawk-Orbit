@@ -8,8 +8,6 @@ import hashlib
 import hmac
 import logging
 import secrets
-import time
-from collections import defaultdict, deque
 from datetime import timedelta
 
 from fastapi import HTTPException, status
@@ -25,7 +23,9 @@ from app.constants import (
 )
 from app.database import utcnow
 from app.models import Student
+from app.services import rate_limit
 from app.services.mailer import send_email
+from app.services.rate_limit import Limit
 
 logger = logging.getLogger(__name__)
 
@@ -119,13 +119,6 @@ EMAILS = {
     ),
 }
 
-# When codes were last sent to each parent's address, so nobody can flood an inbox.
-_sent: dict[str, deque[float]] = defaultdict(deque)
-
-
-def reset_limits() -> None:
-    _sent.clear()
-
 
 def require_email() -> None:
     if not get_settings().can_send_email:
@@ -140,19 +133,14 @@ def _hash(student_id: int, code: str) -> str:
     return hmac.new(key, f"parent-code:{student_id}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
-def claim_email(parent_email: str) -> None:
-    """Count one more code for this address, or refuse if it was sent several already."""
-    now = time.monotonic()
-    times = _sent[parent_email]
-    while times and now - times[0] > 3600:
-        times.popleft()
-    if len(times) >= PARENT_CODE_EMAILS_PER_HOUR:
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "We've sent several codes to this email already. Use the latest one, or wait an "
-            "hour and try again.",
-        )
-    times.append(now)
+async def claim_email(parent_email: str) -> None:
+    """Count one more code for this address, or refuse if it was sent several already, so
+    nobody can flood an inbox."""
+    await rate_limit.check(
+        "We've sent several codes to this email already. Use the latest one, or wait an "
+        "hour and try again.",
+        Limit(f"parent code {parent_email}", PARENT_CODE_EMAILS_PER_HOUR, 3600),
+    )
 
 
 async def new_code(session: AsyncSession, student: Student, language: str) -> dict[str, str]:

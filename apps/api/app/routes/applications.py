@@ -22,7 +22,7 @@ async def submit_application(data: ApplicationIn, request: Request, session: Ses
         # A bot filled in the hidden field. Pretend it worked and save nothing.
         return {"ok": True}
     visitor = request.client.host if request.client else "unknown"
-    application_service.check_rate_limit(visitor, str(data.email))
+    await application_service.check_rate_limit(visitor, str(data.email))
     application = await application_service.create_application(session, data)
     await application_service.email_application(session, application)
     return {"ok": True}

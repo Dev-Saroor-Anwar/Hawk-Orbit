@@ -13,13 +13,6 @@ from tests.test_courses import STUDENT, sign_up
 NEW_PASSWORD = "a-brand-new-password"
 
 
-@pytest.fixture(autouse=True)
-def _reset_limits():
-    learning_service.reset_rate_limit()
-    yield
-    learning_service.reset_rate_limit()
-
-
 @pytest.fixture
 def outbox(monkeypatch: pytest.MonkeyPatch) -> list[dict]:
     settings = get_settings()

@@ -11,5 +11,14 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
 
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    # Holds only counts and copies, so nothing is saved to disk.
+    command: redis-server --save "" --maxmemory 64mb --maxmemory-policy volatile-lru
+    ports:
+      # Not the usual 6379, which other projects on the same computer often use.
+      - "6381:6379"
+
 volumes:
   pgdata:

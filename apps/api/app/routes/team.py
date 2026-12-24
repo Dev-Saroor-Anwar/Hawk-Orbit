@@ -1,10 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Form, UploadFile, status
+from fastapi import APIRouter, Form, Response, UploadFile, status
 
 from app.constants import DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH, POSITION_MAX_LENGTH
 from app.dependencies import CurrentAdmin, SessionDep
 from app.schemas.team import TeamMemberInput, TeamMemberOut
+from app.services import cache
 from app.services import team as team_service
 
 public_router = APIRouter(prefix="/team", tags=["team"])
@@ -16,9 +17,12 @@ PositionField = Annotated[str, Form(max_length=POSITION_MAX_LENGTH)]
 
 
 @public_router.get("", response_model=list[TeamMemberOut])
-async def list_published_team(session: SessionDep) -> list[TeamMemberOut]:
-    members = await team_service.list_members(session, published_only=True)
-    return [team_service.to_out(member) for member in members]
+async def list_published_team(session: SessionDep) -> Response:
+    async def load() -> list[TeamMemberOut]:
+        members = await team_service.list_members(session, published_only=True)
+        return [team_service.to_out(member) for member in members]
+
+    return await cache.respond("team", list[TeamMemberOut], load)
 
 
 @admin_router.get("", response_model=list[TeamMemberOut])

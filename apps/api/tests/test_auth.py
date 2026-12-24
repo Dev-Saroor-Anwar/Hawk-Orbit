@@ -3,7 +3,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from app.services import auth
+from app.services import rate_limit
 from tests.conftest import ADMIN_EMAIL, ADMIN_PASSWORD
 
 
@@ -59,7 +59,7 @@ def test_five_wrong_passwords_block_sign_in(
     assert guess(client, ADMIN_PASSWORD) == 429
 
     now = time.monotonic()
-    monkeypatch.setattr(auth.time, "monotonic", lambda: now + 901)
+    monkeypatch.setattr(rate_limit.time, "monotonic", lambda: now + 901)
     assert guess(client, ADMIN_PASSWORD) == 200
 
 
