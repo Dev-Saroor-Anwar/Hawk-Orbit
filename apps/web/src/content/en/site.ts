@@ -10,10 +10,14 @@ export const site = {
     "Hawk Orbit works towards making practical education and skill development accessible to individuals who deserve the opportunity to learn, grow and build a better future.",
   centralMessage:
     "Opportunities should reach those who deserve them, not just those who can afford them.",
-  // Placeholder contact details until official ones are ready.
+  // The business details shown in the footer, on the contact page and on the policy pages.
+  // They should match the KYC documents given to Razorpay. An empty value is not shown.
+  /** The registered legal name, if it differs from "Hawk Orbit". */
+  legalName: "",
   email: "hawkorbitoffice@gmail.com",
   phone: "",
   phoneHref: "",
+  /** The registered address, with city, state and PIN code. */
   location: "",
   // Paste each profile link into href. Icons without a link show greyed out
   // and are not clickable.

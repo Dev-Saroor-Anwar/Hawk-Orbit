@@ -123,7 +123,7 @@ An email code shows that someone with that inbox agreed. It doesn't prove who th
 
 ### Refunds
 
-The Refund Policy promises a full refund within 7 days of buying a course, even if the student has started watching. Renewals can't be refunded, except when something went wrong (charged twice, time never added) or the law requires it. Refunds are made by hand from Payments in the admin panel; the site doesn't check these rules for you. Refunding a renewal takes away only the time it added.
+The Refund & Cancellation Policy promises a full refund within 7 days of buying a course, even if the student has started watching, sent within 5 working days of agreeing to it. Renewals can't be refunded, except when something went wrong (charged twice, time never added) or the law requires it. Refunds are made by hand from Payments in the admin panel; the site doesn't check these rules for you. Refunding a renewal takes away only the time it added.
 
 ### Payments
 
@@ -150,7 +150,9 @@ Nothing in Redis needs a backup.
 
 ## Policies
 
-The Privacy Policy, Terms of Use and Refund Policy are plain text in each language's folder in `apps/web/src/content/`: `privacy.ts`, `terms.ts` and `refunds.ts`. Change all languages together and update the date at the top of each file. Have them reviewed before relying on them legally.
+The business name, email, phone and registered address in the footer, on the contact page and on the policy pages come from `legalName`, `email`, `phone` and `location` in `apps/web/src/content/en/site.ts`. Empty values are not shown. They should match the KYC documents given to Razorpay.
+
+The Privacy Policy, Terms & Conditions and Refund & Cancellation Policy (with shipping and delivery) are plain text in each language's folder in `apps/web/src/content/`: `privacy.ts`, `terms.ts` and `refunds.ts`. Change all languages together and update the date at the top of each file. Have them reviewed before relying on them legally.
 
 ## Application emails
 

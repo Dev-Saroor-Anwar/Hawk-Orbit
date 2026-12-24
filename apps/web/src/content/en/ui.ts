@@ -39,12 +39,12 @@ export const seo = {
         "How Hawk Orbit collects, uses, shares and protects personal data under India's DPDP Act, 2023: what we collect, how long we keep it, your rights and how to contact our Grievance Officer.",
     },
     terms: {
-      title: "Terms of Use",
+      title: "Terms & Conditions",
       description:
         "The terms for using the Hawk Orbit website, student accounts and online courses: access periods, payments, certificates and fair use.",
     },
     refunds: {
-      title: "Refund Policy",
+      title: "Refund & Cancellation Policy",
       description:
         "Ask for a full refund within 7 days of buying a Hawk Orbit course. Renewals can't be refunded. How to ask, when the money arrives and what happens to your course.",
     },
@@ -80,8 +80,9 @@ export const ui = {
     sendMessage: "Send us a message",
     rights: "All rights reserved.",
     privacy: "Privacy Policy",
-    terms: "Terms of Use",
-    refunds: "Refund Policy",
+    terms: "Terms & Conditions",
+    refunds: "Refund & Cancellation Policy",
+    shipping: "Shipping & Delivery",
     policies: "Policies",
   },
   social: {
@@ -247,7 +248,6 @@ export const ui = {
     intro: "General enquiries, partnerships and anything else. Send us a message and we will get back to you.",
     email: "Email",
     phone: "Phone",
-    location: "Location",
     follow: "Follow us",
     joinTitle: "Want to join or partner with us?",
     joinBody: "Students, volunteers, mentors and partners each have a short application form.",
@@ -268,6 +268,9 @@ export const ui = {
       "To use any of your rights, withdraw your consent, raise a complaint or ask a question about this policy, contact our Grievance Officer. Please tell us your name, how you have been in touch with us, and what you would like us to do.",
     contactOfficer:
       "Our Grievance Officer is the person in our team responsible for answering questions and complaints about personal data. Please write in English. You do not need to use any special form or legal language.",
+    businessName: "Business name",
+    website: "Website",
+    address: "Registered address",
     email: "Email",
     phone: "Phone",
     contactPageBefore: "You can also reach us through our",
@@ -277,15 +280,15 @@ export const ui = {
       ". We acknowledge every request, aim to respond within 30 days, and in any case within the time the law allows. If you are not satisfied with our response, you can complain to the Data Protection Board of India.",
   },
   termsPage: {
-    eyebrow: "Terms of Use",
+    eyebrow: "Terms & Conditions",
     title: "Clear terms for learning with us.",
     intro:
       "These are the rules for using our website, your student account and our courses, in plain language: what you get, what it costs, and what we ask of each other.",
     contactTitle: "Questions about these terms",
-    contactIntro: "Write to us or call us if anything here is unclear, or if you have a complaint about a course or a payment. Please write in English.",
+    contactIntro: "Write to us if anything here is unclear, or if you have a complaint about a course or a payment. Please write in English.",
   },
   refundPage: {
-    eyebrow: "Refund Policy",
+    eyebrow: "Refund & Cancellation Policy",
     title: "7 days to get your money back.",
     intro:
       "We want you to be happy with the course you chose. If you are not, ask us within 7 days of buying it and we will refund you in full. Renewals can't be refunded.",

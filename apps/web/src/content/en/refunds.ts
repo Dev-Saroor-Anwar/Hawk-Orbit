@@ -1,5 +1,5 @@
 /**
- * The Refund Policy, kept as plain data like privacy.ts. Each section becomes a numbered
+ * The Refund & Cancellation Policy, kept as plain data like privacy.ts. Each section becomes a numbered
  * heading on /refund-policy.
  *
  * The rule is a full refund within 7 days of buying a course, and none for renewals. It is also mentioned in terms.ts
@@ -9,7 +9,7 @@
 
 import type { PolicySection } from "./privacy";
 
-export const refundsLastUpdated: string = "23 December 2026";
+export const refundsLastUpdated: string = "24 December 2026";
 export const refundsEffectiveFrom: string = "22 December 2026";
 
 export const refundsSummary: string[] = [
@@ -50,6 +50,7 @@ export const refundsSections: PolicySection[] = [
     id: "getting-the-money",
     title: "When the money arrives",
     paragraphs: [
+      "Once we agree to a refund, we send it within 5 working days.",
       "We send the refund through Razorpay, our payment provider, to the same card, UPI or bank account you paid with. We cannot send it to a different one.",
       "Once we have sent it, it usually takes 5 to 10 working days to reach you, depending on your bank. If it has not arrived by then, write to us and we will help you trace it.",
     ],
@@ -77,6 +78,30 @@ export const refundsSections: PolicySection[] = [
     paragraphs: [
       "There is nothing to cancel. Our courses are not subscriptions, and we never charge you again automatically. If you do not renew, your access simply ends on the date shown in your account.",
       "Free courses cost nothing, so there is nothing to refund.",
+    ],
+  },
+  {
+    id: "payments",
+    title: "Prices and failed payments",
+    points: [
+      "All prices are in Indian rupees (₹). The price on the course page is the full amount you pay. We add nothing at checkout.",
+      "Your order is confirmed only when the payment has gone through. We then open the course and email you a receipt.",
+      "If money leaves your account but the payment fails, or you are charged twice, the bank or Razorpay usually returns it by itself within 5 to 7 working days. If it does not arrive, write to us with your payment ID or the date and amount, and we will look into it.",
+    ],
+  },
+  {
+    id: "delivery",
+    title: "Shipping and delivery",
+    paragraphs: [
+      "We sell online courses only. Nothing is shipped, so there are no delivery charges and nothing to return.",
+      "A paid course opens in your student account as soon as your payment is confirmed, usually within a few minutes. If it has not opened within 24 hours, write to us and we will open it or refund you.",
+    ],
+  },
+  {
+    id: "disputes",
+    title: "Before you raise a dispute",
+    paragraphs: [
+      "If something is wrong with a payment, please write to us first with your receipt number or Razorpay payment ID. We can usually settle it faster than a dispute or chargeback through your bank. You keep every right you have with your bank and under the law.",
     ],
   },
 ];

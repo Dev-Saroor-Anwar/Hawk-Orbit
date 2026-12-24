@@ -88,7 +88,8 @@ export const courseText: typeof englishText = {
     renewEarly: "{price} ಕ್ಕೆ ಮುಂಚಿತವಾಗಿ ನವೀಕರಿಸಿ",
     refundNote: "7 ದಿನಗಳೊಳಗೆ ಪೂರ್ಣ ಹಣ ವಾಪಸ್.",
     renewalRefundNote: "ನವೀಕರಣದ ಹಣವನ್ನು ವಾಪಸ್ ನೀಡಲಾಗುವುದಿಲ್ಲ.",
-    refundLink: "ಹಣ ವಾಪಸಾತಿ ನೀತಿ",
+    refundLink: "ಹಣ ವಾಪಸಾತಿ ಮತ್ತು ರದ್ದತಿ ನೀತಿ",
+    termsLink: "ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು",
   },
   account: {
     signInTitle: "ಸೈನ್ ಇನ್ ಮಾಡಿ",
@@ -127,7 +128,7 @@ export const courseText: typeof englishText = {
     signOut: "ಸೈನ್ ಔಟ್",
     loading: "ಲೋಡ್ ಆಗುತ್ತಿದೆ…",
     privacyBefore: "ಖಾತೆ ತೆರೆಯುವ ಮೂಲಕ ನೀವು ನಮ್ಮ",
-    termsLink: "ಬಳಕೆಯ ನಿಯಮಗಳು",
+    termsLink: "ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳು",
     privacyBetween: "ಮತ್ತು",
     privacyLink: "ಗೌಪ್ಯತಾ ನೀತಿ",
     privacyAfter: "ಯನ್ನು ಒಪ್ಪುತ್ತೀರಿ.",

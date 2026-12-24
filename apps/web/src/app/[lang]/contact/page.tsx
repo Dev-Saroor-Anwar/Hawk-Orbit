@@ -6,7 +6,7 @@ import { Container } from "@/components/container";
 import { introPhotos } from "@/components/gallery/intro-photos";
 import { PageIntro } from "@/components/page-intro";
 import { SocialLinks } from "@/components/social-links";
-import { contentFor } from "@/content";
+import { businessName, contentFor } from "@/content";
 import { localeInfo, localizePath } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
 import { getGalleryPhotos } from "@/lib/gallery";
@@ -32,6 +32,12 @@ export default async function Page() {
         <Container className="grid gap-10 pt-6 pb-14 sm:pt-8 lg:grid-cols-[1fr_1.5fr] lg:pb-16">
           <div className="grid content-start gap-4">
             <dl className="grid gap-4">
+              {site.legalName ? (
+                <div className={card}>
+                  <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{ui.privacyPage.businessName}</dt>
+                  <dd className="mt-2 font-display text-lg font-extrabold text-navy-900">{businessName(site)}</dd>
+                </div>
+              ) : null}
               {site.email ? (
                 <div className={card}>
                   <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{t.email}</dt>
@@ -54,7 +60,7 @@ export default async function Page() {
               ) : null}
               {site.location ? (
                 <div className={card}>
-                  <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{t.location}</dt>
+                  <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{ui.privacyPage.address}</dt>
                   <dd className="mt-2 font-display text-lg font-extrabold text-navy-900">{site.location}</dd>
                 </div>
               ) : null}

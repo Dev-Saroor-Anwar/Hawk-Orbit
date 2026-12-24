@@ -16,6 +16,11 @@ export function contentFor(locale: Locale): Content {
   return content[locale];
 }
 
+/** "Hawk Orbit", with the registered legal name after it when there is one. */
+export function businessName(site: Content["site"]): string {
+  return site.legalName && site.legalName !== site.name ? `${site.name} (${site.legalName})` : site.name;
+}
+
 export { fill } from "./en/ui";
 export type { ApplicationForm, ApplicationKind, Question } from "./en/applications";
 export type { PolicyBlock, PolicySection, PolicySubsection } from "./en/privacy";

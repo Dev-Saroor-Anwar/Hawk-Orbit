@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { contentFor } from "@/content";
+import { businessName, contentFor } from "@/content";
 import { localizePath } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
 
@@ -114,7 +114,7 @@ export async function SiteFooter() {
 
       <div className="relative border-t border-white/10">
         <Container className="flex flex-col gap-3 py-6 text-sm text-white/60 sm:flex-row sm:items-center sm:justify-between">
-          <p>© {year} {site.name}. {t.rights}</p>
+          <p>© {year} {businessName(site)}. {t.rights}</p>
           <ul className="flex flex-wrap gap-x-6 gap-y-2">
             <li>
               <FooterLink href={to("/privacy-policy")}>{t.privacy}</FooterLink>
@@ -124,6 +124,9 @@ export async function SiteFooter() {
             </li>
             <li>
               <FooterLink href={to("/refund-policy")}>{t.refunds}</FooterLink>
+            </li>
+            <li>
+              <FooterLink href={to("/refund-policy#delivery")}>{t.shipping}</FooterLink>
             </li>
             <li>
               <FooterLink href={to("/contact")}>{t.contact}</FooterLink>

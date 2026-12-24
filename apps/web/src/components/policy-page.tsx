@@ -1,8 +1,9 @@
 import Link from "next/link";
 
-import { contentFor, type PolicyBlock, type PolicySection } from "@/content";
+import { businessName, contentFor, type PolicyBlock, type PolicySection } from "@/content";
 import { localizePath } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
+import { siteUrl } from "@/lib/seo";
 
 import { Container } from "./container";
 import { PageIntro } from "./page-intro";
@@ -25,7 +26,7 @@ type Props = {
   sections: PolicySection[];
 };
 
-/** The layout shared by the Privacy Policy, Terms of Use and Refund Policy pages. */
+/** The layout shared by the Privacy Policy, Terms & Conditions and Refund & Cancellation Policy pages. */
 export async function PolicyPage({ path, text: t, effectiveFrom, lastUpdated, summary, sections }: Props) {
   const locale = await getLocale();
   const { site, ui } = contentFor(locale);
@@ -123,6 +124,14 @@ export async function PolicyPage({ path, text: t, effectiveFrom, lastUpdated, su
               </p>
               {t.contactOfficer ? <p className="mt-4 text-lg leading-relaxed text-ink-muted">{t.contactOfficer}</p> : null}
               <dl className="mt-6 grid gap-4 sm:grid-cols-2">
+                <div className="rounded-xl bg-paper p-5 shadow-input">
+                  <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{labels.businessName}</dt>
+                  <dd className="mt-1 font-semibold text-navy-900">{businessName(site)}</dd>
+                </div>
+                <div className="rounded-xl bg-paper p-5 shadow-input">
+                  <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{labels.website}</dt>
+                  <dd className="mt-1 font-semibold text-navy-900 break-all">{siteUrl}</dd>
+                </div>
                 {site.email ? (
                   <div className="rounded-xl bg-paper p-5 shadow-input">
                     <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{labels.email}</dt>
@@ -141,6 +150,12 @@ export async function PolicyPage({ path, text: t, effectiveFrom, lastUpdated, su
                         {site.phone}
                       </a>
                     </dd>
+                  </div>
+                ) : null}
+                {site.location ? (
+                  <div className="rounded-xl bg-paper p-5 shadow-input sm:col-span-2">
+                    <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{labels.address}</dt>
+                    <dd className="mt-1 font-semibold text-navy-900">{site.location}</dd>
                   </div>
                 ) : null}
               </dl>

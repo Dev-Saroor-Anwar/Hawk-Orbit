@@ -88,7 +88,8 @@ export const courseText: typeof englishText = {
     renewEarly: "{price}-ന് നേരത്തേ പുതുക്കുക",
     refundNote: "7 ദിവസത്തിനുള്ളിൽ മുഴുവൻ തുകയും റീഫണ്ട്.",
     renewalRefundNote: "പുതുക്കലുകൾക്ക് റീഫണ്ട് ഇല്ല.",
-    refundLink: "റീഫണ്ട് നയം",
+    refundLink: "റീഫണ്ട്, റദ്ദാക്കൽ നയം",
+    termsLink: "നിബന്ധനകളും വ്യവസ്ഥകളും",
   },
   account: {
     signInTitle: "സൈൻ ഇൻ ചെയ്യുക",
@@ -127,7 +128,7 @@ export const courseText: typeof englishText = {
     signOut: "സൈൻ ഔട്ട്",
     loading: "ലോഡ് ചെയ്യുന്നു…",
     privacyBefore: "അക്കൗണ്ട് ഉണ്ടാക്കുന്നതിലൂടെ ഞങ്ങളുടെ",
-    termsLink: "ഉപയോഗ നിബന്ധനകളും",
+    termsLink: "നിബന്ധനകളും വ്യവസ്ഥകളും",
     privacyBetween: "ഒപ്പം",
     privacyLink: "സ്വകാര്യതാ നയവും",
     privacyAfter: " നിങ്ങൾ അംഗീകരിക്കുന്നു.",

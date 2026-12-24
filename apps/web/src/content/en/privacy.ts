@@ -7,7 +7,7 @@
  * whenever it changes.
  */
 
-export const privacyLastUpdated: string = "23 December 2026";
+export const privacyLastUpdated: string = "24 December 2026";
 export const privacyEffectiveFrom: string = "21 December 2026";
 
 export type PolicyBlock = {
@@ -131,6 +131,7 @@ export const privacySections: PolicySection[] = [
         title: "Information we do not collect",
         paragraphs: [
           "We do not ask for sensitive information such as Aadhaar or other government ID numbers, card or bank account details, health information, religion, caste or political views. Please do not include this kind of information in your forms or messages. If you send it to us by mistake, tell us and we will delete it.",
+          "We do not ask for a billing or delivery address, because our courses are online and nothing is shipped.",
           "We do not buy personal data from other organisations, and we do not combine what you send us with information about you from other sources.",
         ],
       },
@@ -160,6 +161,7 @@ export const privacySections: PolicySection[] = [
           "To create your account, keep you signed in, and let you choose a new password if you forget yours.",
           "To open the courses you joined or bought, save your progress and show when your access ends.",
           "To take and confirm payments, send receipts, handle renewals and refunds, and answer questions about them.",
+          "To prevent payment fraud and settle payment disputes.",
           "To issue your certificates and let others check that they are genuine.",
         ],
       },
@@ -279,7 +281,7 @@ export const privacySections: PolicySection[] = [
       "Applications: kept while you take part in our programmes, and for up to 12 months after your last programme ends, so we can follow up, answer questions and invite you to future opportunities. Applications that do not lead to taking part are deleted within 12 months.",
       "Contact form messages and emails: kept for up to 12 months after our last reply, so we have the context if you write to us again. If a message becomes part of an application or a partnership, it is kept for as long as that application or partnership.",
       "Student accounts: your account, course progress and certificates are kept for as long as you have the account, so you can come back to your courses and others can check your certificates. Write to us to have the account deleted.",
-      "Payment records: kept for as long as tax and accounting law requires, even if you delete your account.",
+      "Payment records: kept for as long as tax and accounting law requires, even if you delete your account. We also use them to handle refunds and payment disputes.",
       "Password reset links: work once and expire after one hour. We do not store them.",
       "Partner records: kept for as long as we work together, and for up to 12 months afterwards.",
       "Spam protection data: held in the server's memory for ten minutes and never saved.",
