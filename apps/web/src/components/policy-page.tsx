@@ -153,8 +153,8 @@ export async function PolicyPage({ path, text: t, effectiveFrom, lastUpdated, su
                   </div>
                 ) : null}
                 {site.location ? (
-                  <div className="rounded-xl bg-paper p-5 shadow-input sm:col-span-2">
-                    <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{labels.address}</dt>
+                  <div className="rounded-xl bg-paper p-5 shadow-input">
+                    <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{labels.location}</dt>
                     <dd className="mt-1 font-semibold text-navy-900">{site.location}</dd>
                   </div>
                 ) : null}

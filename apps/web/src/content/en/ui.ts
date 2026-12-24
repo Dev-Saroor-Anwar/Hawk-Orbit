@@ -270,7 +270,7 @@ export const ui = {
       "Our Grievance Officer is the person in our team responsible for answering questions and complaints about personal data. Please write in English. You do not need to use any special form or legal language.",
     businessName: "Business name",
     website: "Website",
-    address: "Registered address",
+    location: "Based in",
     email: "Email",
     phone: "Phone",
     contactPageBefore: "You can also reach us through our",

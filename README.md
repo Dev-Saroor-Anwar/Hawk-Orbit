@@ -150,7 +150,7 @@ Nothing in Redis needs a backup.
 
 ## Policies
 
-The business name, email, phone and registered address in the footer, on the contact page and on the policy pages come from `legalName`, `email`, `phone` and `location` in `apps/web/src/content/en/site.ts`. Empty values are not shown. They should match the KYC documents given to Razorpay.
+The business name, email, phone and location in the footer, on the contact page and on the policy pages come from `legalName`, `email`, `phone` and `location` in `apps/web/src/content/en/site.ts` (the other languages translate `location` in their own `site.ts`). Empty values are not shown. They should match the KYC documents given to Razorpay.
 
 The Privacy Policy, Terms & Conditions and Refund & Cancellation Policy (with shipping and delivery) are plain text in each language's folder in `apps/web/src/content/`: `privacy.ts`, `terms.ts` and `refunds.ts`. Change all languages together and update the date at the top of each file. Have them reviewed before relying on them legally.
 

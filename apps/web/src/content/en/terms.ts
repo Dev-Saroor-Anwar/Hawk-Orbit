@@ -24,6 +24,7 @@ export const termsSections: PolicySection[] = [
     title: "About these terms",
     paragraphs: [
       "These terms are the agreement between you and Hawk Orbit (\"Hawk Orbit\", \"we\", \"us\" or \"our\") when you use this website, create a student account, or join or buy a course. By doing any of these, you agree to them. If you do not agree, please do not use the website.",
+      "Hawk Orbit is based in New Delhi, India.",
       "Our Privacy Policy explains how we handle your personal data, and our Refund & Cancellation Policy explains how to get your money back. Both are part of these terms.",
     ],
   },

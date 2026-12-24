@@ -60,7 +60,7 @@ export default async function Page() {
               ) : null}
               {site.location ? (
                 <div className={card}>
-                  <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{ui.privacyPage.address}</dt>
+                  <dt className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{ui.privacyPage.location}</dt>
                   <dd className="mt-2 font-display text-lg font-extrabold text-navy-900">{site.location}</dd>
                 </div>
               ) : null}

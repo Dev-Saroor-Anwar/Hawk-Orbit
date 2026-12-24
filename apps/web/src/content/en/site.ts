@@ -17,8 +17,8 @@ export const site = {
   email: "hawkorbitoffice@gmail.com",
   phone: "",
   phoneHref: "",
-  /** The registered address, with city, state and PIN code. */
-  location: "",
+  /** Where the business is based. Each language has its own version in its site.ts. */
+  location: "New Delhi, India",
   // Paste each profile link into href. Icons without a link show greyed out
   // and are not clickable.
   socials: [
