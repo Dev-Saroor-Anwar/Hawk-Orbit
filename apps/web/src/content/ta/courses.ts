@@ -88,7 +88,8 @@ export const courseText: typeof englishText = {
     renewEarly: "{price}-க்கு முன்கூட்டியே புதுப்பியுங்கள்",
     refundNote: "7 நாட்களுக்குள் முழுப் பணமும் திரும்பக் கிடைக்கும்.",
     renewalRefundNote: "புதுப்பித்தல்களுக்குப் பணம் திரும்பக் கிடைக்காது.",
-    refundLink: "பணம் திரும்பப் பெறும் கொள்கை",
+    refundLink: "பணம் திரும்பப் பெறுதல் மற்றும் ரத்து கொள்கை",
+    termsLink: "விதிமுறைகளும் நிபந்தனைகளும்",
   },
   account: {
     signInTitle: "உள்நுழையுங்கள்",
@@ -127,7 +128,7 @@ export const courseText: typeof englishText = {
     signOut: "வெளியேறு",
     loading: "ஏற்றப்படுகிறது…",
     privacyBefore: "கணக்கை உருவாக்குவதன் மூலம் எங்கள்",
-    termsLink: "பயன்பாட்டு விதிமுறைகள்",
+    termsLink: "விதிமுறைகளையும் நிபந்தனைகளையும்",
     privacyBetween: "மற்றும்",
     privacyLink: "தனியுரிமைக் கொள்கை",
     privacyAfter: " ஆகியவற்றை ஏற்கிறீர்கள்.",

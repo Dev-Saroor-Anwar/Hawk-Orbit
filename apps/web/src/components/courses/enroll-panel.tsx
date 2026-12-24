@@ -251,6 +251,10 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
           <Link href={localizePath(locale, "/refund-policy")} className="font-semibold text-sky-600 hover:text-navy-900">
             {t.course.refundLink}
           </Link>
+          {" · "}
+          <Link href={localizePath(locale, "/terms")} className="font-semibold text-sky-600 hover:text-navy-900">
+            {t.course.termsLink}
+          </Link>
         </p>
       ) : null}
       <p className="border-t border-navy-900/10 pt-4 text-sm text-ink-muted">{t.course.certificateNote}</p>

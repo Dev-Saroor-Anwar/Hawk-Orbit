@@ -1,5 +1,5 @@
 /**
- * The Terms of Use, kept as plain data like privacy.ts. Each section becomes a numbered
+ * The Terms & Conditions, kept as plain data like privacy.ts. Each section becomes a numbered
  * heading on /terms.
  *
  * Have this reviewed before relying on it legally, and update `termsLastUpdated`
@@ -8,7 +8,7 @@
 
 import type { PolicySection } from "./privacy";
 
-export const termsLastUpdated: string = "23 December 2026";
+export const termsLastUpdated: string = "24 December 2026";
 export const termsEffectiveFrom: string = "22 December 2026";
 
 export const termsSummary: string[] = [
@@ -24,7 +24,8 @@ export const termsSections: PolicySection[] = [
     title: "About these terms",
     paragraphs: [
       "These terms are the agreement between you and Hawk Orbit (\"Hawk Orbit\", \"we\", \"us\" or \"our\") when you use this website, create a student account, or join or buy a course. By doing any of these, you agree to them. If you do not agree, please do not use the website.",
-      "Our Privacy Policy explains how we handle your personal data, and our Refund Policy explains how to get your money back. Both are part of these terms.",
+      "Hawk Orbit is based in New Delhi, India.",
+      "Our Privacy Policy explains how we handle your personal data, and our Refund & Cancellation Policy explains how to get your money back. Both are part of these terms.",
     ],
   },
   {
@@ -35,6 +36,7 @@ export const termsSections: PolicySection[] = [
       "Keep your password to yourself. The account is for one person, so please do not share it or let others sign in with it.",
       "Tell us straight away if you think someone else has used your account. You can choose a new password at any time with \"Forgot password?\" on the sign-in page, which also signs out every other device.",
       "If you are under 18, you must say so and give us the email address of your parent or guardian. We send them a code, and your account opens once you enter it. Please ask them to read these terms, and ask them before you buy anything.",
+      "To buy a course yourself, you must be 18 or older and able to make a binding agreement under Indian law. If you are under 18, your parent or guardian must agree to these terms for you and approve every purchase.",
     ],
   },
   {
@@ -59,13 +61,14 @@ export const termsSections: PolicySection[] = [
       "Each payment is made once, by you. There is no subscription, and we never charge you again automatically.",
       "You get a receipt for every payment. It is always available in your account, under \"Payments and receipts\".",
       "If a payment fails but money leaves your account, your bank usually returns it by itself. If it does not, contact us with the date and amount and we will look into it.",
+      "We try to keep every price and description right. If a price is clearly a mistake, or we have good reason to suspect fraud, we may cancel the order. If you have already paid, we refund you in full.",
     ],
   },
   {
     id: "refunds",
     title: "Refunds and cancellation",
     paragraphs: [
-      "You can ask for a full refund within 7 days of buying a course, even if you have started watching. When we refund a course, your access to it ends. Renewals can't be refunded, unless something went wrong with the payment or the law gives you the right. The Refund Policy has the details.",
+      "You can ask for a full refund within 7 days of buying a course, even if you have started watching. When we refund a course, your access to it ends. Renewals can't be refunded, unless something went wrong with the payment or the law gives you the right. The Refund & Cancellation Policy has the details.",
     ],
   },
   {
@@ -85,6 +88,7 @@ export const termsSections: PolicySection[] = [
       "Copy, download, record, sell, upload or share our lectures or other course material, or show them to a group, unless we have agreed in writing.",
       "Pretend to be someone else, or send us false information.",
       "Try to break into the website or other people's accounts, get around its limits, or overload it with automated requests.",
+      "Collect data or content from the website with bots, scrapers or other automated tools. Search engines are welcome.",
       "Use the website for anything unlawful, or to harass or harm anyone.",
     ],
     subsections: [
@@ -101,6 +105,7 @@ export const termsSections: PolicySection[] = [
     title: "Who owns the content",
     paragraphs: [
       "The lectures, text, photographs, logo and design on this website belong to Hawk Orbit or to the people who have allowed us to use them. When you join a course, we give you permission to watch it yourself, for your own learning, while your access lasts. You do not become the owner of the material.",
+      "The same applies to the graphics and software on this website. The Hawk Orbit name and logo may not be used without our written permission.",
       "What you make yourself while learning, such as your own designs or projects, belongs to you.",
     ],
   },
@@ -110,6 +115,7 @@ export const termsSections: PolicySection[] = [
     paragraphs: [
       "We work hard to keep our courses accurate and the website running, but we cannot promise that it will never be interrupted or free of mistakes, or that a course will lead to a particular result, such as a job or an income.",
       "Some lectures play from services such as YouTube, Vimeo or Google Drive, and the website links to other sites. We do not control those services, and their own terms apply to them.",
+      "As far as the law allows, we are not responsible for indirect losses, or for delays and failures caused by things outside our reasonable control, such as natural disasters, power or internet failures, or banking and payment outages.",
       "As far as the law allows, if something goes wrong with a course, the most we are responsible for is the amount you paid for it. Nothing in these terms takes away the rights you have as a consumer under Indian law, or limits responsibility that the law does not allow us to limit.",
     ],
   },
@@ -117,7 +123,7 @@ export const termsSections: PolicySection[] = [
     id: "changes",
     title: "Changes to these terms",
     paragraphs: [
-      "We may update these terms when our courses, our services or the law changes. We will publish the new version here and change the date at the top. A change will not take away access you have already paid for, or a right to a refund for a payment you have already made.",
+      "We may update these terms when our courses, our services or the law changes. We will publish the new version here and change the date at the top. A change will not take away access you have already paid for, or a right to a refund for a payment you have already made. If you keep using the website after we publish a change, you accept the new version.",
     ],
   },
   {

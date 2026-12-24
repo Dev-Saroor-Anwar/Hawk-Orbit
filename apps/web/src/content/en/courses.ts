@@ -89,7 +89,8 @@ export const courseText = {
     renewEarly: "Renew early for {price}",
     refundNote: "Full refund within 7 days.",
     renewalRefundNote: "Renewals can't be refunded.",
-    refundLink: "Refund Policy",
+    refundLink: "Refund & Cancellation Policy",
+    termsLink: "Terms & Conditions",
   },
   account: {
     signInTitle: "Sign in",
@@ -128,7 +129,7 @@ export const courseText = {
     signOut: "Sign out",
     loading: "Loading…",
     privacyBefore: "By creating an account you agree to our",
-    termsLink: "Terms of Use",
+    termsLink: "Terms & Conditions",
     privacyBetween: "and",
     privacyLink: "Privacy Policy",
     privacyAfter: ".",

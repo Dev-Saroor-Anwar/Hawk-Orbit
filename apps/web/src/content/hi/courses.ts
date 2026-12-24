@@ -88,7 +88,8 @@ export const courseText: typeof englishText = {
     renewEarly: "{price} में पहले ही रिन्यू करें",
     refundNote: "7 दिनों के भीतर पूरा रिफ़ंड।",
     renewalRefundNote: "रिन्यूअल का रिफ़ंड नहीं मिलता।",
-    refundLink: "रिफ़ंड नीति",
+    refundLink: "रिफ़ंड और रद्दीकरण नीति",
+    termsLink: "नियम और शर्तें",
   },
   account: {
     signInTitle: "साइन इन करें",
@@ -127,7 +128,7 @@ export const courseText: typeof englishText = {
     signOut: "साइन आउट",
     loading: "लोड हो रहा है…",
     privacyBefore: "अकाउंट बनाकर आप हमारी",
-    termsLink: "उपयोग की शर्तों",
+    termsLink: "नियमों और शर्तों",
     privacyBetween: "और",
     privacyLink: "गोपनीयता नीति",
     privacyAfter: " से सहमत होते हैं।",
