@@ -1,6 +1,11 @@
 from functools import lru_cache
+from pathlib import Path
+from typing import Literal
 
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+API_ROOT = Path(__file__).resolve().parent.parent
 
 
 class Settings(BaseSettings):
@@ -10,6 +15,147 @@ class Settings(BaseSettings):
     environment: str = "development"
     database_url: str = "postgresql+asyncpg://hawk:hawk@localhost:5432/hawk_orbit"
     cors_origins: list[str] = ["http://localhost:3000"]
+
+    # Optional. Keeps the traffic limits across restarts and copies of the API, and the
+    # answers for public pages. Without it, limits are counted in memory and every page
+    # is read from the database.
+    redis_url: str = ""
+    # How many requests one IP address may make a minute, 0 for no limit. A whole class can
+    # share one address, and so do all visitors whose pages the website builds, so this is
+    # only meant to stop floods.
+    requests_per_minute: int = 3000
+
+    # Admin sessions. Set SECRET_KEY to a long random value outside development.
+    secret_key: str = "change-me-in-production"
+    session_cookie_name: str = "ho_admin_session"
+    session_hours: int = 12
+    cookie_secure: bool = False
+    # "lax" works when the website and API share a domain (example.org and
+    # api.example.org). Use "none" when they are on different domains, such as
+    # *.vercel.app and *.up.railway.app; that also needs COOKIE_SECURE=true.
+    cookie_samesite: Literal["lax", "strict", "none"] = "lax"
+    # Student sign-ins on the public website last longer than admin ones.
+    student_cookie_name: str = "ho_student_session"
+    student_session_days: int = 30
+
+    # Uploaded media. "local" keeps files in MEDIA_DIR, served by the API at
+    # MEDIA_URL_PREFIX. "s3" keeps them in an S3-compatible bucket such as
+    # Cloudflare R2, served from S3_PUBLIC_URL.
+    media_storage: Literal["local", "s3"] = "local"
+    media_dir: Path = API_ROOT / "uploads"
+    media_url_prefix: str = "/media"
+    max_upload_mb: int = 8
+    # Lecture videos uploaded in the admin panel. They are never public: only students
+    # whose access is current (and admins) get a link that plays them. Locally they
+    # live in PRIVATE_MEDIA_DIR. With MEDIA_STORAGE=s3 they go to S3_PRIVATE_BUCKET, a
+    # bucket with public access turned off, and students get short-lived signed links.
+    private_media_dir: Path = API_ROOT / "private-uploads"
+    max_video_upload_mb: int = 1024
+    s3_private_bucket: str = ""
+
+    # For Cloudflare R2: https://<account id>.r2.cloudflarestorage.com
+    s3_endpoint_url: str = ""
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    s3_bucket: str = ""
+    s3_region: str = "auto"
+    # The bucket's public address, such as https://media.example.org or the
+    # bucket's r2.dev URL. Image links are built from it.
+    s3_public_url: str = ""
+    # Optional folder inside the bucket, so one bucket can serve several sites.
+    s3_prefix: str = ""
+
+    # Outgoing email for applications. With BREVO_API_KEY set, email goes through
+    # Brevo's API; otherwise through SMTP_HOST. With neither, applications are only
+    # saved in the admin panel.
+    brevo_api_key: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_use_tls: bool = True
+    # The "From" address. For Brevo it must be a sender verified in your Brevo
+    # account. Defaults to SMTP_USERNAME, then APPLICATIONS_EMAIL.
+    mail_from: str = ""
+    mail_from_name: str = "Hawk Orbit website"
+    # Where new applications are sent.
+    applications_email: str = ""
+
+    # Razorpay, for paid courses. Without both keys, paid courses can't be bought online
+    # and their page asks visitors to get in touch instead. Use test keys (rzp_test_…)
+    # until the account is activated. The webhook secret is optional but recommended: it
+    # lets Razorpay confirm a payment even if the buyer closes the tab before returning.
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
+    # The public website's address. Razorpay sends buyers who pay from in-app browsers
+    # (Instagram, Facebook) back here, and receipt and password reset emails link to it.
+    site_url: str = "http://localhost:3000"
+
+    @field_validator("database_url")
+    @classmethod
+    def use_asyncpg(cls, url: str) -> str:
+        """Accept database URLs as Railway, Render and Heroku give them.
+
+        They look like ``postgres://…`` or ``postgresql://…``; the API needs the async
+        driver, and asyncpg spells ``sslmode=require`` as ``ssl=require``.
+        """
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                url = "postgresql+asyncpg://" + url.removeprefix(prefix)
+        if url.startswith("postgresql+asyncpg://"):
+            url = url.replace("sslmode=", "ssl=")
+        return url
+
+    @model_validator(mode="after")
+    def check_production_settings(self) -> "Settings":
+        problems = []
+        if self.cookie_samesite == "none" and not self.cookie_secure:
+            problems.append("COOKIE_SAMESITE=none needs COOKIE_SECURE=true")
+        if self.media_storage == "s3":
+            required = {
+                "S3_BUCKET": self.s3_bucket,
+                "S3_ACCESS_KEY_ID": self.s3_access_key_id,
+                "S3_SECRET_ACCESS_KEY": self.s3_secret_access_key,
+                "S3_PUBLIC_URL": self.s3_public_url,
+            }
+            problems += [f"MEDIA_STORAGE=s3 needs {name}" for name, v in required.items() if not v]
+        if self.is_production and self.secret_key == "change-me-in-production":
+            problems.append("set SECRET_KEY to a long random value in production")
+        if problems:
+            raise ValueError("; ".join(problems))
+        return self
+
+    @property
+    def video_uploads_enabled(self) -> bool:
+        return self.media_storage == "local" or bool(self.s3_private_bucket)
+
+    @property
+    def can_send_email(self) -> bool:
+        return bool((self.brevo_api_key or self.smtp_host) and self.sender_email)
+
+    @property
+    def email_enabled(self) -> bool:
+        return bool((self.brevo_api_key or self.smtp_host) and self.applications_email)
+
+    @property
+    def sender_email(self) -> str:
+        return self.mail_from or self.smtp_username or self.applications_email
+
+    @property
+    def payments_enabled(self) -> bool:
+        return bool(self.razorpay_key_id and self.razorpay_key_secret)
+
+    @property
+    def payments_mode(self) -> str:
+        """ "test", "live", or "off" when Razorpay keys aren't set."""
+        if not self.payments_enabled:
+            return "off"
+        return "test" if self.razorpay_key_id.startswith("rzp_test_") else "live"
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
 
 
 @lru_cache

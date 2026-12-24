@@ -1,0 +1,166 @@
+"""Fixed values shared across the API. Values that change per environment live in config.py."""
+
+# Admin sessions
+JWT_ALGORITHM = "HS256"
+MIN_PASSWORD_LENGTH = 10
+# After this many wrong passwords in a row, sign-in for that email stops for a while.
+ADMIN_LOGIN_MAX_FAILURES = 5
+ADMIN_LOGIN_LOCK_SECONDS = 15 * 60
+
+# Field lengths, kept in step with the database columns
+EMAIL_MAX_LENGTH = 255
+NAME_MAX_LENGTH = 120
+POSITION_MAX_LENGTH = 120
+DESCRIPTION_MAX_LENGTH = 2000
+FILE_PATH_MAX_LENGTH = 255
+
+# Uploaded images
+ALLOWED_IMAGE_FORMATS = frozenset({"JPEG", "PNG", "WEBP"})
+DEFAULT_IMAGE_MAX_SIZE = 1200
+IMAGE_WEBP_QUALITY = 82
+
+# Team members
+TEAM_PHOTO_FOLDER = "team"
+TEAM_PHOTO_MAX_SIZE = 800
+
+# Gallery
+CATEGORY_NAME_MAX_LENGTH = 80
+CATEGORY_SLUG_MAX_LENGTH = 90
+CAPTION_MAX_LENGTH = 200
+ALT_TEXT_MAX_LENGTH = 250
+PROGRAMME_MAX_LENGTH = 120
+GALLERY_PHOTO_FOLDER = "gallery"
+GALLERY_PHOTO_MAX_SIZE = 2000
+GALLERY_THUMB_MAX_SIZE = 640
+GALLERY_PAGE_MAX = 500
+ALBUM_TITLE_MAX_LENGTH = 120
+# Smallest side, in pixels, a cropped gallery photo may have.
+CROP_MIN_SIZE = 100
+ALBUM_SLUG_MAX_LENGTH = 130
+
+# Site images: fixed image spots on the website that admins fill from the panel.
+SITE_IMAGE_FOLDER = "site"
+SITE_IMAGE_MAX_SIZE = 2000
+SITE_IMAGE_KEY_MAX_LENGTH = 60
+
+# key: (page, section, label, aspect ratio hint shown in the admin panel)
+SITE_IMAGE_SLOTS: dict[str, tuple[str, str, str, str]] = {
+    "home_hero_main": ("Homepage", "Hero", "Large image", "4:5 portrait"),
+    "home_hero_top": ("Homepage", "Hero", "Small image, top", "1:1 square"),
+    "home_hero_bottom": ("Homepage", "Hero", "Small image, bottom", "1:1 square"),
+    "home_batch_main": ("Homepage", "Founding Batch 2026", "Tall image", "3:4 portrait"),
+    "home_batch_top": ("Homepage", "Founding Batch 2026", "Small image, top", "4:3 landscape"),
+    "home_batch_bottom": (
+        "Homepage",
+        "Founding Batch 2026",
+        "Small image, bottom",
+        "4:3 landscape",
+    ),
+}
+
+# Applications sent from the Get Involved page, and messages from the Contact page.
+# slug: label shown in emails and the admin panel
+APPLICATION_KINDS: dict[str, str] = {
+    "student": "Student",
+    "volunteer": "Volunteer",
+    "mentor": "Mentor",
+    "partner": "Partner",
+    "contact": "Contact message",
+}
+CONTACT_KIND = "contact"
+APPLICATION_KIND_MAX_LENGTH = 20
+PHONE_MAX_LENGTH = 30
+MESSAGE_MAX_LENGTH = 3000
+ANSWER_LABEL_MAX_LENGTH = 80
+ANSWER_MAX_LENGTH = 500
+ANSWERS_MAX_COUNT = 10
+# Each visitor may send this many applications per window, to slow down spam.
+# A whole class can share one Wi-Fi address, so the limit for an address is generous and
+# the one for each email from it is small.
+APPLICATION_RATE_LIMIT = 60
+APPLICATION_EMAIL_RATE_LIMIT = 5
+APPLICATION_RATE_WINDOW_SECONDS = 600
+
+# Page views. Each page load counts, refreshes included. Visitors are told apart by a
+# hash of their IP address and browser that changes every day, so no cookie is set and
+# nobody can be followed from one day to the next.
+PAGE_PATH_MAX_LENGTH = 300
+VISITOR_HASH_LENGTH = 32
+INSIGHTS_MAX_DAYS = 365
+INSIGHTS_TOP_PAGES = 8
+BOT_MARKERS = ("bot", "crawl", "spider", "slurp", "preview", "headless", "lighthouse")
+
+# Courses: categories, courses and their video lessons, managed in the admin panel.
+COURSE_TITLE_MAX_LENGTH = 150
+COURSE_SLUG_MAX_LENGTH = 160
+COURSE_SUMMARY_MAX_LENGTH = 300
+# Printed on the certificate, where there is room for about three lines.
+COURSE_OUTCOME_MAX_LENGTH = 200
+COURSE_LEVEL_MAX_LENGTH = 40
+COURSE_LANGUAGE_MAX_LENGTH = 40
+COURSE_DESCRIPTION_MAX_LENGTH = 10000
+COURSE_COVER_FOLDER = "courses"
+COURSE_COVER_MAX_SIZE = 1600
+COURSE_PRICE_MAX_INR = 1_000_000
+LESSON_TITLE_MAX_LENGTH = 150
+VIDEO_URL_MAX_LENGTH = 500
+LESSON_DURATION_MAX_MINUTES = 1000
+
+# Student accounts, which keep track of lessons watched and certificates earned.
+STUDENT_TOKEN_TYPE = "student"
+ADMIN_TOKEN_TYPE = "admin"
+CERTIFICATE_CODE_LENGTH = 10
+# Letters and digits that can't be mistaken for each other when typed from a printout.
+CERTIFICATE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+CERTIFICATE_CODE_PREFIX = "HO"
+# Each visitor may try to sign in or sign up this many times per window.
+# The limit for an address is generous, because a whole class can share one Wi-Fi. Sign-in
+# tries for one email from that address are limited separately.
+STUDENT_AUTH_RATE_LIMIT = 150
+STUDENT_SIGN_IN_RATE_LIMIT = 10
+PASSWORD_RESET_RATE_LIMIT = 10
+STUDENT_AUTH_RATE_WINDOW_SECONDS = 600
+# "Forgot password" links: how long one works, and how many one account can be sent an hour.
+PASSWORD_RESET_TOKEN_TYPE = "password-reset"
+PASSWORD_RESET_MINUTES = 60
+PASSWORD_RESET_EMAILS_PER_HOUR = 3
+# Students under 18 finish signing up with a code emailed to a parent or guardian.
+PARENT_CODE_TOKEN_TYPE = "parent-code"
+PARENT_CODE_LENGTH = 6
+PARENT_CODE_MINUTES = 60
+PARENT_CODE_MAX_TRIES = 5
+PARENT_CODE_EMAILS_PER_HOUR = 3
+# Sign-ups a parent never confirmed are deleted after this many days.
+UNCONFIRMED_SIGNUP_DAYS = 7
+
+# Every address may make REQUESTS_PER_MINUTE requests (config.py) per window.
+FLOOD_WINDOW_SECONDS = 60
+# How long Redis keeps the answers for public pages. Changes in the admin panel empty them
+# at once, so this only bounds mistakes.
+PAGE_CACHE_SECONDS = 300
+# The photo list is only kept for the sizes the website asks for, so made-up queries can't
+# fill Redis. Keep in step with getGalleryPhotos() in apps/web.
+CACHED_PHOTO_LIMITS = frozenset({5, 16, GALLERY_PAGE_MAX})
+
+# Database constraint names, so Alembic migrations get predictable names
+DB_NAMING_CONVENTION = {
+    "ix": "ix_%(column_0_label)s",
+    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
+# Lecture videos uploaded to the site, and how long a playing link lasts.
+LESSON_VIDEO_FOLDER = "videos"
+LESSON_VIDEO_NAME_MAX_LENGTH = 255
+VIDEO_TOKEN_TYPE = "video"
+VIDEO_LINK_HOURS = 6
+
+# Paid courses: how long one purchase lasts and what renewing costs, unless the course
+# says otherwise. A course with 0 months never expires.
+COURSE_ACCESS_MONTHS_DEFAULT = 4
+COURSE_ACCESS_MONTHS_MAX = 120
+COURSE_RENEWAL_PRICE_DEFAULT_INR = 50
+# Students can renew this many days before their access ends, as well as after.
+RENEW_EARLY_DAYS = 15

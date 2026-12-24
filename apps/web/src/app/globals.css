@@ -1,26 +1,174 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-navy-950: #021f47;
+  --color-navy-900: #03367a;
+  --color-navy-800: #0a4593;
+  --color-sky-600: #2f68b3;
+  --color-sky-500: #4b81c9;
+  --color-sky-100: #e3ecf8;
+  --color-sky-50: #f1f5fb;
+  --color-paper: #fffefa;
+  --color-sand: #f6f3ec;
+  --color-ink: #10182b;
+  --color-ink-muted: #4a5468;
+
+  /* Soft shadows tinted with the brand navy, so depth looks part of the palette. */
+  --shadow-card: 0 1px 3px rgb(3 54 122 / 0.08), 0 14px 34px -12px rgb(3 54 122 / 0.26);
+  --shadow-card-hover: 0 2px 6px rgb(3 54 122 / 0.08), 0 28px 56px -16px rgb(3 54 122 / 0.38);
+  --shadow-panel: 0 2px 6px rgb(3 54 122 / 0.04), 0 30px 60px -24px rgb(3 54 122 / 0.28);
+  --shadow-photo: 0 18px 40px -18px rgb(2 31 71 / 0.45);
+  --shadow-button: 0 6px 18px -6px rgb(3 54 122 / 0.5);
+  --shadow-button-hover: 0 12px 28px -8px rgb(3 54 122 / 0.55);
+  --shadow-input: inset 0 1px 2px rgb(3 54 122 / 0.06);
+
+  --animate-wave: wave-flow 16s linear infinite;
+  --animate-wave-mid: wave-flow 21s linear infinite reverse;
+  --animate-wave-slow: wave-flow 30s linear infinite;
+  --animate-sway: sway 9s ease-in-out infinite;
+  --animate-sway-mid: sway 11s ease-in-out -3s infinite reverse;
+  --animate-sway-slow: sway 14s ease-in-out -6s infinite;
+
+  --font-sans: var(--font-inter), var(--font-devanagari), var(--font-tamil), var(--font-malayalam), var(--font-kannada), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-archivo), var(--font-inter), var(--font-devanagari), var(--font-tamil), var(--font-malayalam), var(--font-kannada), ui-sans-serif, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+html {
+  scroll-behavior: smooth;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* Slides a two-period wave left by one period, so the loop has no visible jump. */
+@keyframes wave-flow {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.wave-layer {
+  transform-box: fill-box;
+  will-change: transform;
+}
+
+/* Leans a shape left and right and lifts it a little, pinned to its bottom edge. */
+@keyframes sway {
+  0%,
+  100% {
+    transform: skewX(-5deg) scaleY(0.94);
+  }
+  50% {
+    transform: skewX(5deg) scaleY(1.06);
+  }
+}
+
+.sway-layer {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
   }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+/* Tamil, Malayalam and Kannada words are long and their letters are tall: smaller headings with
+   more room between lines, and a word breaks only when it is wider than its column. */
+:root:is(:lang(ta), :lang(ml), :lang(kn)) {
+  --text-xl: 1.125rem;
+  --text-2xl: 1.1875rem;
+  --text-3xl: 1.375rem;
+  --text-4xl: 1.4375rem;
+
+  @media (width >= 40rem) {
+    --text-2xl: 1.375rem;
+    --text-3xl: 1.625rem;
+    --text-4xl: 1.875rem;
+    --text-5xl: 2.25rem;
+    --text-6xl: 2.75rem;
+    --text-7xl: 3.25rem;
+  }
+
+  /* Four cards in a row are too narrow for the words here, so they go two by two. */
+  @media (64rem <= width < 80rem) {
+    --text-xl: 1rem;
+    --text-5xl: 2rem;
+
+    .sm\:grid-cols-2.lg\:grid-cols-4,
+    footer > .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
+:is(:lang(ta), :lang(ml), :lang(kn)) {
+  overflow-wrap: anywhere;
+
+  &:is(h1, h2, h3) {
+    line-height: 1.35;
+    letter-spacing: normal;
+  }
+
+  &:is(h3) {
+    --text-lg: 1rem;
+  }
+
+  /* Buttons and links keep their words whole, and the text beside them gives way. */
+  &:is(a, button) {
+    overflow-wrap: break-word;
+  }
+}
+
+::selection {
+  background: var(--color-sky-100);
+  color: var(--color-navy-900);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Printing a certificate or a receipt: only that, without the site header and footer.
+   A certificate fills one landscape page. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  @page certificate {
+    size: A4 landscape;
+    margin: 0;
+  }
+  body:has(.certificate) {
+    page: certificate;
+  }
+  body:has(.certificate, .printable) > header,
+  body:has(.certificate, .printable) > footer,
+  body:has(.certificate, .printable) > a[href="#main"] {
+    display: none !important;
+  }
+  body:has(.certificate) .certificate {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    width: 100vw;
+    max-width: none;
+    height: 100vh;
+    aspect-ratio: auto;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
 }

@@ -10,14 +10,14 @@ Official website of **Hawk Orbit**, an education initiative that makes practical
 | --- | --- | --- |
 | `apps/web` | Public website and admin panel for managing programmes, gallery, updates and enquiries | Next.js (App Router), TypeScript, Tailwind CSS, pnpm |
 | `apps/api` | Backend API, admin authentication, image uploads and form handling | Python 3.13, FastAPI, SQLAlchemy, Alembic, uv |
-| `docker-compose.yml` | Local PostgreSQL database | PostgreSQL 17 |
+| `docker-compose.yml` | Local PostgreSQL database and Redis | PostgreSQL 17, Redis 8 |
 
 ## Requirements
 
 - Node.js 22 or newer
 - pnpm 10 (`corepack enable` sets it up)
 - uv (https://docs.astral.sh/uv/)
-- Docker, for the local database
+- Docker, for the local database and Redis
 
 ## Getting started
 
@@ -30,13 +30,20 @@ cd apps/api && uv sync && cd ../..
 cp apps/web/.env.example apps/web/.env.local
 cp apps/api/.env.example apps/api/.env
 
-# 3. Start the database
+# 3. Start the database and Redis
 pnpm db:up
 
-# 4. Run the backend (http://localhost:8000, docs at /docs)
+# 4. Create the database tables
+pnpm db:migrate
+
+# 5. Create your admin account (you will be asked for a password)
+pnpm admin:create --email you@example.com --name "Your Name"
+
+# 6. Run the backend (http://localhost:8000, docs at /docs)
 pnpm dev:api
 
-# 5. Run the website in another terminal (http://localhost:3000)
+# 7. Run the website in another terminal (http://localhost:3000)
+#    The admin panel is at http://localhost:3000/admin
 pnpm dev:web
 ```
 
@@ -50,11 +57,186 @@ pnpm dev:web
 | `pnpm lint:web` | Lint the website |
 | `pnpm lint:api` | Lint and format-check the API with Ruff |
 | `pnpm test:api` | Run the API tests with pytest |
-| `pnpm db:up` / `pnpm db:down` | Start or stop the local database |
+| `pnpm db:up` / `pnpm db:down` | Start or stop the local database and Redis |
+| `pnpm db:migrate` | Apply database migrations |
+| `pnpm admin:create --email … --name …` | Create an admin, or reset their password |
 
 ## Website sections
 
 Home, About Us, Our Work, Programmes, Gallery, Get Involved and Contact, plus an admin panel to add programmes, upload and categorise photos, publish updates, edit homepage content, update impact statistics and manage enquiries.
+
+## Languages
+
+The public website is available in English, Hindi, Tamil, Malayalam and Kannada. A language menu in the header switches between them and stays on the same page.
+
+- English pages keep their plain addresses (`/about`); the others live under `/hi`, `/ta`, `/ml` and `/kn` (`/hi/about`). `src/proxy.ts` serves English from the `[lang]` route without showing `/en`.
+- All wording lives in `apps/web/src/content/<language>/` (`en`, `hi`, `ta`, `ml`, `kn`). Each file has the same shape as its English twin, and the type checker fails the build if a text is missing. Change every language when you edit the wording.
+- To add a language, add it to `src/i18n/config.ts`, `src/content/` and, for its letters, `src/lib/fonts.ts`; and to `SiteLanguage` and the student emails in the API (`app/schemas/course.py`, `app/services/learning.py`, `app/services/parent_codes.py`).
+- Tamil, Malayalam and Kannada words are long, so `globals.css` gives those languages smaller headings and lets very long words wrap.
+- Text added in the admin panel (team members, albums, captions) shows as it was typed, in every language.
+- Applications and contact messages sent from a page that isn't English reach the team with English questions and choices, plus the language (such as `Language: Tamil`), so the team knows which language the person uses.
+
+## Admin panel
+
+Sign in at `/admin`. Admins can manage:
+
+- **Courses**: course categories, and courses with a title, summary, description, instructor, level, language, price and cover image. Each course has ordered video lectures, given as a YouTube, Vimeo or Google Drive link or a direct link to an .mp4 or .webm file (for example one in the R2 bucket). Lectures can be free previews or hidden. New courses stay hidden until "Show on the website" is ticked. Each course lists its students, their progress and their certificate IDs.
+- **Payments**: every Razorpay purchase of a paid course, with totals, filters by status and course, search, a CSV download, and full refunds (optionally removing the student's access). A banner shows whether Razorpay is off, in test mode or live. Course pages also let admins give a student access by hand, for cash or bank payments, or remove it.
+- **Applications**: everyone who applied from the Get Involved page as a student, volunteer, mentor or partner, with their answers. Filter by type, mark as read, reply by email or delete.
+- **Site images**: the fixed image spots on the website, such as the three homepage hero images and the Founding Batch 2026 images. Each spot shows its shape, takes an upload or a photo picked from the gallery, and has its own alt text. A new upload opens an editor set to the spot's shape so it can be cropped and rotated before saving, and a saved image can be cropped or rotated later. Empty spots show the branded placeholder.
+- **Gallery**: upload a batch of photos at once with a shared category, programme and date, then add captions, alt text and descriptions one by one. Photos can be hidden, or featured on the homepage. A photo's image can be rotated, cropped (free or to a fixed shape) or replaced without losing its details. Categories can be added, renamed and deleted; the eight from the website brief are created by the first gallery migration.
+- **Albums**: group gallery photos into albums, such as one for each day of a programme. Each album has a title, an optional date and description, and a cover photo. Photos can be uploaded straight into an album or added from the gallery. Albums show at the top of the Gallery page, each with its own page.
+- **Team members**: name, optional position, description, photo, display order, and whether they show on the site.
+
+Uploaded images are checked, resized and saved as WebP under `apps/api/uploads/`. Gallery photos get a full-size copy (up to 2000px) and a thumbnail (640px).
+
+## Courses, certificates and payments
+
+Anyone can open `/courses` and each course page without an account, and watch the lectures marked as free previews. Joining or buying a course asks the visitor to sign in or create a free student account at `/account`, which also lists their courses and certificates.
+
+Enrolled students watch lectures at `/courses/<course>/learn` and mark each one as watched (a video file marks itself when it ends). When every visible lecture is watched, a certificate is issued with an ID such as `HO-AB2CD-EF3GH`. It lives at `/certificates/<ID>`, where anyone can check it is genuine, download it as a one-page A4 PDF, or print it. Its QR code opens that page, so set `NEXT_PUBLIC_SITE_URL` before issuing real certificates. A certificate shows the student's name, the course title, what the student learned, the issue date and the ID, all kept as they were when it was issued, even if the course is changed or deleted later. "What students learn" is a field on the course form (up to 200 characters); if it is empty, the short summary is printed.
+
+### Lecture videos
+
+Each lecture plays either a video file uploaded in the admin panel or a link (YouTube, Vimeo, Google Drive, or a direct `.mp4`/`.webm` link). Uploaded files (MP4, MOV or WebM, up to `MAX_VIDEO_UPLOAD_MB`, 1024 by default) are private:
+
+- Locally they are saved in `apps/api/private-uploads/`, which the API never serves as public files.
+- The learn page gives each student whose access is current a link with a token that stops working after 6 hours. Students whose access has ended, and visitors, get no link. Free preview lectures have a public link, like before.
+- In production, with `MEDIA_STORAGE=s3`, uploads go to `S3_PRIVATE_BUCKET`: a second bucket (for example in Cloudflare R2) with public access turned **off**, using the same `S3_*` keys. Students are sent to a signed link that expires. Without that bucket, the admin panel asks for links instead of files.
+- If the API sits behind a proxy or host with a request size limit, raise it to fit your largest video.
+
+A student who has access can still save what plays in their browser with screen recording or download tools. Stopping that needs DRM, which this doesn't do.
+
+### Access periods and renewals
+
+A paid course gives **4 months** of access from the day it is bought. After that the lectures lock, but progress and certificates stay, and the student can renew for **₹50** to get another 4 months. Renewing is also open in the last 15 days, and then the new months are added to the end. Both numbers are set per course in the admin panel (0 months means no time limit). Free courses never expire. Access given by hand in the admin panel follows the same period. Renewals go through the same Razorpay checkout and show as "Renewal" in Payments.
+
+### Students under 18
+
+Sign-up asks whether the student is under 18. If so, they give a parent's or guardian's email, and the API emails that address a 6-digit code. The account can't be used until the student enters the code, which they do once. A code works for an hour and 5 tries, and one address gets at most 3 an hour. Sign-ups nobody confirms are deleted after 7 days. This needs email set up; without it, students under 18 can't sign up. Accounts made before this was added are not asked.
+
+An email code shows that someone with that inbox agreed. It doesn't prove who they are.
+
+### Forgotten passwords
+
+"Forgot password?" on the student sign-in page emails a link for choosing a new password, in the language the student is using. The link works once, for an hour, and using it signs the student out everywhere else. It needs email set up (see [Application emails](#application-emails)) and `SITE_URL` set to the website's address, which the link is built from. Without email, students are asked to get in touch.
+
+### Refunds
+
+The Refund Policy promises a full refund within 7 days of buying a course, even if the student has started watching. Renewals can't be refunded, except when something went wrong (charged twice, time never added) or the law requires it. Refunds are made by hand from Payments in the admin panel; the site doesn't check these rules for you. Refunding a renewal takes away only the time it added.
+
+### Payments
+
+Paid courses are bought with **Razorpay**, following its recommended flow:
+
+1. The API creates an order (or reuses the student's open one, so a second click never charges twice) and the site opens Razorpay Checkout.
+2. When Checkout reports success, the API checks the payment signature, then asks Razorpay for the payment and enrols the student only if it is `captured` for that order and amount. Authorised payments are captured, for accounts that capture manually.
+3. The student is emailed a receipt (through Brevo or SMTP, when set up) and can see and print every receipt under `/account`.
+4. If the tab closes before the site hears back, the course page asks Razorpay about the student's open orders from the last 60 days the next time they open it, early renewals included, and the webhook catches it too. A payment reported twice counts once. Failed attempts are recorded and the student is told why.
+5. Buyers in Instagram's or Facebook's in-app browser go through Razorpay's own page and are sent back to the API at `/payments/razorpay/callback`, which returns them to `SITE_URL`.
+
+Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `apps/api/.env` (test keys start with `rzp_test_`, and keys from another project on the same Razorpay account work). Without them, paid courses show a "contact us" note instead of a Buy button. Once the API has a public address, add a webhook in the Razorpay dashboard pointing to `https://<your api address>/payments/razorpay/webhook` with the `payment.captured`, `payment.failed`, `order.paid` and `refund.processed` events, and put its secret in `RAZORPAY_WEBHOOK_SECRET`. Payments and refunds for orders this site didn't create are ignored, so sharing a Razorpay account with another site is safe. Test card numbers and UPI IDs are in Razorpay's test integration docs.
+
+## Redis: traffic limits and faster pages
+
+Redis is optional. Set `REDIS_URL` to turn it on. It does two jobs:
+
+- **Traffic limits.** Wrong passwords, sign-ups, password resets, parents' codes, applications and contact messages are limited, as is the total number of requests from one IP address (`REQUESTS_PER_MINUTE`, 3000 by default). Redis keeps the counts when the API restarts and shares them between copies of the API. The limits for one address are generous, because a whole class can share one Wi-Fi. Emails and IP addresses are stored only as scrambled codes.
+- **Faster pages.** The answers for the public team, gallery, album, course and site image pages are kept for up to 5 minutes, so they don't need the database. Any change in the admin panel empties them at once. (The website keeps its own copy of these pages for about a minute, as before.) Accounts, payments, certificates and lecture progress are never kept in Redis.
+
+If Redis stops, the site keeps working: limits are counted in memory and pages are read from the database until it is back. `/health` shows `"redis": "ok"`, `"down"` or `"off"`.
+
+Nothing in Redis needs a backup.
+
+## Policies
+
+The Privacy Policy, Terms of Use and Refund Policy are plain text in each language's folder in `apps/web/src/content/`: `privacy.ts`, `terms.ts` and `refunds.ts`. Change all languages together and update the date at the top of each file. Have them reviewed before relying on them legally.
+
+## Application emails
+
+Each button on the Get Involved page opens a short form for that kind of application. Submitted applications are saved in the admin panel and emailed to `APPLICATIONS_EMAIL`, with the applicant as the reply-to address, so pressing Reply answers them directly.
+
+Email can go out through **Brevo** (used first when its key is set) or any **SMTP** server. Set these in `apps/api/.env`:
+
+- `APPLICATIONS_EMAIL`: the inbox that receives applications.
+- `MAIL_FROM`: the sender address. With Brevo it must be a verified sender in your Brevo account (Senders, Domains & Dedicated IPs > Senders). `MAIL_FROM_NAME` sets the sender name.
+- Brevo: `BREVO_API_KEY`, created under SMTP & API > API Keys.
+- Or SMTP: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`. For Gmail, turn on 2-step verification, create an app password at https://myaccount.google.com/apppasswords and use `smtp.gmail.com` on port 587.
+
+If neither is set, applications are still saved and shown in the admin panel, just not emailed.
+
+## SEO
+
+- Every public page has its own title, description, canonical link and social share tags in every language, with `hreflang` links between the versions (`src/lib/seo.ts`).
+- `/sitemap.xml` lists every page and each published gallery album in every language. `/robots.txt` points to it and keeps `/admin` out of search engines.
+- A share image is generated at `/opengraph-image`. Album pages use their cover photo instead.
+- Structured data (JSON-LD) describes Hawk Orbit as an educational organisation on every page, the Digital Skills Foundation Programme as a course, and albums as image galleries with breadcrumbs.
+
+**Before going live**, set `NEXT_PUBLIC_SITE_URL` to the real address (for example `https://hawkorbit.org`). Canonical links, the sitemap and share tags are built from it. Then submit `/sitemap.xml` in Google Search Console.
+
+## Deploying
+
+A setup that fits the free and low tiers: the website on **Vercel**, the API and a **Postgres** database on **Railway** or **Render**, images in **Cloudflare R2**, and emails through **Brevo**.
+
+### 1. Images: Cloudflare R2
+
+1. Create a bucket, for example `hawk-orbit-media`.
+2. Make it public: connect a custom domain such as `media.hawkorbit.org` (best), or turn on the `r2.dev` public URL.
+3. Create an R2 API token with **Object Read & Write** on that bucket. Note the access key id, the secret and the S3 endpoint (`https://<account id>.r2.cloudflarestorage.com`).
+
+### 2. API and database: Railway or Render
+
+1. Create a Postgres database, then a service from this repo with **root directory `apps/api`**. It builds from `apps/api/Dockerfile`, which runs `scripts/start.sh`: database migrations, then the API on `$PORT`.
+2. Set these variables on the API service:
+
+   | Variable | Value |
+   | --- | --- |
+   | `ENVIRONMENT` | `production` |
+   | `DATABASE_URL` | The database's connection URL, pasted as it is. `postgres://` and `postgresql://` are converted for the API. |
+   | `REDIS_URL` | The connection URL of a Redis database added next to Postgres. Optional but recommended, see [Redis](#redis-traffic-limits-and-faster-pages). |
+   | `SECRET_KEY` | A long random value: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+   | `CORS_ORIGINS` | `["https://hawkorbit.org"]`, the website's address |
+   | `COOKIE_SECURE` | `true` |
+   | `COOKIE_SAMESITE` | `lax` if the website and API share a domain (`hawkorbit.org` and `api.hawkorbit.org`), otherwise `none` |
+   | `MEDIA_STORAGE` | `s3` |
+   | `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_PUBLIC_URL` | From step 1 |
+   | `SITE_URL` | `https://hawkorbit.org`, the website's address. Receipts and password reset links are built from it. |
+   | `BREVO_API_KEY`, `MAIL_FROM`, `APPLICATIONS_EMAIL` | See [Application emails](#application-emails) |
+
+   The API refuses to start with unsafe settings, such as the default `SECRET_KEY` in production, and says which one to fix.
+3. Create the first admin from the service's shell: `uv run python -m app.cli create-admin`.
+
+### 3. Website: Vercel
+
+Import the repo with **root directory `apps/web`** and set `NEXT_PUBLIC_API_URL` to the API's address and `NEXT_PUBLIC_SITE_URL` to the website's address.
+
+### Wrong admin passwords
+
+After 5 wrong passwords in a row for an email, sign-in for that email is blocked for 15 minutes, even with the right password. Admins who are already signed in are not affected. The count is kept in Redis (see [Redis](#redis-traffic-limits-and-faster-pages)). Without Redis it is kept in the API's memory, so restarting the API clears it.
+
+### Admin sign-in across domains
+
+The admin panel signs in with a cookie set by the API. Browsers send it most reliably when the website and API share a domain, such as `hawkorbit.org` and `api.hawkorbit.org`; use `COOKIE_SAMESITE=lax` then. If they are on different domains, such as `hawk-orbit.vercel.app` and `hawk-orbit.up.railway.app`, use `COOKIE_SAMESITE=none` with `COOKIE_SECURE=true`. Some browsers with strict privacy settings, such as Safari, block those cross-site cookies, so a shared custom domain is the dependable choice.
+
+## Backend layout
+
+```
+apps/api/app/
+├── main.py           # creates the FastAPI app and mounts the routes
+├── config.py         # settings read from the environment (.env)
+├── constants.py      # fixed values: field lengths, image rules, token algorithm
+├── redis_store.py    # the optional Redis connection
+├── middleware.py     # overall traffic limit, and emptying the page cache after admin changes
+├── database.py       # engine, session factory, Base and TimestampMixin
+├── dependencies.py   # shared FastAPI dependencies (DB session, signed-in admin)
+├── cli.py            # admin command line tools
+├── models/           # SQLAlchemy tables, one file per model
+├── schemas/          # Pydantic request and response shapes, one file per area
+├── services/         # business logic (auth, team, media); routes call these
+└── routes/           # HTTP endpoints only, kept thin
+```
+
+To add a new area (for example programmes): add a model in `models/` and export it from `models/__init__.py`, its schemas in `schemas/`, the logic in `services/`, the endpoints in `routes/`, then include the router in `routes/__init__.py` and create a migration with `uv run alembic revision --autogenerate`.
 
 ## Branches
 
