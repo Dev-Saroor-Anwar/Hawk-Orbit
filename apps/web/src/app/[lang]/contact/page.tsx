@@ -3,11 +3,13 @@ import Link from "next/link";
 
 import { ContactForm } from "@/components/contact-form";
 import { Container } from "@/components/container";
+import { introPhotos } from "@/components/gallery/intro-photos";
 import { PageIntro } from "@/components/page-intro";
 import { SocialLinks } from "@/components/social-links";
 import { contentFor } from "@/content";
 import { localeInfo, localizePath } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
+import { getGalleryPhotos } from "@/lib/gallery";
 import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -22,11 +24,12 @@ export default async function Page() {
   const locale = await getLocale();
   const { site, ui } = contentFor(locale);
   const t = ui.contact;
+  const photos = await getGalleryPhotos();
   return (
     <>
-      <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
+      <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} aside={introPhotos(photos, ui.gallery.photoFrom, 9)} />
       <section>
-        <Container className="grid gap-10 py-14 lg:grid-cols-[1fr_1.5fr] lg:py-16">
+        <Container className="grid gap-10 pt-6 pb-14 sm:pt-8 lg:grid-cols-[1fr_1.5fr] lg:pb-16">
           <div className="grid content-start gap-4">
             <dl className="grid gap-4">
               {site.email ? (

@@ -39,7 +39,7 @@ export async function PolicyPage({ path, text: t, effectiveFrom, lastUpdated, su
     <>
       <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
       <section>
-        <Container className="grid gap-12 py-14 lg:grid-cols-[16rem_1fr] lg:py-16">
+        <Container className="grid gap-12 pt-8 pb-14 lg:grid-cols-[16rem_1fr] lg:pb-16">
           <nav aria-label={labels.onThisPage} className="lg:sticky lg:top-28 lg:self-start">
             <p className="text-sm font-semibold tracking-wide text-sky-600 uppercase">{labels.onThisPage}</p>
             <ol className="mt-4 grid gap-1 border-l border-navy-900/10">

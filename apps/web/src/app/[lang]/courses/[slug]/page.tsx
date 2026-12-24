@@ -64,7 +64,7 @@ async function CourseDetails({ params }: { params: Promise<{ slug: string }> }) 
       <JsonLd data={jsonLd} />
       <JsonLd data={breadcrumbJsonLd(locale, [{ name: t.course.back, path: "/courses" }, { name: course.title, path }])} />
       <section className="relative overflow-hidden bg-sky-50">
-        <Container className="relative grid gap-10 py-14 sm:py-20 lg:grid-cols-[1fr_22rem] lg:items-center">
+        <Container className="relative grid gap-10 py-12 sm:pb-10 lg:grid-cols-[1fr_22rem] lg:items-center">
           <div>
             <Link href={localizePath(locale, "/courses")} className="text-sm font-semibold text-sky-600 hover:text-navy-900">
               ← {t.course.back}
@@ -93,7 +93,7 @@ async function CourseDetails({ params }: { params: Promise<{ slug: string }> }) 
       </section>
       <SectionDivider from="bg-sky-50" to="text-paper" shape="arc" />
       <section>
-        <Container className="grid gap-10 py-12 sm:py-16 lg:grid-cols-[1fr_22rem] lg:items-start">
+        <Container className="grid gap-10 pt-6 pb-12 sm:pt-8 sm:pb-16 lg:grid-cols-[1fr_22rem] lg:items-start">
           <div className="order-2 grid gap-12 lg:order-1">
             {course.description ? (
               <div>

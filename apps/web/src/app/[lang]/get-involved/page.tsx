@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 
 import { ApplyDialog } from "@/components/apply-dialog";
 import { Container } from "@/components/container";
+import { introPhotos } from "@/components/gallery/intro-photos";
 import { PageIntro } from "@/components/page-intro";
 import { contentFor } from "@/content";
 import { localeInfo } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
+import { getGalleryPhotos } from "@/lib/gallery";
 import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -25,11 +27,12 @@ export default async function Page() {
   const { applicationForms, involvement, site, ui } = contentFor(locale);
   const reference = contentFor("en").applicationForms;
   const t = ui.getInvolved;
+  const photos = await getGalleryPhotos();
   return (
     <>
-      <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
+      <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} aside={introPhotos(photos, ui.gallery.photoFrom, 6)} />
       <section>
-        <Container className="py-16 sm:py-20">
+        <Container className="pt-6 pb-16 sm:pt-8 sm:pb-20">
           <ul className="grid gap-6 md:grid-cols-2">
             {involvement.map((item) => (
               <li

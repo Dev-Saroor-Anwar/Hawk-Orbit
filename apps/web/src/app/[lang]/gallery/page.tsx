@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Container } from "@/components/container";
 import { AlbumCard } from "@/components/gallery/album-card";
 import { GalleryBrowser } from "@/components/gallery/gallery-browser";
+import { introPhotos } from "@/components/gallery/intro-photos";
 import { PageIntro } from "@/components/page-intro";
 import { contentFor } from "@/content";
 import { getLocale } from "@/i18n/server";
@@ -23,12 +24,17 @@ export default async function Page() {
     getGalleryAlbums(),
   ]);
 
+  // Each category's first photo is its tile below, so the top of the page uses others.
+  const introChoices = photos.filter(
+    (photo, index) => photos.findIndex((other) => other.category?.id === photo.category?.id) !== index,
+  );
+
   return (
     <>
-      <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
+      <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} aside={introPhotos(introChoices, ui.gallery.photoFrom)} />
       {albums.length > 0 ? (
         <section aria-labelledby="albums-heading">
-          <Container className="pt-16 sm:pt-20">
+          <Container className="pt-6 sm:pt-8">
             <h2 id="albums-heading" className="font-display text-3xl font-extrabold text-navy-900">
               {t.albums}
             </h2>
@@ -43,7 +49,7 @@ export default async function Page() {
         </section>
       ) : null}
       <section aria-labelledby={albums.length > 0 ? "photos-heading" : undefined}>
-        <Container className="py-16 sm:py-20">
+        <Container className={`pb-16 sm:pb-20 ${albums.length > 0 ? "pt-16" : "pt-6 sm:pt-8"}`}>
           {albums.length > 0 && photos.length > 0 ? (
             <h2 id="photos-heading" className="mb-8 font-display text-3xl font-extrabold text-navy-900">
               {t.allPhotos}

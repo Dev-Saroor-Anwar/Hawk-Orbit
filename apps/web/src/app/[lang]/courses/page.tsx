@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
+import { ButtonLink } from "@/components/button-link";
 import { Container } from "@/components/container";
 import { CourseBrowser } from "@/components/courses/course-browser";
+import { CourseSteps } from "@/components/courses/course-steps";
 import { PageIntro } from "@/components/page-intro";
 import { contentFor } from "@/content";
 import { localizePath } from "@/i18n/config";
@@ -22,14 +23,19 @@ export default async function CoursesPage() {
 
   return (
     <>
-      <PageIntro eyebrow={t.list.eyebrow} title={t.list.title} intro={t.list.intro} />
+      <PageIntro
+        eyebrow={t.list.eyebrow}
+        title={t.list.title}
+        intro={t.list.intro}
+        actions={
+          <ButtonLink href={localizePath(locale, "/account")} variant="secondary" arrow>
+            {t.list.myLearning}
+          </ButtonLink>
+        }
+        aside={<CourseSteps steps={t.list.steps} />}
+      />
       <section>
-        <Container className="py-16 sm:py-20">
-          <div className="mb-8 flex justify-end">
-            <Link href={localizePath(locale, "/account")} className="inline-flex min-h-11 items-center text-sm font-semibold text-sky-600 hover:text-navy-900">
-              {t.list.myLearning} →
-            </Link>
-          </div>
+        <Container className="pt-6 pb-16 sm:pt-8 sm:pb-20">
           {courses.length > 0 ? (
             <CourseBrowser courses={courses} categories={categories} locale={locale} t={t} />
           ) : (

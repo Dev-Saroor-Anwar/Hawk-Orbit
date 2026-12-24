@@ -98,6 +98,7 @@ body {
   /* Four cards in a row are too narrow for the words here, so they go two by two. */
   @media (64rem <= width < 80rem) {
     --text-xl: 1rem;
+    --text-5xl: 2rem;
 
     .sm\:grid-cols-2.lg\:grid-cols-4,
     footer > .grid {

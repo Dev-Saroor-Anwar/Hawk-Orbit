@@ -83,6 +83,11 @@ export function photoAlt(photo: GalleryPhoto, photoFrom = "Photo from {name}"): 
 
 export type SiteImage = { url: string; width: number; height: number; alt_text: string };
 
+/** A gallery photo in the shape a fixed image spot takes. */
+export function photoAsSiteImage(photo: GalleryPhoto, photoFrom?: string): SiteImage {
+  return { url: photo.image_url, width: photo.width, height: photo.height, alt_text: photoAlt(photo, photoFrom) };
+}
+
 /** Images for the website's fixed spots, by spot key. Missing keys show a placeholder. */
 export type SiteImages = Partial<Record<SiteImageKey, SiteImage>>;
 

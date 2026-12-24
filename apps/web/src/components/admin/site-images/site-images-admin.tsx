@@ -71,7 +71,7 @@ function SlotCard({ slot, onSaved }: { slot: SiteImageSlot; onSaved: (slot: Site
     try {
       await adminApi.clearSiteImage(slot.key);
       onSaved({ ...slot, image: null, updated_at: null });
-      setNotice("Image removed. The placeholder shows again.");
+      setNotice("Image removed. The website fills this spot with a gallery photo if there is one to spare.");
       setConfirmRemove(false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not remove the image.");
@@ -225,7 +225,7 @@ export function SiteImagesAdmin() {
     <div className="mx-auto max-w-6xl">
       <h1 className="font-display text-3xl font-extrabold text-navy-900">Site images</h1>
       <p className="mt-1 max-w-2xl text-ink-muted">
-        Choose the photos for fixed spots on the website. Upload a new image or reuse one from the gallery, then crop it to the spot&apos;s shape. Empty spots show a placeholder.
+        Choose the photos for fixed spots on the website. Upload a new image or reuse one from the gallery, then crop it to the spot&apos;s shape. Empty spots show a photo from the gallery, or a placeholder if there are too few.
       </p>
 
       {error ? <p role="alert" className="mt-6 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p> : null}

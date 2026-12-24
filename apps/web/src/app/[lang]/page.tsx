@@ -3,26 +3,37 @@ import Link from "next/link";
 
 import { ButtonLink } from "@/components/button-link";
 import { Container } from "@/components/container";
-import { CourseCard } from "@/components/courses/course-card";
+import { CourseGrid } from "@/components/courses/course-grid";
+import { PhotoTile } from "@/components/gallery/photo-tile";
 import { PhotoPlaceholder } from "@/components/photo-placeholder";
 import { SectionDivider } from "@/components/section-divider";
 import { SectionHeading } from "@/components/section-heading";
 import { SiteImage } from "@/components/site-image";
 import { TeamSection } from "@/components/team-section";
-import { contentFor, fill } from "@/content";
+import { contentFor } from "@/content";
 import { localizePath } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
-import { mediaUrl, photoAlt } from "@/lib/api";
+import { photoAsSiteImage, type SiteImageKey } from "@/lib/api";
 import { getCourses } from "@/lib/courses";
 import { getGalleryPhotos } from "@/lib/gallery";
 import { pageMetadata } from "@/lib/seo";
 import { getSiteImages } from "@/lib/site-images";
 import { getTeam } from "@/lib/team";
 
+/** The homepage's fixed image spots, in the order they are filled. */
+const heroAndBatchSpots: SiteImageKey[] = [
+  "home_hero_main",
+  "home_hero_top",
+  "home_hero_bottom",
+  "home_batch_main",
+  "home_batch_top",
+  "home_batch_bottom",
+];
 
 /** A white card that lifts on hover. */
 const card =
-  "rounded-2xl border border-navy-900/10 bg-paper p-7 transition duration-300 hover:-translate-y-1 hover:border-navy-900/25 shadow-card hover:shadow-card-hover"
+  "rounded-2xl border border-navy-900/10 bg-paper p-7 transition duration-300 hover:-translate-y-1 hover:border-navy-900/25 shadow-card hover:shadow-card-hover";
+
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getLocale();
   return pageMetadata({ locale, description: contentFor(locale).seo.siteDescription, path: "/" });
@@ -39,10 +50,19 @@ export default async function Home() {
     getTeam(),
     getCourses(),
     getGalleryPhotos({ featured: true, limit: 5 }),
-    getGalleryPhotos({ limit: 5 }),
+    getGalleryPhotos({ limit: 16 }),
   ]);
   // Featured photos first, topped up with the newest ones.
-  const moments = [...featured, ...latest.filter((p) => !featured.some((f) => f.id === p.id))].slice(0, 5);
+  const photos = [...featured, ...latest.filter((p) => !featured.some((f) => f.id === p.id))];
+  const moments = photos.slice(0, 5);
+  // Spots without an image from the admin panel borrow a gallery photo that isn't used
+  // elsewhere on the page. With none left, they keep their placeholder.
+  const spare = photos.slice(5);
+  const emptySpots = heroAndBatchSpots.filter((key) => !images[key]);
+  const imageFor = (key: SiteImageKey) => {
+    const photo = spare[emptySpots.indexOf(key)];
+    return images[key] ?? (photo ? photoAsSiteImage(photo, ui.gallery.photoFrom) : undefined);
+  };
 
   return (
     <>
@@ -65,9 +85,9 @@ export default async function Home() {
             </div>
           </div>
           <div className="grid grid-cols-6 grid-rows-6 gap-3 sm:gap-4">
-            <SiteImage image={images.home_hero_main} label={t.heroImages.main} priority className="col-span-4 row-span-6 aspect-[4/5] h-full" />
-            <SiteImage image={images.home_hero_top} label={t.heroImages.top} tone="navy" priority className="col-span-2 row-span-3" />
-            <SiteImage image={images.home_hero_bottom} label={t.heroImages.bottom} tone="sand" priority className="col-span-2 row-span-3" />
+            <SiteImage image={imageFor("home_hero_main")} label={t.heroImages.main} priority className="col-span-4 row-span-6 aspect-[4/5] h-full" />
+            <SiteImage image={imageFor("home_hero_top")} label={t.heroImages.top} tone="navy" priority className="col-span-2 row-span-3" />
+            <SiteImage image={imageFor("home_hero_bottom")} label={t.heroImages.bottom} tone="sand" priority className="col-span-2 row-span-3" />
           </div>
         </Container>
       </section>
@@ -138,13 +158,9 @@ export default async function Home() {
                 {courseText.account.browse}
               </ButtonLink>
             </div>
-            <ul className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {courses.slice(0, 3).map((course) => (
-                <li key={course.id}>
-                  <CourseCard course={course} href={to(`/courses/${course.slug}`)} t={courseText} />
-                </li>
-              ))}
-            </ul>
+            <div className="mt-10">
+              <CourseGrid courses={courses.slice(0, 3)} locale={locale} t={courseText} />
+            </div>
           </Container>
         </section>
       ) : null}
@@ -179,9 +195,9 @@ export default async function Home() {
             </div>
           </div>
           <div className="grid min-h-[26rem] grid-cols-2 grid-rows-2 gap-3 sm:gap-4">
-            <SiteImage image={images.home_batch_main} label={t.batchImages.main} tone="navy" className="row-span-2 h-full" />
-            <SiteImage image={images.home_batch_top} label={t.batchImages.top} tone="navy" className="h-full" />
-            <SiteImage image={images.home_batch_bottom} label={t.batchImages.bottom} tone="navy" className="h-full" />
+            <SiteImage image={imageFor("home_batch_main")} label={t.batchImages.main} tone="navy" className="row-span-2 h-full" />
+            <SiteImage image={imageFor("home_batch_top")} label={t.batchImages.top} tone="navy" className="h-full" />
+            <SiteImage image={imageFor("home_batch_bottom")} label={t.batchImages.bottom} tone="navy" className="h-full" />
           </div>
         </Container>
       </section>
@@ -205,20 +221,7 @@ export default async function Home() {
             {moments.length > 0
               ? moments.map((photo, index) => (
                   <li key={photo.id} className={index === 0 ? "col-span-2 row-span-2" : ""}>
-                    <Link
-                      href={to(photo.album ? `/gallery/albums/${photo.album.slug}` : "/gallery")}
-                      aria-label={fill(t.openInGallery, { name: photo.caption || photoAlt(photo, ui.gallery.photoFrom) })}
-                      className={`group block overflow-hidden rounded-2xl bg-sky-100 shadow-photo transition duration-300 hover:shadow-card-hover active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${index === 0 ? "aspect-square h-full" : "aspect-square"}`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={mediaUrl(index === 0 ? photo.image_url : photo.thumb_url) ?? ""}
-                        alt={photoAlt(photo, ui.gallery.photoFrom)}
-                        loading="lazy"
-                        decoding="async"
-                        className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                    </Link>
+                    <PhotoTile photo={photo} large={index === 0} />
                   </li>
                 ))
               : galleryPreview.map((photo, index) => (

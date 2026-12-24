@@ -3,13 +3,15 @@ import type { Metadata } from "next";
 import { ButtonLink } from "@/components/button-link";
 import { Container } from "@/components/container";
 import { AlbumCard } from "@/components/gallery/album-card";
+import { introPhotos } from "@/components/gallery/intro-photos";
+import { PhotoTile } from "@/components/gallery/photo-tile";
 import { JsonLd } from "@/components/json-ld";
 import { PageIntro } from "@/components/page-intro";
 import { SectionDivider } from "@/components/section-divider";
 import { contentFor } from "@/content";
 import { localizePath } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
-import { getGalleryAlbums } from "@/lib/gallery";
+import { getGalleryAlbums, getGalleryPhotos } from "@/lib/gallery";
 import { breadcrumbJsonLd, courseJsonLd, pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -36,7 +38,8 @@ function DetailList({ title, items }: { title: string; items: string[] }) {
 }
 
 export default async function Page() {
-  const albums = (await getGalleryAlbums()).slice(0, 3);
+  const [allAlbums, photos] = await Promise.all([getGalleryAlbums(), getGalleryPhotos()]);
+  const albums = allAlbums.slice(0, 3);
   const locale = await getLocale();
   const { foundingBatch, impactStats, whatWeDo, ui } = contentFor(locale);
   const t = ui.ourWork;
@@ -46,11 +49,11 @@ export default async function Page() {
     <>
       <JsonLd data={courseJsonLd(locale)} />
       <JsonLd data={breadcrumbJsonLd(locale, [{ name: t.eyebrow, path: "/our-work" }])} />
-      <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
+      <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} aside={introPhotos(photos, ui.gallery.photoFrom, 3)} />
 
       {/* Programmes */}
       <section id="programmes" className="scroll-mt-24">
-        <Container className="py-14 lg:py-16">
+        <Container className="pt-8 pb-14 lg:pb-16">
           <p className={eyebrow}>{t.programmes}</p>
           <h2 className="mt-3 max-w-3xl font-display text-3xl font-extrabold text-navy-900 sm:text-4xl">
             {t.programmesTitle}
@@ -171,6 +174,15 @@ export default async function Page() {
               {albums.map((album) => (
                 <li key={album.id}>
                   <AlbumCard album={album} />
+                </li>
+              ))}
+            </ul>
+          ) : photos.length > 0 ? (
+            // No albums yet, so show some photos instead, different from the ones up top.
+            <ul className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+              {[...photos.slice(6), ...photos.slice(0, 6)].slice(0, 4).map((photo) => (
+                <li key={photo.id}>
+                  <PhotoTile photo={photo} />
                 </li>
               ))}
             </ul>

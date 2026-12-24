@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 
 import { ButtonLink } from "@/components/button-link";
 import { Container } from "@/components/container";
+import { introPhotos } from "@/components/gallery/intro-photos";
 import { PageIntro } from "@/components/page-intro";
 import { SectionDivider } from "@/components/section-divider";
 import { TeamSection } from "@/components/team-section";
 import { contentFor } from "@/content";
 import { localizePath } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
+import { getGalleryPhotos } from "@/lib/gallery";
 import { getTeam } from "@/lib/team";
 import { pageMetadata } from "@/lib/seo";
 
@@ -20,7 +22,7 @@ const eyebrow = "text-sm font-semibold tracking-wide text-sky-600 uppercase";
 const heading = "mt-3 font-display text-3xl font-extrabold text-navy-900 sm:text-4xl";
 
 export default async function Page() {
-  const team = await getTeam();
+  const [team, photos] = await Promise.all([getTeam(), getGalleryPhotos()]);
   const locale = await getLocale();
   const { about, mission, site, vision, ui } = contentFor(locale);
   const t = ui.about;
@@ -28,11 +30,11 @@ export default async function Page() {
 
   return (
     <>
-      <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} />
+      <PageIntro eyebrow={t.eyebrow} title={t.title} intro={t.intro} aside={introPhotos(photos, ui.gallery.photoFrom)} />
 
       {/* Who we are and our story */}
       <section>
-        <Container className="grid gap-12 py-14 lg:grid-cols-2 lg:gap-16 lg:py-16">
+        <Container className="grid gap-12 pt-8 pb-14 lg:grid-cols-2 lg:gap-16 lg:pb-16">
           <div>
             <p className={eyebrow}>{t.whoWeAre}</p>
             <h2 className={heading}>{t.whoWeAreTitle}</h2>
@@ -80,10 +82,12 @@ export default async function Page() {
       <section className="bg-navy-900 text-white">
         <Container className="py-16 lg:py-20">
           <p className="text-sm font-semibold tracking-wide text-sky-100 uppercase">{t.philosophy}</p>
-          <blockquote className="mt-4 max-w-4xl font-display text-3xl leading-tight font-extrabold sm:text-4xl lg:text-5xl">
-            “{about.philosophy.quote}”
-          </blockquote>
-          <p className="mt-6 max-w-2xl text-lg leading-relaxed text-white/80">{about.philosophy.body}</p>
+          <div className="mt-4 grid gap-6 lg:grid-cols-[1.7fr_1fr] lg:items-end lg:gap-16">
+            <blockquote className="font-display text-3xl leading-tight font-extrabold text-balance sm:text-4xl lg:text-5xl">
+              “{about.philosophy.quote}”
+            </blockquote>
+            <p className="text-lg leading-relaxed text-white/80 lg:border-l-2 lg:border-sky-500 lg:pl-8">{about.philosophy.body}</p>
+          </div>
         </Container>
       </section>
 

@@ -3,10 +3,9 @@
 import { useState } from "react";
 
 import type { Locale } from "@/i18n/config";
-import { localizePath } from "@/i18n/config";
 import type { Course, CourseCategory } from "@/lib/api";
 
-import { CourseCard } from "./course-card";
+import { CourseGrid } from "./course-grid";
 import type { CourseText } from "./types";
 
 export function CourseBrowser({
@@ -24,9 +23,12 @@ export function CourseBrowser({
   const visible = active === "all" ? courses : courses.filter((course) => course.category?.slug === active);
   const filters = [{ slug: "all", name: t.list.all, course_count: courses.length }, ...categories];
 
+  // With every course in the same category there is nothing to filter.
+  const showFilters = categories.some((category) => category.course_count < courses.length);
+
   return (
     <>
-      {categories.length > 0 ? (
+      {showFilters ? (
         <div role="group" aria-label={t.list.filterLabel} className="mb-10 flex flex-wrap gap-2">
           {filters.map((category) => (
             <button
@@ -41,13 +43,7 @@ export function CourseBrowser({
           ))}
         </div>
       ) : null}
-      <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {visible.map((course) => (
-          <li key={course.id}>
-            <CourseCard course={course} href={localizePath(locale, `/courses/${course.slug}`)} t={t} />
-          </li>
-        ))}
-      </ul>
+      <CourseGrid courses={visible} locale={locale} t={t} />
     </>
   );
 }

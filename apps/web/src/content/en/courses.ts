@@ -33,6 +33,11 @@ export const courseText = {
     title: "Learn practical skills, at your own pace.",
     intro:
       "Video courses taught by people who use these skills every day. Explore any course and watch its free previews. Sign in only when you're ready to join.",
+    steps: [
+      { title: "Watch a free preview", body: "Open any course and see how it is taught. No account needed." },
+      { title: "Join and learn", body: "Sign in, then watch the lectures whenever it suits you." },
+      { title: "Earn your certificate", body: "Finish every lecture to get a certificate with your name on it." },
+    ],
     filterLabel: "Filter courses by category",
     all: "All",
     myLearning: "My learning",
