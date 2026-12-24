@@ -12,8 +12,8 @@ export const site = {
     "Opportunities should reach those who deserve them, not just those who can afford them.",
   // Placeholder contact details until official ones are ready.
   email: "hawkorbitoffice@gmail.com",
-  phone: "+91 73698 87326",
-  phoneHref: "tel:+917369887326",
+  phone: "",
+  phoneHref: "",
   location: "",
   // Paste each profile link into href. Icons without a link show greyed out
   // and are not clickable.

@@ -345,7 +345,7 @@ export const privacySections: PolicySection[] = [
       {
         title: "How to make a request",
         points: [
-          "Write to us using the email address or phone number in the \"Contact and grievances\" section below, or use our contact page.",
+          "Write to us using the email address in the \"Contact and grievances\" section below, or use our contact page.",
           "Tell us your name, the email address or phone number you used with us, and which right you would like to use.",
           "We may ask you to confirm your identity before we act, so that we never give your information to, or delete it for, someone else.",
           "We will acknowledge your request, act on it, and tell you what we have done. We aim to respond within 30 days, and in any case within the time the law allows. If we cannot do what you have asked, we will explain why.",
