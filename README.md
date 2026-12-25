@@ -208,6 +208,14 @@ A setup that fits the free and low tiers: the website on **Cloudflare Workers** 
    The API refuses to start with unsafe settings, such as the default `SECRET_KEY` in production, and says which one to fix.
 3. Create the first admin from the service's shell: `uv run python -m app.cli create-admin`.
 
+### Free plan: Render and Neon
+
+The API also runs on free plans: **Render**'s free web service (Docker, root directory `apps/api`, health check path `/health`) with a **Neon** free Postgres database. Paste Neon's connection string as `DATABASE_URL`, as Neon shows it: `sslmode` and `channel_binding` are handled. Use the direct connection, not the pooled one.
+
+- Render's free service falls asleep after 15 minutes without a request and takes about a minute to wake. The Cloudflare Worker pings `API_ORIGIN/health` every 10 minutes (`triggers.crons` in `apps/web/wrangler.jsonc`, handled in `apps/web/custom-worker.ts`) to keep it awake. `/health` doesn't touch the database, so Neon can still sleep when nobody uses the site. Render gives each workspace 750 free hours a month, enough for one service that never sleeps.
+- Render's free plan has no shell. Migrations run on every start, and the first admin is created from your own computer against the Neon database: in `apps/api`, set `DATABASE_URL` to the Neon connection string and run `uv run python -m app.cli create-admin --email … --name …`.
+- Without `REDIS_URL` the API keeps its counters in memory. A free Upstash Redis (`rediss://…`) works too.
+
 ### 3. Website: Cloudflare Workers (or Vercel)
 
 **Cloudflare Workers** runs the site through `@opennextjs/cloudflare` (settings in `apps/web/wrangler.jsonc` and `apps/web/open-next.config.ts`).

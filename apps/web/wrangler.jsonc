@@ -2,7 +2,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "hawk-orbit",
-  "main": ".open-next/worker.js",
+  "main": "custom-worker.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // Variables set in the Cloudflare dashboard (API_ORIGIN and the NEXT_PUBLIC_ ones)
@@ -43,6 +43,11 @@
   // Resizes the logo for next/image.
   "images": {
     "binding": "IMAGES",
+  },
+  // Every 10 minutes, ping the API so a free-plan host doesn't fall asleep
+  // (see custom-worker.ts). Remove this once the API is on an always-on plan.
+  "triggers": {
+    "crons": ["*/10 * * * *"],
   },
   "observability": {
     "enabled": true,
