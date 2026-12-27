@@ -5,7 +5,8 @@ from fastapi import APIRouter, BackgroundTasks, Header, Query, Request, status
 from fastapi.responses import RedirectResponse, Response
 
 from app.config import get_settings
-from app.dependencies import CurrentAdmin, CurrentStudent, SessionDep
+from app.constants import TOTAL_HEADER
+from app.dependencies import CurrentAdmin, CurrentStudent, PageLimit, PageOffset, SessionDep
 from app.models import Payment
 from app.schemas.course import (
     CheckoutOut,
@@ -136,16 +137,22 @@ async def payment_summary(session: SessionDep, _: CurrentAdmin) -> PaymentSummar
 @admin_router.get("", response_model=list[PaymentOut])
 async def list_payments(
     session: SessionDep,
+    response: Response,
     _: CurrentAdmin,
     status_filter: Annotated[str | None, Query(alias="status")] = None,
     course_id: int | None = None,
     q: Annotated[str | None, Query(max_length=120)] = None,
+    limit: PageLimit = None,
+    offset: PageOffset = 0,
 ) -> list[PaymentOut]:
     """Course payments, newest first. Filter by status, course, or a search of the
-    student's name or email and the Razorpay ids."""
-    return await payment_service.list_payments(
-        session, status_filter=status_filter, course_id=course_id, search=q
-    )
+    student's name or email and the Razorpay ids. With ``limit``, one page of them, and
+    how many match in the X-Total-Count header."""
+    filters = {"status_filter": status_filter, "course_id": course_id, "search": q}
+    if limit is not None:
+        total = await payment_service.count_payments(session, **filters)
+        response.headers[TOTAL_HEADER] = str(total)
+    return await payment_service.list_payments(session, **filters, limit=limit, offset=offset)
 
 
 @admin_router.get("/export.csv")

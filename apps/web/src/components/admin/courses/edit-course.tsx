@@ -2,23 +2,38 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import { adminApi } from "@/lib/admin-api";
+import { adminApi, PAGE_SIZE, type Page } from "@/lib/admin-api";
 import { formatTimestamp, type AdminCourseDetail, type CourseCategory, type CourseStudent } from "@/lib/api";
 
-import { DangerButton, inputClass, PrimaryButton, SecondaryButton } from "../ui";
+import { DangerButton, inputClass, Pager, PrimaryButton, SecondaryButton } from "../ui";
 import { CourseForm } from "./course-form";
 import { LessonsEditor } from "./lessons-editor";
 
 function Students({ course }: { course: AdminCourseDetail }) {
-  const [students, setStudents] = useState<CourseStudent[] | null>(null);
+  const [page, setPage] = useState(0);
+  const [result, setResult] = useState<Page<CourseStudent> | null>(null);
+  const students = result?.items ?? null;
   const [error, setError] = useState<string | null>(null);
   const [granting, setGranting] = useState(false);
   const [grantError, setGrantError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [removing, setRemoving] = useState<number | null>(null);
   const total = course.lessons.filter((lesson) => lesson.is_published).length;
+
+  const load = useCallback(
+    (number: number) =>
+      adminApi
+        .courseStudents(course.id, number)
+        .then((loaded) => {
+          // Removing the last student on the last page leaves that page empty.
+          if (loaded.items.length === 0 && number > 0) setPage(number - 1);
+          else setResult(loaded);
+        })
+        .catch((err) => setError(err instanceof Error ? err.message : "Could not load students.")),
+    [course.id],
+  );
 
   async function grant(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,7 +42,9 @@ function Students({ course }: { course: AdminCourseDetail }) {
     setGranting(true);
     setGrantError(null);
     try {
-      setStudents(await adminApi.grantCourseAccess(course.id, email));
+      await adminApi.grantCourseAccess(course.id, email);
+      setPage(0);
+      await load(0);
       setNotice(`${email} can now open this course.`);
       formElement.reset();
     } catch (err) {
@@ -39,7 +56,8 @@ function Students({ course }: { course: AdminCourseDetail }) {
 
   async function remove(student: CourseStudent) {
     try {
-      setStudents(await adminApi.removeCourseAccess(course.id, student.student_id));
+      await adminApi.removeCourseAccess(course.id, student.student_id);
+      await load(page);
       setNotice(`${student.name} no longer has access.`);
     } catch (err) {
       setNotice(err instanceof Error ? err.message : "Could not remove access.");
@@ -49,16 +67,13 @@ function Students({ course }: { course: AdminCourseDetail }) {
   }
 
   useEffect(() => {
-    adminApi
-      .courseStudents(course.id)
-      .then(setStudents)
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load students."));
-  }, [course.id]);
+    load(page);
+  }, [load, page]);
 
   return (
     <section aria-labelledby="students-heading" className="grid grid-cols-1 gap-4">
       <h2 id="students-heading" className="font-display text-2xl font-extrabold text-navy-900">
-        Students {students ? <span className="text-ink-muted">({students.length})</span> : null}
+        Students {result ? <span className="text-ink-muted">({result.total})</span> : null}
       </h2>
       <form onSubmit={grant} className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-5 ring-1 ring-navy-900/10">
         <div className="grid flex-[1_1_260px] gap-1.5">
@@ -147,6 +162,7 @@ function Students({ course }: { course: AdminCourseDetail }) {
           </table>
         </div>
       ) : null}
+      {result ? <Pager page={page} pageSize={PAGE_SIZE} total={result.total} label="Students" onPage={setPage} /> : null}
     </section>
   );
 }

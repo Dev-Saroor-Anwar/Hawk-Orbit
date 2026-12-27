@@ -3,13 +3,33 @@
 import hashlib
 from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import Date, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.compiler import compiles
+from sqlalchemy.sql.functions import GenericFunction
 
 from app.config import get_settings
 from app.constants import BOT_MARKERS, INSIGHTS_TOP_PAGES, VISITOR_HASH_LENGTH
 from app.models import PageView
 from app.schemas.insights import DailyVisits, PageVisits, VisitInsights
+
+
+class utc_day(GenericFunction):  # noqa: N801  (named like the SQL function it stands for)
+    """The UTC date of a moment, so the database can count per day."""
+
+    type = Date()
+    inherit_cache = True
+
+
+@compiles(utc_day)
+def _utc_day(element, compiler, **kw) -> str:
+    return f"CAST(timezone('UTC', {compiler.process(element.clauses, **kw)}) AS DATE)"
+
+
+@compiles(utc_day, "sqlite")
+def _utc_day_sqlite(element, compiler, **kw) -> str:
+    # SQLite, used by the tests, stores moments in UTC already.
+    return f"date({compiler.process(element.clauses, **kw)})"
 
 
 def is_bot(user_agent: str) -> bool:
@@ -50,25 +70,27 @@ async def get_insights(session: AsyncSession, days: int) -> VisitInsights:
     first_day = today - timedelta(days=days - 1)
     since = datetime.combine(first_day, datetime.min.time(), tzinfo=UTC)
 
-    rows = (
-        await session.execute(
-            select(PageView.viewed_at, PageView.visitor).where(PageView.viewed_at >= since)
+    # Views per visitor and day first, then per day: much faster than COUNT(DISTINCT).
+    per_visitor = (
+        select(
+            utc_day(PageView.viewed_at).label("day"), PageView.visitor, func.count().label("views")
         )
-    ).all()
-
-    views_by_day = {first_day + timedelta(days=i): 0 for i in range(days)}
-    visitors_by_day: dict[date, set[str]] = {day: set() for day in views_by_day}
-    for viewed_at, visitor in rows:
-        day = (viewed_at if viewed_at.tzinfo else viewed_at.replace(tzinfo=UTC)).date()
-        if day in views_by_day:
-            views_by_day[day] += 1
-            visitors_by_day[day].add(visitor)
+        .where(PageView.viewed_at >= since)
+        .group_by("day", PageView.visitor)
+        .subquery()
+    )
+    rows = await session.execute(
+        select(per_visitor.c.day, func.sum(per_visitor.c.views), func.count()).group_by(
+            per_visitor.c.day
+        )
+    )
+    counted = {day: (int(views), visitors) for day, views, visitors in rows}
 
     # A visitor's hash changes daily, so visitors over the period add up day by day.
-    daily = [
-        DailyVisits(day=day, views=views_by_day[day], visitors=len(visitors_by_day[day]))
-        for day in views_by_day
-    ]
+    daily = []
+    for day in (first_day + timedelta(days=i) for i in range(days)):
+        views, visitors = counted.get(day, (0, 0))
+        daily.append(DailyVisits(day=day, views=views, visitors=visitors))
 
     top = (
         await session.execute(

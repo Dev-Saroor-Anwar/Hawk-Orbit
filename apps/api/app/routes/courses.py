@@ -15,9 +15,10 @@ from app.constants import (
     DESCRIPTION_MAX_LENGTH,
     LESSON_TITLE_MAX_LENGTH,
     NAME_MAX_LENGTH,
+    TOTAL_HEADER,
     VIDEO_URL_MAX_LENGTH,
 )
-from app.dependencies import CurrentAdmin, SessionDep
+from app.dependencies import CurrentAdmin, PageLimit, PageOffset, SessionDep
 from app.schemas.course import (
     AdminCourseDetailOut,
     CertificateOut,
@@ -270,9 +271,19 @@ async def delete_course(course_id: int, session: SessionDep, _: CurrentAdmin) ->
 
 @admin_router.get("/{course_id}/students", response_model=list[CourseStudentOut])
 async def list_course_students(
-    course_id: int, session: SessionDep, _: CurrentAdmin
+    course_id: int,
+    session: SessionDep,
+    response: Response,
+    _: CurrentAdmin,
+    limit: PageLimit = None,
+    offset: PageOffset = 0,
 ) -> list[CourseStudentOut]:
-    return await learning_service.course_students(session, course_id)
+    """Students in a course, newest first. With ``limit``, one page of them, and how many
+    there are in the X-Total-Count header."""
+    if limit is not None:
+        total = await learning_service.count_course_students(session, course_id)
+        response.headers[TOTAL_HEADER] = str(total)
+    return await learning_service.course_students(session, course_id, limit, offset)
 
 
 @admin_router.post("/{course_id}/students", response_model=list[CourseStudentOut])

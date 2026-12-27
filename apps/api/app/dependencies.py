@@ -3,10 +3,11 @@
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import Cookie, Depends, HTTPException, Request, status
+from fastapi import Cookie, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.constants import LIST_PAGE_MAX
 from app.database import SessionLocal
 from app.models import AdminUser, Student
 from app.services import auth as auth_service
@@ -19,6 +20,10 @@ async def get_session() -> AsyncIterator[AsyncSession]:
 
 
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
+
+# One page of a long list. Without a limit, the whole list is returned.
+PageLimit = Annotated[int | None, Query(ge=1, le=LIST_PAGE_MAX)]
+PageOffset = Annotated[int, Query(ge=0)]
 
 
 def _unauthorised() -> HTTPException:

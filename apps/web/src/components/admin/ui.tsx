@@ -47,3 +47,40 @@ export function SecondaryButton({ className = "", ...props }: ButtonHTMLAttribut
 export function DangerButton({ className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button {...props} className={`${base} bg-red-700 text-white hover:bg-red-800 ${className}`} />;
 }
+
+/** Previous and next buttons under a long list. Shows nothing when everything fits on one page. */
+export function Pager({
+  page,
+  pageSize,
+  total,
+  label,
+  busy,
+  onPage,
+}: {
+  page: number;
+  pageSize: number;
+  total: number;
+  /** What the list holds, for screen readers, such as "Payments". */
+  label: string;
+  busy?: boolean;
+  onPage: (page: number) => void;
+}) {
+  if (total <= pageSize) return null;
+  const first = page * pageSize + 1;
+  const last = Math.min(total, first + pageSize - 1);
+  return (
+    <nav aria-label={`${label} pages`} className="mt-4 flex flex-wrap items-center justify-between gap-3">
+      <p aria-live="polite" className="text-sm text-ink-muted tabular-nums">
+        {first.toLocaleString("en-IN")} to {last.toLocaleString("en-IN")} of {total.toLocaleString("en-IN")}
+      </p>
+      <div className="flex gap-2">
+        <SecondaryButton type="button" disabled={busy || page === 0} onClick={() => onPage(page - 1)}>
+          Previous
+        </SecondaryButton>
+        <SecondaryButton type="button" disabled={busy || last >= total} onClick={() => onPage(page + 1)}>
+          Next
+        </SecondaryButton>
+      </div>
+    </nav>
+  );
+}

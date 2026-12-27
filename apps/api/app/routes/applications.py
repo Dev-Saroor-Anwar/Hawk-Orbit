@@ -1,8 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request, status
+from fastapi import APIRouter, Query, Request, Response, status
 
-from app.dependencies import CurrentAdmin, SessionDep
+from app.constants import TOTAL_HEADER, UNREAD_HEADER
+from app.dependencies import CurrentAdmin, PageLimit, PageOffset, SessionDep
 from app.schemas.application import (
     ApplicationIn,
     ApplicationKind,
@@ -31,10 +32,19 @@ async def submit_application(data: ApplicationIn, request: Request, session: Ses
 @admin_router.get("", response_model=list[ApplicationOut])
 async def list_applications(
     session: SessionDep,
+    response: Response,
     _: CurrentAdmin,
     kind: Annotated[ApplicationKind | None, Query()] = None,
+    limit: PageLimit = None,
+    offset: PageOffset = 0,
 ) -> list[ApplicationOut]:
-    applications = await application_service.list_applications(session, kind)
+    """Applications and messages, newest first. With ``limit``, one page of them, and the
+    totals in the X-Total-Count and X-Unread-Count headers."""
+    if limit is not None:
+        total, unread = await application_service.count_applications(session, kind)
+        response.headers[TOTAL_HEADER] = str(total)
+        response.headers[UNREAD_HEADER] = str(unread)
+    applications = await application_service.list_applications(session, kind, limit, offset)
     return [application_service.to_out(item) for item in applications]
 
 

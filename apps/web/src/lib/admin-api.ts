@@ -28,7 +28,7 @@ export class ApiError extends Error {
   }
 }
 
-export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function send(path: string, init: RequestInit = {}): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, { ...init, credentials: "include" });
@@ -46,8 +46,29 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
     }
     throw new ApiError(response.status, message);
   }
+  return response;
+}
+
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await send(path, init);
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/** One page of a long list, and how many entries there are on all pages. */
+export type Page<T> = { items: T[]; total: number; unread: number };
+
+/** How many entries the long admin lists show at a time. */
+export const PAGE_SIZE = 50;
+
+async function requestPage<T>(path: string, page: number): Promise<Page<T>> {
+  const query = `limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`;
+  const response = await send(`${path}${path.includes("?") ? "&" : "?"}${query}`);
+  return {
+    items: (await response.json()) as T[],
+    total: Number(response.headers.get("X-Total-Count") ?? 0),
+    unread: Number(response.headers.get("X-Unread-Count") ?? 0),
+  };
 }
 
 /**
@@ -107,8 +128,8 @@ export const adminApi = {
 
   visitInsights: (days: number) => request<VisitInsights>(`/admin/visits?days=${days}`),
 
-  listApplications: (kind?: string) =>
-    request<Application[]>(`/admin/applications${kind ? `?kind=${kind}` : ""}`),
+  listApplications: (kind: string, page: number) =>
+    requestPage<Application>(`/admin/applications${kind ? `?kind=${kind}` : ""}`, page),
   setApplicationRead: (id: number, isRead: boolean) =>
     request<Application>(`/admin/applications/${id}`, {
       method: "PATCH",
@@ -169,7 +190,7 @@ export const adminApi = {
   updateCourse: (id: number, data: FormData) =>
     request<AdminCourseDetail>(`/admin/courses/${id}`, { method: "PUT", body: data }),
   deleteCourse: (id: number) => request<void>(`/admin/courses/${id}`, { method: "DELETE" }),
-  courseStudents: (id: number) => request<CourseStudent[]>(`/admin/courses/${id}/students`),
+  courseStudents: (id: number, page: number) => requestPage<CourseStudent>(`/admin/courses/${id}/students`, page),
   addLesson: (courseId: number, data: FormData, onProgress?: (fraction: number) => void) =>
     requestWithProgress<AdminCourseDetail>(`/admin/courses/${courseId}/lessons`, "POST", data, onProgress),
   updateLesson: (id: number, data: FormData, onProgress?: (fraction: number) => void) =>
@@ -190,7 +211,7 @@ export const adminApi = {
   removeCourseAccess: (id: number, studentId: number) =>
     request<CourseStudent[]>(`/admin/courses/${id}/students/${studentId}`, { method: "DELETE" }),
 
-  listPayments: (filters: PaymentFilters = {}) => request<Payment[]>(`/admin/payments${paymentQuery(filters)}`),
+  listPayments: (filters: PaymentFilters, page: number) => requestPage<Payment>(`/admin/payments${paymentQuery(filters)}`, page),
   paymentsExportUrl: (filters: PaymentFilters = {}) => `${API_URL}/admin/payments/export.csv${paymentQuery(filters)}`,
   paymentSettings: () => request<PaymentSettings>("/admin/payments/settings"),
   paymentSummary: () => request<PaymentSummary>("/admin/payments/summary"),

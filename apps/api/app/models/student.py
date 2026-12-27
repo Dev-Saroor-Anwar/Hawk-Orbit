@@ -1,6 +1,16 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.constants import (
@@ -17,6 +27,16 @@ class Student(TimestampMixin, Base):
     """A learner's account on the public website."""
 
     __tablename__ = "students"
+    __table_args__ = (
+        # Sign-in looks emails up without regard to capitals.
+        Index("ix_students_email_lower", func.lower(text("email"))),
+        # Every sign-in and sign-up first clears old sign-ups no parent confirmed.
+        Index(
+            "ix_students_awaiting_parent",
+            "created_at",
+            postgresql_where=text("parent_email IS NOT NULL AND parent_confirmed_at IS NULL"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(EMAIL_MAX_LENGTH), unique=True, index=True)
@@ -100,6 +120,12 @@ class Payment(TimestampMixin, Base):
     """A Razorpay order for a paid course. A paid order enrols the student."""
 
     __tablename__ = "payments"
+    __table_args__ = (
+        # For the admin list, newest first.
+        Index("ix_payments_created_at_id", "created_at", "id"),
+        # Refund messages from Razorpay name the payment, not the order.
+        Index("ix_payments_razorpay_payment_id", "razorpay_payment_id"),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     student_id: Mapped[int] = mapped_column(
