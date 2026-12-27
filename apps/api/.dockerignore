@@ -1,6 +1,8 @@
 .venv
 .env
+.env.*
 uploads
+private-uploads
 __pycache__
 .pytest_cache
 .ruff_cache

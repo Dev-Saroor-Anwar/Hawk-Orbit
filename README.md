@@ -57,6 +57,7 @@ pnpm dev:web
 | `pnpm lint:web` | Lint the website |
 | `pnpm lint:api` | Lint and format-check the API with Ruff |
 | `pnpm test:api` | Run the API tests with pytest |
+| `pnpm check:web-secrets` | Build the website and check that no server secret reaches the browser |
 | `pnpm db:up` / `pnpm db:down` | Start or stop the local database and Redis |
 | `pnpm db:migrate` | Apply database migrations |
 | `pnpm admin:create --email … --name …` | Create an admin, or reset their password |
@@ -136,6 +137,15 @@ Paid courses are bought with **Razorpay**, following its recommended flow:
 5. Buyers in Instagram's or Facebook's in-app browser go through Razorpay's own page and are sent back to the API at `/payments/razorpay/callback`, which returns them to `SITE_URL`.
 
 Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `apps/api/.env` (test keys start with `rzp_test_`, and keys from another project on the same Razorpay account work). Without them, paid courses show a "contact us" note instead of a Buy button. Once the API has a public address, add a webhook in the Razorpay dashboard pointing to `https://<your api address>/payments/razorpay/webhook` with the `payment.captured`, `payment.failed`, `order.paid` and `refund.processed` events, and put its secret in `RAZORPAY_WEBHOOK_SECRET`. Payments and refunds for orders this site didn't create are ignored, so sharing a Razorpay account with another site is safe. Test card numbers and UPI IDs are in Razorpay's test integration docs.
+
+## Keys and secrets
+
+- Every secret key lives on the API, in environment variables (`apps/api/.env` locally, the host's settings in production). `.env` files are ignored by Git and left out of the Docker image. `.env.example` lists every setting, with placeholders.
+- The browser never gets a secret. Brevo, R2 and Razorpay's secret key are only used by the API. The one key the browser sees is Razorpay's key **id**, which Checkout needs and which can't move money by itself.
+- Only settings that start with `NEXT_PUBLIC_` are built into the website's files. Never put a secret in one.
+- CI scans every commit for keys (`.gitleaks.toml`) and builds the website with made-up secrets to prove that none reach the browser.
+
+If a key leaks, make a new one at the provider, put it in the host's settings, and delete the old one. Removing it from Git isn't enough, because this repo is public.
 
 ## Redis: traffic limits and faster pages
 

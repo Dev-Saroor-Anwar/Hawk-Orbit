@@ -1,0 +1,24 @@
+# Secret scan settings, on top of gitleaks' own rules.
+# Run it locally with: gitleaks git --redact .
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "razorpay-key"
+description = "Razorpay API key id. It must come from the environment."
+regex = '''\brzp_(?:test|live)_[A-Za-z0-9]{14}\b'''
+keywords = ["rzp_"]
+
+[[rules]]
+id = "brevo-api-key"
+description = "Brevo API or SMTP key"
+regex = '''\bx(?:key|smtp)sib-[a-f0-9]{64}-[A-Za-z0-9]{16}\b'''
+keywords = ["xkeysib-", "xsmtpsib-"]
+
+[[rules]]
+id = "database-url-with-password"
+description = "Database or Redis address with a password for a hosted server"
+regex = '''\b(?:postgres(?:ql)?(?:\+asyncpg)?|rediss?)://[^:\s/@]*:([^@\s"'`]{8,})@[a-z0-9.-]+\.[a-z]{2,}'''
+keywords = ["postgres", "redis"]
+secretGroup = 1
