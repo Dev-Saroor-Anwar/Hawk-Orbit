@@ -1,17 +1,91 @@
-"""Work done around every request: the overall traffic limit, and emptying the page cache
-after changes in the admin panel."""
+"""Work done around every request: finding out who the visitor is, the overall traffic
+limit, and emptying the page cache after changes in the admin panel."""
+
+import hmac
+import logging
 
 from fastapi.responses import JSONResponse
+from starlette.datastructures import Headers
 from starlette.requests import HTTPConnection
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import get_settings
+from app.constants import STUDENT_TOKEN_TYPE
 from app.services import cache, rate_limit
+from app.services.auth import read_session_token, read_token
 
 # Not counted: the host's health check, Razorpay's messages about payments, and files,
 # which one page can ask for many times.
 UNCOUNTED_PATHS = ("/health", "/payments/razorpay/", "/videos/")
 READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+logger = logging.getLogger(__name__)
+
+
+class VisitorAddressMiddleware:
+    """Puts the visitor's real address in ``request.client``, which the traffic limits and
+    visit counts go by.
+
+    Anyone can send an X-Forwarded-For header, so it is never simply believed. The address
+    comes from the website when it proves itself with API_PROXY_SECRET, or from the part of
+    X-Forwarded-For that the host's own proxies wrote (TRUSTED_PROXY_HOPS)."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+        self.warned = False
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            headers = Headers(scope=scope)
+            address = self._from_website(headers) or self._from_host(headers)
+            if address:
+                scope["client"] = (address, 0)
+                if headers.get("x-forwarded-proto") in ("http", "https"):
+                    scope["scheme"] = headers["x-forwarded-proto"]
+        await self.app(scope, receive, send)
+
+    def _from_website(self, headers: Headers) -> str | None:
+        given = headers.get("x-proxy-secret")
+        if given is None:
+            return None
+        secret = get_settings().api_proxy_secret
+        if secret and hmac.compare_digest(given.encode(), secret.encode()):
+            return headers.get("x-visitor-address")
+        if not self.warned:
+            self.warned = True
+            logger.warning(
+                "A request came with the wrong X-Proxy-Secret. If this is the website, set the "
+                "same API_PROXY_SECRET on both. Until then all its visitors share one limit."
+            )
+        return None
+
+    def _from_host(self, headers: Headers) -> str | None:
+        hops = get_settings().trusted_proxy_hops
+        if hops <= 0:
+            return None
+        # Some proxies add a header of their own instead of adding to the existing one.
+        chain = [
+            part.strip()
+            for line in headers.getlist("x-forwarded-for")
+            for part in line.split(",")
+            if part.strip()
+        ]
+        return chain[-hops] if len(chain) >= hops else None
+
+
+def _signed_in(connection: HTTPConnection) -> list[str]:
+    """Who the request's cookies belong to. Only the signature is checked here; the routes
+    do the full check."""
+    settings = get_settings()
+    people = []
+    student = connection.cookies.get(settings.student_cookie_name)
+    if student and (student_id := read_token(student, STUDENT_TOKEN_TYPE)) is not None:
+        people.append(f"student {student_id}")
+    admin = connection.cookies.get(settings.session_cookie_name)
+    if admin and (admin_id := read_session_token(admin)) is not None:
+        people.append(f"admin {admin_id}")
+    return people
 
 
 class TrafficLimitMiddleware:
@@ -21,8 +95,9 @@ class TrafficLimitMiddleware:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and not scope["path"].startswith(self.uncounted):
-            client = HTTPConnection(scope).client
-            wait = await rate_limit.flood_wait(client.host if client else "unknown")
+            connection = HTTPConnection(scope)
+            visitor = connection.client.host if connection.client else "unknown"
+            wait = await rate_limit.flood_wait(visitor, *_signed_in(connection))
             if wait:
                 response = JSONResponse(
                     {"detail": "Too many requests. Please wait a minute and try again."},

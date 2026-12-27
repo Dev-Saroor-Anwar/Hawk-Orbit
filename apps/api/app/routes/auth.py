@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Response, status
 
 from app.config import get_settings
-from app.dependencies import CurrentAdmin, SessionDep
+from app.dependencies import CurrentAdmin, SessionDep, VisitorAddress
 from app.models import AdminUser
 from app.schemas.auth import AdminOut, LoginRequest
 from app.services import auth as auth_service
@@ -23,7 +23,10 @@ def _set_session_cookie(response: Response, token: str) -> None:
 
 
 @router.post("/login", response_model=AdminOut)
-async def login(body: LoginRequest, response: Response, session: SessionDep) -> AdminUser:
+async def login(
+    body: LoginRequest, visitor: VisitorAddress, response: Response, session: SessionDep
+) -> AdminUser:
+    await auth_service.check_address(visitor)
     admin = await auth_service.authenticate(session, body.email, body.password)
     if admin is None:
         raise HTTPException(

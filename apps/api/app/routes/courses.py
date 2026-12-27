@@ -19,7 +19,7 @@ from app.constants import (
     TOTAL_HEADER,
     VIDEO_URL_MAX_LENGTH,
 )
-from app.dependencies import CurrentAdmin, PageLimit, PageOffset, SessionDep
+from app.dependencies import CurrentAdmin, PageLimit, PageOffset, SessionDep, UploadLimit
 from app.schemas.course import (
     AdminCourseDetailOut,
     CertificateOut,
@@ -190,7 +190,12 @@ async def get_course(course_id: int, session: SessionDep, _: CurrentAdmin) -> Ad
     return await course_service.admin_course(session, course_id)
 
 
-@admin_router.post("", response_model=AdminCourseDetailOut, status_code=status.HTTP_201_CREATED)
+@admin_router.post(
+    "",
+    response_model=AdminCourseDetailOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[UploadLimit],
+)
 async def create_course(
     session: SessionDep,
     _: CurrentAdmin,
@@ -228,7 +233,7 @@ async def create_course(
     return await course_service.create_course(session, data, cover)
 
 
-@admin_router.put("/{course_id}", response_model=AdminCourseDetailOut)
+@admin_router.put("/{course_id}", response_model=AdminCourseDetailOut, dependencies=[UploadLimit])
 async def update_course(
     course_id: int,
     session: SessionDep,
@@ -317,6 +322,7 @@ LessonDescriptionField = Annotated[str, Form(max_length=COURSE_DESCRIPTION_MAX_L
 
 @admin_router.post(
     "/{course_id}/lessons",
+    dependencies=[UploadLimit],
     response_model=AdminCourseDetailOut,
     status_code=status.HTTP_201_CREATED,
 )
@@ -338,7 +344,9 @@ async def add_lesson(
     return await course_service.add_lesson(session, course_id, data, video)
 
 
-@admin_router.put("/lessons/{lesson_id}", response_model=AdminCourseDetailOut)
+@admin_router.put(
+    "/lessons/{lesson_id}", response_model=AdminCourseDetailOut, dependencies=[UploadLimit]
+)
 async def update_lesson(
     lesson_id: int,
     session: SessionDep,

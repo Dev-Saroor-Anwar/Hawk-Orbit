@@ -3,15 +3,17 @@
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import Cookie, Depends, HTTPException, Query, Request, status
+from fastapi import Cookie, Depends, HTTPException, Query, Request, params, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.constants import LIST_PAGE_MAX
+from app.constants import ACTION_ADDRESS_FACTOR, ACTION_WINDOW_SECONDS, LIST_PAGE_MAX, UPLOAD_LIMIT
 from app.database import SessionLocal
 from app.models import AdminUser, Student
 from app.services import auth as auth_service
 from app.services import learning as learning_service
+from app.services import rate_limit
+from app.services.rate_limit import Limit
 
 
 async def get_session() -> AsyncIterator[AsyncSession]:
@@ -59,3 +61,39 @@ async def get_current_student(request: Request, session: SessionDep) -> Student:
 
 
 CurrentStudent = Annotated[Student, Depends(get_current_student)]
+
+
+def visitor_address(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+VisitorAddress = Annotated[str, Depends(visitor_address)]
+
+
+async def _limit_action(name: str, count: int, person: str, address: str) -> None:
+    await rate_limit.check(
+        "You're doing this too often. Please wait a few minutes and try again.",
+        Limit(f"{name} {person}", count, ACTION_WINDOW_SECONDS),
+        Limit(f"{name} {address}", count * ACTION_ADDRESS_FACTOR, ACTION_WINDOW_SECONDS),
+    )
+
+
+def student_limit(name: str, count: int) -> params.Depends:
+    """For a costly route: how often one student may use it."""
+
+    async def check(student: CurrentStudent, address: VisitorAddress) -> None:
+        await _limit_action(name, count, f"student {student.id}", address)
+
+    return Depends(check)
+
+
+def admin_limit(name: str, count: int) -> params.Depends:
+    """For a costly route: how often one admin may use it."""
+
+    async def check(admin: CurrentAdmin, address: VisitorAddress) -> None:
+        await _limit_action(name, count, f"admin {admin.id}", address)
+
+    return Depends(check)
+
+
+UploadLimit = admin_limit("upload", UPLOAD_LIMIT)

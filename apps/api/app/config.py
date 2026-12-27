@@ -24,6 +24,16 @@ class Settings(BaseSettings):
     # share one address, and so do all visitors whose pages the website builds, so this is
     # only meant to stop floods.
     requests_per_minute: int = 3000
+    # The same for one signed-in student or admin, wherever they connect from.
+    user_requests_per_minute: int = 600
+    # A long random value, the same as API_PROXY_SECRET on the website. The website
+    # forwards the browser's requests, so it tells the API each visitor's address; this
+    # proves that it really is the website speaking.
+    api_proxy_secret: str = ""
+    # For requests that don't come through the website: how many proxies the host puts in
+    # front of the API. Each adds the address it heard from to the end of X-Forwarded-For,
+    # and anything before those was typed in by the sender. 0 ignores the header.
+    trusted_proxy_hops: int = 0
 
     # Admin sessions. Set SECRET_KEY to a long random value outside development.
     secret_key: str = "change-me-in-production"

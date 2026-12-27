@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Form, Response, UploadFile, status
 
 from app.constants import ALT_TEXT_MAX_LENGTH, SITE_CACHE_SECONDS
-from app.dependencies import CurrentAdmin, SessionDep
+from app.dependencies import CurrentAdmin, SessionDep, UploadLimit
 from app.schemas.site_image import SiteImageOut, SiteImageSlotOut
 from app.services import cache
 from app.services import site_images as site_images_service
@@ -29,7 +29,7 @@ async def list_site_image_slots(session: SessionDep, _: CurrentAdmin) -> list[Si
     return await site_images_service.list_slots(session)
 
 
-@admin_router.put("/{key}", response_model=SiteImageSlotOut)
+@admin_router.put("/{key}", response_model=SiteImageSlotOut, dependencies=[UploadLimit])
 async def set_site_image(
     key: str,
     session: SessionDep,

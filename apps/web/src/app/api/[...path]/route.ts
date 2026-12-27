@@ -26,6 +26,9 @@ const REQUEST_HEADERS_TO_DROP = [
   "x-forwarded-host",
   "x-forwarded-proto",
   "x-real-ip",
+  // Only this route may say who the visitor is.
+  "x-visitor-address",
+  "x-proxy-secret",
 ];
 
 // The body is passed on already decoded, so its original encoding and length no longer apply.
@@ -55,7 +58,15 @@ async function forward(request: NextRequest): Promise<Response> {
   for (const name of [...headers.keys()]) if (name.startsWith("cf-")) headers.delete(name);
   // The API limits traffic and counts visits per visitor, so pass on who the visitor is.
   const ip = clientIp(request);
-  if (ip) headers.set("x-forwarded-for", ip);
+  if (ip) {
+    headers.set("x-forwarded-for", ip);
+    // The API only believes the address when it comes with the secret they share.
+    const secret = process.env.API_PROXY_SECRET;
+    if (secret) {
+      headers.set("x-visitor-address", ip);
+      headers.set("x-proxy-secret", secret);
+    }
+  }
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   let upstream: Response;

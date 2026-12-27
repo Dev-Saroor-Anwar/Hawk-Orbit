@@ -6,6 +6,8 @@ MIN_PASSWORD_LENGTH = 10
 # After this many wrong passwords in a row, sign-in for that email stops for a while.
 ADMIN_LOGIN_MAX_FAILURES = 5
 ADMIN_LOGIN_LOCK_SECONDS = 15 * 60
+# And one address may try this often in that time, whichever emails it tries.
+ADMIN_LOGIN_ADDRESS_LIMIT = 30
 
 # Field lengths, kept in step with the database columns
 EMAIL_MAX_LENGTH = 255
@@ -118,6 +120,8 @@ CERTIFICATE_CODE_PREFIX = "HO"
 # tries for one email from that address are limited separately.
 STUDENT_AUTH_RATE_LIMIT = 150
 STUDENT_SIGN_IN_RATE_LIMIT = 10
+# Tries for one email from all addresses together, against guessing from many places.
+STUDENT_SIGN_IN_EMAIL_LIMIT = 40
 PASSWORD_RESET_RATE_LIMIT = 10
 STUDENT_AUTH_RATE_WINDOW_SECONDS = 600
 # "Forgot password" links: how long one works, and how many one account can be sent an hour.
@@ -135,6 +139,14 @@ UNCONFIRMED_SIGNUP_DAYS = 7
 
 # Every address may make REQUESTS_PER_MINUTE requests (config.py) per window.
 FLOOD_WINDOW_SECONDS = 60
+# Costly actions, for each signed-in person every ACTION_WINDOW_SECONDS. One address may do
+# them ACTION_ADDRESS_FACTOR times as often, because a class can share one Wi-Fi.
+ACTION_WINDOW_SECONDS = 600
+ACTION_ADDRESS_FACTOR = 20
+CHECKOUT_LIMIT = 15  # makes an order at Razorpay
+PAYMENT_CHECK_LIMIT = 60  # asks Razorpay; the website does this every 5 seconds for a minute
+EXPORT_LIMIT = 10  # reads every payment
+UPLOAD_LIMIT = 600  # processes an image or stores a video; batches send many
 # How long Redis keeps each kind of answer. Changes in the admin panel empty them at once,
 # so for public pages this only bounds mistakes: shorter for what can cost someone money.
 SITE_CACHE_SECONDS = 60 * 60  # the team and the fixed images, which rarely change

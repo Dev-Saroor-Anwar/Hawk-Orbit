@@ -8,7 +8,7 @@ from app.constants import (
     POSITION_MAX_LENGTH,
     SITE_CACHE_SECONDS,
 )
-from app.dependencies import CurrentAdmin, SessionDep
+from app.dependencies import CurrentAdmin, SessionDep, UploadLimit
 from app.schemas.team import TeamMemberInput, TeamMemberOut
 from app.services import cache
 from app.services import team as team_service
@@ -41,7 +41,12 @@ async def get_team_member(member_id: int, session: SessionDep, _: CurrentAdmin) 
     return team_service.to_out(await team_service.get_member_or_404(session, member_id))
 
 
-@admin_router.post("", response_model=TeamMemberOut, status_code=status.HTTP_201_CREATED)
+@admin_router.post(
+    "",
+    response_model=TeamMemberOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[UploadLimit],
+)
 async def create_team_member(
     session: SessionDep,
     _: CurrentAdmin,
@@ -57,7 +62,7 @@ async def create_team_member(
     return team_service.to_out(member)
 
 
-@admin_router.put("/{member_id}", response_model=TeamMemberOut)
+@admin_router.put("/{member_id}", response_model=TeamMemberOut, dependencies=[UploadLimit])
 async def update_team_member(
     member_id: int,
     session: SessionDep,

@@ -23,6 +23,7 @@ from app.constants import (
     PASSWORD_RESET_TOKEN_TYPE,
     STUDENT_AUTH_RATE_LIMIT,
     STUDENT_AUTH_RATE_WINDOW_SECONDS,
+    STUDENT_SIGN_IN_EMAIL_LIMIT,
     STUDENT_SIGN_IN_RATE_LIMIT,
     STUDENT_TOKEN_TYPE,
     UNCONFIRMED_SIGNUP_DAYS,
@@ -84,7 +85,12 @@ async def check_sign_in_limit(visitor: str, email: str) -> None:
         STUDENT_SIGN_IN_RATE_LIMIT,
         STUDENT_AUTH_RATE_WINDOW_SECONDS,
     )
-    await rate_limit.check(TOO_MANY_ATTEMPTS, _address_limit(visitor), one_student)
+    from_anywhere = Limit(
+        f"student sign-in {email.lower()}",
+        STUDENT_SIGN_IN_EMAIL_LIMIT,
+        STUDENT_AUTH_RATE_WINDOW_SECONDS,
+    )
+    await rate_limit.check(TOO_MANY_ATTEMPTS, _address_limit(visitor), one_student, from_anywhere)
 
 
 async def check_reset_limit(visitor: str) -> None:
