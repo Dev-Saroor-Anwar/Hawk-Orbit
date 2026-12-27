@@ -125,6 +125,8 @@ async def start_checkout(session: AsyncSession, student: Student, slug: str) -> 
 
     payment = await _open_payment(session, student, course, amount, kind)
     if payment is None:
+        # Razorpay can take seconds. Others can use the database connection meanwhile.
+        await session.commit()
         try:
             order_id = await asyncio.to_thread(
                 razorpay.create_order,
@@ -289,6 +291,8 @@ async def verify_and_record(
             "We couldn't confirm this payment. If money was taken, contact us and "
             "we'll sort it out.",
         )
+    # Others can use the database connection while Razorpay answers.
+    await session.commit()
     try:
         entity = await asyncio.to_thread(razorpay.fetch_payment, data.razorpay_payment_id)
     except razorpay.RazorpayError:

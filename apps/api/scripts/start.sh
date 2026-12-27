@@ -3,9 +3,16 @@
 # Railway, Render and most hosts set PORT; it falls back to 8000.
 set -e
 cd "$(dirname "$0")/.."
-uv run --no-dev alembic upgrade head
+# Copies that start together take turns (migrations/env.py). Set RUN_MIGRATIONS=false when
+# the host runs "alembic upgrade head" itself, once before each deploy.
+if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
+  uv run --no-dev alembic upgrade head
+fi
 # The API works out the visitor's address itself (VisitorAddressMiddleware). Uvicorn would
 # believe any X-Forwarded-For header, which lets people dodge the traffic limits.
+# When the host stops this copy, requests get 10 seconds to finish and background jobs 15.
+# Hosts usually allow 30 in all.
 exec uv run --no-dev uvicorn app.main:app \
   --host 0.0.0.0 --port "${PORT:-8000}" \
-  --no-proxy-headers
+  --no-proxy-headers \
+  --timeout-graceful-shutdown 10

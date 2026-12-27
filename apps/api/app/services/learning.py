@@ -1,7 +1,6 @@
 """Student accounts, enrolment, lesson progress and certificates."""
 
 import asyncio
-import hmac
 import secrets
 from datetime import timedelta
 
@@ -42,14 +41,14 @@ from app.schemas.course import (
     StudentOut,
     StudentSignup,
 )
-from app.services import cache, jobs, parent_codes, rate_limit
+from app.services import cache, jobs, parent_codes, rate_limit, sessions
 from app.services.access import access_end, access_out, aware, can_renew, is_active, renew
 from app.services.auth import (
     DUMMY_HASH,
     create_token,
     hash_password_async,
     password_stamp,
-    read_stamped_token,
+    read_sign_in,
     verify_password_async,
 )
 from app.services.courses import (
@@ -103,26 +102,28 @@ def student_out(student: Student) -> StudentOut:
     return StudentOut(id=student.id, name=student.name, email=student.email)
 
 
-def create_student_token(student: Student) -> str:
-    """A sign-in that ends early if the student's password changes."""
+async def start_session(student: Student) -> str:
+    """A sign-in that ends early if the student signs out or their password changes."""
     lifetime = timedelta(days=get_settings().student_session_days)
     stamp = password_stamp(student.password_hash)
-    return create_token(student.id, STUDENT_TOKEN_TYPE, lifetime, stamp)
+    session_id = await sessions.start(f"student {student.id}", lifetime)
+    return create_token(student.id, STUDENT_TOKEN_TYPE, lifetime, stamp, session_id)
 
 
 async def student_from_token(
     session: AsyncSession, token: str, token_type: str = STUDENT_TOKEN_TYPE
 ) -> Student | None:
     """The active student a token belongs to, or None if the token is invalid, has
-    expired, or was made before the student's latest password change."""
-    stamped = read_stamped_token(token, token_type)
-    if stamped is None:
+    expired, was signed out, or was made before the student's latest password change."""
+    sign_in = read_sign_in(token, token_type)
+    if sign_in is None or not await sessions.is_open(
+        sign_in.session_id, f"student {sign_in.person_id}"
+    ):
         return None
-    student_id, stamp = stamped
-    student = await session.get(Student, student_id)
+    student = await session.get(Student, sign_in.person_id)
     if student is None or not student.is_active:
         return None
-    if not hmac.compare_digest(stamp.encode(), password_stamp(student.password_hash).encode()):
+    if not sign_in.matches(student.password_hash):
         return None
     if student.awaits_parent and token_type != PARENT_CODE_TOKEN_TYPE:
         return None
@@ -186,6 +187,9 @@ async def sign_up(session: AsyncSession, data: StudentSignup) -> Student:
             )
     if parent_email:
         await parent_codes.claim_email(parent_email)
+    # Others can use the database connection while the password is hashed.
+    await session.commit()
+    password_hash = await hash_password_async(data.password)
     if existing is not None:
         # Starting again, for example to correct the parent's email.
         await session.delete(existing)
@@ -193,7 +197,7 @@ async def sign_up(session: AsyncSession, data: StudentSignup) -> Student:
     student = Student(
         name=name,
         email=email,
-        password_hash=await hash_password_async(data.password),
+        password_hash=password_hash,
         parent_email=parent_email,
     )
     session.add(student)
@@ -226,6 +230,8 @@ async def student_awaiting_parent(session: AsyncSession, token: str) -> Student:
 async def sign_in(session: AsyncSession, email: str, password: str) -> Student | None:
     await _delete_unconfirmed(session)
     student = await _student_by_email(session, email)
+    # Others can use the database connection while the password is checked.
+    await session.commit()
     if student is None:
         await verify_password_async(password, DUMMY_HASH)
         return None

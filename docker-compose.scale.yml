@@ -1,0 +1,87 @@
+# Two copies of the API and two workers behind a load balancer, to try out on your own
+# computer how the site runs when it is scaled. Not needed for normal development.
+#
+#   docker compose -f docker-compose.scale.yml up --build --wait
+#   curl -i http://localhost:8080/health/ready      (X-Served-By says which copy answered)
+#   docker compose -f docker-compose.scale.yml down -v
+#
+# More copies: add --scale api=4 --scale worker=3. HTTPS is added by the real hosts
+# (Render and Cloudflare), so there is none here.
+name: hawk-orbit-scale
+
+x-api: &api
+  build: apps/api
+  image: hawk-orbit-api
+  environment: &settings
+    DATABASE_URL: postgresql://hawk:hawk@db:5432/hawk_orbit
+    REDIS_URL: redis://redis:6379/0
+    SECRET_KEY: only-for-trying-this-out-on-your-own-computer
+    TRUSTED_PROXY_HOPS: "1" # the load balancer
+    RUN_MIGRATIONS: "false" # "migrate" does that, once
+    JOBS_IN_API: "false" # "worker" does that
+  volumes:
+    # Every copy needs the same files. In production they are in a bucket (MEDIA_STORAGE=s3).
+    - media:/app/uploads
+    - private:/app/private-uploads
+  stop_grace_period: 30s
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: hawk
+      POSTGRES_PASSWORD: hawk
+      POSTGRES_DB: hawk_orbit
+    healthcheck:
+      test: pg_isready -U hawk -d hawk_orbit
+      interval: 2s
+      retries: 20
+
+  redis:
+    image: redis:8
+    # When memory runs out, what expires soonest goes first: cached pages, not sign-ins.
+    command: redis-server --save "" --maxmemory 64mb --maxmemory-policy volatile-ttl
+    healthcheck:
+      test: redis-cli ping
+      interval: 2s
+      retries: 20
+
+  migrate:
+    <<: *api
+    command: uv run --no-dev alembic upgrade head
+    depends_on:
+      db: { condition: service_healthy }
+
+  api:
+    <<: *api
+    deploy:
+      replicas: 2
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: python3 -c "import urllib.request as u; u.urlopen('http://localhost:8000/health/ready')"
+      interval: 5s
+      retries: 12
+
+  worker:
+    <<: *api
+    command: ./scripts/worker.sh
+    deploy:
+      replicas: 2
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  balancer:
+    image: nginx:1.29
+    volumes:
+      - ./infra/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8080:80"
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  media:
+  private:

@@ -1,0 +1,63 @@
+# The API on Render: https://render.com/docs/blueprint-spec
+# In Render: New > Blueprint, pick this repo, and fill in the values it asks for.
+#
+# As written it costs nothing: one copy, no autoscaling, because the free plan has neither.
+# To run at least two copies that grow with the load, make the changes marked SCALE.
+services:
+  - type: web
+    name: hawk-orbit-api
+    runtime: docker
+    rootDir: apps/api
+    region: singapore # the nearest to India; put the database in the same one
+    plan: free # SCALE: a paid plan. Autoscaling also needs a Pro workspace.
+    # /health never touches the database, so a free Neon database can sleep.
+    healthCheckPath: /health # SCALE: /health/ready, so a copy without a database gets no visitors
+    autoDeployTrigger: "off" # .github/workflows/deploy.yml deploys, after the tests
+    # SCALE: a new version starts next to the old one and gets visitors once it is healthy;
+    # the old one then gets this long to finish what it is doing.
+    # maxShutdownDelaySeconds: 30
+    # preDeployCommand: uv run --no-dev alembic upgrade head   # and RUN_MIGRATIONS "false" below
+    # scaling:
+    #   minInstances: 2
+    #   maxInstances: 5
+    #   targetCPUPercent: 60
+    envVars:
+      - { key: ENVIRONMENT, value: production }
+      - { key: RUN_MIGRATIONS, value: "true" }
+      - { key: JOBS_IN_API, value: "true" } # SCALE: "false", with the worker below
+      - { key: COOKIE_SECURE, value: "true" }
+      - { key: COOKIE_SAMESITE, value: lax }
+      - { key: TRUSTED_PROXY_HOPS, value: "3" }
+      - { key: MEDIA_STORAGE, value: s3 }
+      - { key: MAX_VIDEO_UPLOAD_MB, value: "100" }
+      # Render makes this one up.
+      - { key: SECRET_KEY, generateValue: true }
+      # Render asks for these when the service is created. None belong in this file.
+      - { key: DATABASE_URL, sync: false }
+      - { key: REDIS_URL, sync: false }
+      - { key: API_PROXY_SECRET, sync: false }
+      - { key: CORS_ORIGINS, sync: false }
+      - { key: SITE_URL, sync: false }
+      - { key: S3_ENDPOINT_URL, sync: false }
+      - { key: S3_ACCESS_KEY_ID, sync: false }
+      - { key: S3_SECRET_ACCESS_KEY, sync: false }
+      - { key: S3_BUCKET, sync: false }
+      - { key: S3_PRIVATE_BUCKET, sync: false }
+      - { key: S3_PUBLIC_URL, sync: false }
+      - { key: BREVO_API_KEY, sync: false }
+      - { key: MAIL_FROM, sync: false }
+      - { key: APPLICATIONS_EMAIL, sync: false }
+      - { key: RAZORPAY_KEY_ID, sync: false }
+      - { key: RAZORPAY_KEY_SECRET, sync: false }
+      - { key: RAZORPAY_WEBHOOK_SECRET, sync: false }
+
+  # SCALE: background jobs in processes of their own (paid plans only). Give the worker the
+  # same variables as the API, for example with an environment group.
+  # - type: worker
+  #   name: hawk-orbit-worker
+  #   runtime: docker
+  #   rootDir: apps/api
+  #   region: singapore
+  #   plan: 0.5c-512mb
+  #   dockerCommand: ./scripts/worker.sh
+  #   autoDeployTrigger: "off"
