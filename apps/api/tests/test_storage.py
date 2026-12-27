@@ -122,3 +122,43 @@ def test_uploads_go_to_the_bucket(admin_client, monkeypatch: pytest.MonkeyPatch)
     member_id = response.json()["id"]
     assert admin_client.delete(f"/admin/team/{member_id}").status_code == 204
     assert client.objects == {}
+
+
+def _video_settings(monkeypatch: pytest.MonkeyPatch, delivery: str) -> None:
+    settings = Settings(
+        _env_file=None,
+        media_storage="s3",
+        s3_endpoint_url="https://s3.us-west-004.backblazeb2.com",
+        s3_region="us-west-004",
+        s3_access_key_id="key-id",
+        s3_secret_access_key="key-secret",
+        s3_bucket="hawk-orbit-media",
+        s3_private_bucket="hawk-orbit-videos",
+        s3_public_url="https://site.example.org/storage/media",
+        s3_private_delivery_url=delivery,
+    )
+    monkeypatch.setattr("app.services.private_videos.get_settings", lambda: settings)
+    monkeypatch.setattr("app.services.storage.get_settings", lambda: settings, raising=False)
+
+
+def test_signed_video_links_go_to_the_bucket_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services.private_videos import signed_bucket_url
+
+    _video_settings(monkeypatch, "")
+    url = signed_bucket_url("videos/a.mp4", "video/mp4")
+    assert "backblazeb2.com/" in url and "hawk-orbit-videos" in url and "/videos/a.mp4?" in url
+    assert "X-Amz-Signature=" in url
+    assert "us-west-004" in url
+
+
+def test_signed_video_links_can_go_through_the_website(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.services.private_videos import signed_bucket_url
+
+    _video_settings(monkeypatch, "https://site.example.org/storage/lectures/")
+    url = signed_bucket_url("videos/a.mp4", "video/mp4")
+    # The bucket moves into the path, so the website only swaps the address in front.
+    assert url.startswith(
+        "https://site.example.org/storage/lectures/hawk-orbit-videos/videos/a.mp4?"
+    )
+    assert "X-Amz-Signature=" in url
+    assert "X-Amz-Expires=21600" in url

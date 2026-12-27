@@ -242,6 +242,21 @@ A setup that fits the free and low tiers: the website on **Cloudflare Workers** 
 2. Make it public: connect a custom domain such as `media.hawkorbit.org` (best), or turn on the `r2.dev` public URL.
 3. Create an R2 API token with **Object Read & Write** on that bucket. Note the access key id, the secret and the S3 endpoint (`https://<account id>.r2.cloudflarestorage.com`).
 
+### 1b. Or: Backblaze B2, with private buckets only
+
+B2 needs no card for private buckets and stores the first 10 GB free. Downloads are free up to three times what's stored each month, and always free when they go through Cloudflare. So both buckets stay private, and the website's Worker serves their files (`apps/web/storage-proxy.ts`):
+
+- `/storage/media/<key>`: photos. The Worker signs each request with a read-only key for the media bucket.
+- `/storage/lectures/<bucket>/<key>?X-Amz-…`: lecture videos. The API signs a link for a student whose access is current, pointing at the website, and the Worker passes it to B2 unchanged. Without a valid, unexpired signature B2 refuses it.
+
+1. In B2, create two **private** buckets, for example `hawk-orbit-media` and `hawk-orbit-videos`. Note the S3 endpoint (`https://s3.<region>.backblazeb2.com`) and its region (`us-west-004`, for example).
+2. Create two application keys: one with **Read and Write** on both buckets, for the API, and one **Read Only** on `hawk-orbit-media`, for the website.
+3. On the API: `S3_ENDPOINT_URL` = the endpoint, `S3_REGION` = the region (not `auto`: B2 checks it), the read-and-write key as `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`, `S3_BUCKET` and `S3_PRIVATE_BUCKET` = the bucket names, `S3_PUBLIC_URL=https://<website>/storage/media` and `S3_PRIVATE_DELIVERY_URL=https://<website>/storage/lectures`.
+4. On the Worker, as runtime variables: `STORAGE_ENDPOINT`, `STORAGE_REGION`, `MEDIA_BUCKET`, `LECTURE_BUCKET`, `MEDIA_READ_KEY_ID`, and `MEDIA_READ_KEY_SECRET` as an encrypted secret.
+5. In B2 **Caps & Alerts**, set the daily caps for storage, downloads and transactions to $0, so nothing past the free allowance can be charged.
+
+The R2 setup above needs none of this: leave `S3_PRIVATE_DELIVERY_URL` and the Worker's storage variables empty.
+
 ### 2. API and database: Railway or Render
 
 1. Create a Postgres database, then a service from this repo with **root directory `apps/api`**. It builds from `apps/api/Dockerfile`, which runs `scripts/start.sh`: database migrations, then the API on `$PORT`.
