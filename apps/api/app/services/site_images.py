@@ -1,5 +1,7 @@
 """Images for fixed spots on the website (homepage hero and so on)."""
 
+import asyncio
+
 from fastapi import HTTPException, UploadFile, status
 from PIL import Image
 from sqlalchemy import select
@@ -8,11 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.constants import SITE_IMAGE_FOLDER, SITE_IMAGE_MAX_SIZE, SITE_IMAGE_SLOTS
 from app.models import GalleryPhoto, SiteImage
 from app.schemas.site_image import SiteImageOut, SiteImageSlotOut
+from app.services.file_cleanup import delete_later
 from app.services.media import (
     Crop,
     check_min_size,
     check_rotation,
-    delete_media,
     load_image,
     media_url,
     open_media,
@@ -68,7 +70,9 @@ async def _open_gallery_image(session: AsyncSession, photo_id: int) -> tuple[Ima
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Gallery photo not found."
         )
-    image = open_media(photo.image_path, missing="That gallery photo's file is missing.")
+    image = await asyncio.to_thread(
+        open_media, photo.image_path, "That gallery photo's file is missing."
+    )
     return image, photo.alt_text or photo.caption
 
 
@@ -106,14 +110,16 @@ async def set_image(
             detail="Choose an image for this spot first.",
         )
     if new_image is None and editing:
-        new_image = open_media(current.image_path)
+        new_image = await asyncio.to_thread(open_media, current.image_path)
     if new_image is not None and editing:
-        new_image = rotate_and_crop(new_image, rotate, crop)
+        new_image = await asyncio.to_thread(rotate_and_crop, new_image, rotate, crop)
         check_min_size(new_image)
 
     old_path = None
     if new_image is not None:
-        path, width, height = write_webp(new_image, SITE_IMAGE_FOLDER, SITE_IMAGE_MAX_SIZE)
+        path, width, height = await asyncio.to_thread(
+            write_webp, new_image, SITE_IMAGE_FOLDER, SITE_IMAGE_MAX_SIZE
+        )
         if current is None:
             current = SiteImage(key=key, image_path=path, width=width, height=height)
             session.add(current)
@@ -126,9 +132,9 @@ async def set_image(
     if alt_text is not None:
         current.alt_text = alt_text.strip()
 
+    await delete_later(session, media=[old_path])
     await session.commit()
     await session.refresh(current)
-    delete_media(old_path)
     return _slot_out(key, current)
 
 
@@ -140,5 +146,5 @@ async def clear_image(session: AsyncSession, key: str) -> None:
         return
     path = current.image_path
     await session.delete(current)
+    await delete_later(session, media=[path])
     await session.commit()
-    delete_media(path)

@@ -17,7 +17,7 @@ from app.constants import (
 )
 from app.models import Application
 from app.schemas.application import ApplicationIn, ApplicationOut
-from app.services import rate_limit
+from app.services import jobs, rate_limit
 from app.services.mailer import send_email
 from app.services.rate_limit import Limit
 
@@ -49,6 +49,7 @@ async def check_rate_limit(visitor: str, email: str) -> None:
 
 
 async def create_application(session: AsyncSession, data: ApplicationIn) -> Application:
+    """Save an application, and have it emailed to the team if email is set up."""
     application = Application(
         kind=data.kind,
         name=data.name,
@@ -58,6 +59,9 @@ async def create_application(session: AsyncSession, data: ApplicationIn) -> Appl
         message=data.message,
     )
     session.add(application)
+    if get_settings().email_enabled:
+        await session.flush()
+        await jobs.add(session, "application-email", {"application_id": application.id})
     await session.commit()
     await session.refresh(application)
     return application
@@ -92,22 +96,21 @@ def email_body(application: Application) -> str:
     return "\n".join(lines)
 
 
-async def email_application(session: AsyncSession, application: Application) -> None:
-    """Email an application to the team. If email isn't set up, it stays in the admin panel."""
-    settings = get_settings()
-    if not settings.email_enabled:
-        return
+async def email_application(session: AsyncSession, application_id: int, key: str) -> bool:
+    """Email an application to the team. The caller commits."""
+    application = await session.get(Application, application_id)
+    if application is None or application.emailed:
+        return True
     sent = await asyncio.to_thread(
         send_email,
-        to=settings.applications_email,
+        to=get_settings().applications_email,
         subject=email_subject(application),
         body=email_body(application),
         reply_to=application.email,
+        idempotency_key=key,
     )
-    if sent:
-        application.emailed = True
-        await session.commit()
-        await session.refresh(application)
+    application.emailed = sent
+    return sent
 
 
 async def count_applications(session: AsyncSession, kind: str | None = None) -> tuple[int, int]:

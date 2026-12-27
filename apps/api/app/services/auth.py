@@ -1,5 +1,6 @@
 """Admin passwords, session tokens and sign-in."""
 
+import asyncio
 import hashlib
 import hmac
 from datetime import timedelta
@@ -35,6 +36,15 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, hashed: str) -> bool:
     return password_hash.verify(password, hashed)
+
+
+async def hash_password_async(password: str) -> str:
+    """Hashing is slow on purpose, so web requests do it in a thread."""
+    return await asyncio.to_thread(hash_password, password)
+
+
+async def verify_password_async(password: str, hashed: str) -> bool:
+    return await asyncio.to_thread(verify_password, password, hashed)
 
 
 def password_stamp(hashed: str) -> str:
@@ -128,9 +138,9 @@ async def authenticate(session: AsyncSession, email: str, password: str) -> Admi
     await _claim_attempt(email)
     admin = await get_admin_by_email(session, email)
     if admin is None:
-        verify_password(password, DUMMY_HASH)
+        await verify_password_async(password, DUMMY_HASH)
         return None
-    if not admin.is_active or not verify_password(password, admin.password_hash):
+    if not admin.is_active or not await verify_password_async(password, admin.password_hash):
         return None
     await rate_limit.clear_failures(_failure_key(email))
     return admin

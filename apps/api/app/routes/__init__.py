@@ -9,6 +9,7 @@ from app.routes import (
     gallery,
     health,
     insights,
+    jobs,
     payments,
     site_images,
     students,
@@ -37,3 +38,4 @@ api_router.include_router(payments.router)
 api_router.include_router(payments.learn_router)
 api_router.include_router(payments.admin_router)
 api_router.include_router(videos.router)
+api_router.include_router(jobs.router)

@@ -25,8 +25,7 @@ async def submit_application(
         # A bot filled in the hidden field. Pretend it worked and save nothing.
         return {"ok": True}
     await application_service.check_rate_limit(visitor, str(data.email))
-    application = await application_service.create_application(session, data)
-    await application_service.email_application(session, application)
+    await application_service.create_application(session, data)
     return {"ok": True}
 
 

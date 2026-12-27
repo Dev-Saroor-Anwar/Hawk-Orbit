@@ -1,7 +1,7 @@
 from typing import Annotated
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, BackgroundTasks, Header, Query, Request, status
+from fastapi import APIRouter, Header, Query, Request, status
 from fastapi.responses import RedirectResponse, Response
 
 from app.config import get_settings
@@ -9,13 +9,14 @@ from app.constants import CHECKOUT_LIMIT, EXPORT_LIMIT, PAYMENT_CHECK_LIMIT, TOT
 from app.dependencies import (
     CurrentAdmin,
     CurrentStudent,
+    IdempotencyKey,
     PageLimit,
     PageOffset,
     SessionDep,
     admin_limit,
     student_limit,
 )
-from app.models import Payment
+from app.routes.jobs import job_out
 from app.schemas.course import (
     CheckoutOut,
     LearnCourseOut,
@@ -26,19 +27,13 @@ from app.schemas.course import (
     PaymentSummaryOut,
     RefundRequest,
 )
+from app.schemas.job import JobOut
 from app.services import learning as learning_service
 from app.services import payments as payment_service
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 learn_router = APIRouter(prefix="/learn", tags=["payments"])
 admin_router = APIRouter(prefix="/admin/payments", tags=["admin: payments"])
-
-
-async def _queue_receipts(session, background: BackgroundTasks, payments: list[Payment]) -> None:
-    for payment in payments:
-        background.add_task(
-            payment_service.send_receipt, *await payment_service.receipt_args(session, payment)
-        )
 
 
 # Buyers
@@ -60,12 +55,9 @@ async def confirm_payment(
     body: PaymentConfirmation,
     student: CurrentStudent,
     session: SessionDep,
-    background: BackgroundTasks,
 ) -> LearnCourseOut:
     """Check what Razorpay Checkout returned, enrol the student and email a receipt."""
-    payment, newly_paid = await payment_service.confirm_payment(session, student, slug, body)
-    if newly_paid:
-        await _queue_receipts(session, background, [payment])
+    await payment_service.confirm_payment(session, student, slug, body)
     return await learning_service.learn_course(session, student, slug)
 
 
@@ -74,14 +66,10 @@ async def confirm_payment(
     response_model=PaymentCheckOut,
     dependencies=[student_limit("payment check", PAYMENT_CHECK_LIMIT)],
 )
-async def check_payment(
-    slug: str, student: CurrentStudent, session: SessionDep, background: BackgroundTasks
-) -> PaymentCheckOut:
+async def check_payment(slug: str, student: CurrentStudent, session: SessionDep) -> PaymentCheckOut:
     """Ask Razorpay whether an open order of this student's was paid after all, for
     when the browser closed before reporting back."""
-    result, newly_paid = await payment_service.check_open_orders(session, student, slug)
-    await _queue_receipts(session, background, newly_paid)
-    return result
+    return await payment_service.check_open_orders(session, student, slug)
 
 
 @learn_router.get("/payments", response_model=list[PaymentOut])
@@ -103,16 +91,13 @@ def _safe_next(value: str) -> str:
 async def razorpay_callback(
     request: Request,
     session: SessionDep,
-    background: BackgroundTasks,
     next: Annotated[str, Query(max_length=300)] = "/account",
 ) -> RedirectResponse:
     """Where Razorpay sends buyers who pay from in-app browsers (Instagram, Facebook),
     which can't show Checkout as a pop-up. Records the payment and sends them back to
     the website, with ``?payment=failed`` if it didn't go through."""
     form = {key: str(value) for key, value in (await request.form()).items()}
-    paid, newly_paid = await payment_service.handle_callback(session, form)
-    if newly_paid is not None:
-        await _queue_receipts(session, background, [newly_paid])
+    paid = await payment_service.handle_callback(session, form)
     target = get_settings().site_url.rstrip("/") + _safe_next(next)
     if not paid:
         target += ("&" if "?" in target else "?") + urlencode({"payment": "failed"})
@@ -123,17 +108,12 @@ async def razorpay_callback(
 async def razorpay_webhook(
     request: Request,
     session: SessionDep,
-    background: BackgroundTasks,
     x_razorpay_signature: Annotated[str | None, Header()] = None,
 ) -> None:
     """Razorpay calls this about payments and refunds. In the Razorpay dashboard, under
     Webhooks, add this address with the payment.captured, payment.failed, order.paid
     and refund.processed events, and put its secret in RAZORPAY_WEBHOOK_SECRET."""
-    payment = await payment_service.handle_webhook(
-        session, await request.body(), x_razorpay_signature
-    )
-    if payment is not None:
-        await _queue_receipts(session, background, [payment])
+    await payment_service.handle_webhook(session, await request.body(), x_razorpay_signature)
 
 
 # Admin
@@ -188,6 +168,29 @@ async def export_payments(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="hawk-orbit-payments.csv"'},
     )
+
+
+@admin_router.post(
+    "/export",
+    response_model=JobOut,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[admin_limit("export", EXPORT_LIMIT)],
+)
+async def export_payments_later(
+    session: SessionDep,
+    admin: CurrentAdmin,
+    status_filter: Annotated[str | None, Query(alias="status")] = None,
+    course_id: int | None = None,
+    q: Annotated[str | None, Query(max_length=120)] = None,
+    idempotency_key: IdempotencyKey = None,
+) -> JobOut:
+    """Make the same file in the background. Answers at once with a job; when it is done,
+    the file is at /admin/jobs/{id}/file."""
+    filters = {"status_filter": status_filter, "course_id": course_id, "search": q}
+    job = await payment_service.export_later(
+        session, filters, admin_id=admin.id, key=idempotency_key
+    )
+    return job_out(job)
 
 
 @admin_router.post("/{payment_id}/refund", response_model=PaymentOut)

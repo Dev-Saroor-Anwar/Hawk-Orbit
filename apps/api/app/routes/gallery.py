@@ -14,7 +14,8 @@ from app.constants import (
     GALLERY_PAGE_MAX,
     PROGRAMME_MAX_LENGTH,
 )
-from app.dependencies import CurrentAdmin, SessionDep, UploadLimit
+from app.dependencies import CurrentAdmin, IdempotencyKey, SessionDep, UploadLimit
+from app.routes.jobs import job_out
 from app.schemas.gallery import (
     AlbumDetailOut,
     AlbumInput,
@@ -24,6 +25,7 @@ from app.schemas.gallery import (
     PhotoInput,
     PhotoOut,
 )
+from app.schemas.job import JobOut
 from app.services import cache
 from app.services import gallery as gallery_service
 from app.services import gallery_albums as album_service
@@ -194,7 +196,7 @@ async def upload_photo(
     sort_order: IntField = 0,
     album_id: AlbumIdField = None,
 ) -> PhotoOut:
-    """Upload one photo. The admin panel sends several of these in a row for a batch."""
+    """Upload one photo and wait until it is processed."""
     data = PhotoInput(
         category_id,
         caption,
@@ -208,6 +210,49 @@ async def upload_photo(
         album_id,
     )
     return gallery_service.photo_out(await gallery_service.create_photo(session, data, photo))
+
+
+@admin_router.post(
+    "/photos/jobs",
+    response_model=JobOut,
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[UploadLimit],
+)
+async def upload_photo_later(
+    session: SessionDep,
+    admin: CurrentAdmin,
+    photo: UploadFile,
+    category_id: CategoryIdField = None,
+    caption: CaptionField = "",
+    description: DescriptionField = "",
+    alt_text: AltTextField = "",
+    programme: ProgrammeField = "",
+    taken_on: TakenOnField = None,
+    is_featured: BoolField = False,
+    is_published: BoolField = True,
+    sort_order: IntField = 0,
+    album_id: AlbumIdField = None,
+    idempotency_key: IdempotencyKey = None,
+) -> JobOut:
+    """Upload one photo and process it in the background. Answers at once with a job; its
+    progress is at /admin/jobs. The admin panel sends several of these in a row. Sending
+    the same Idempotency-Key again returns the first job instead of adding the photo twice."""
+    data = PhotoInput(
+        category_id,
+        caption,
+        description,
+        alt_text,
+        programme,
+        taken_on,
+        is_featured,
+        is_published,
+        sort_order,
+        album_id,
+    )
+    job = await gallery_service.create_photo_later(
+        session, data, photo, admin_id=admin.id, key=idempotency_key
+    )
+    return job_out(job)
 
 
 @admin_router.put("/photos/{photo_id}", response_model=PhotoOut)

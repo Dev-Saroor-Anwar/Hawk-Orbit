@@ -90,24 +90,35 @@ class S3Storage:
         return f"{self.public_url}/{self._key(relative)}"
 
 
-def _s3_client(settings: Settings):
+@lru_cache(maxsize=1)
+def _s3_client_for(endpoint: str, key_id: str, secret: str, region: str):
     import boto3
     from botocore.config import Config
 
     return boto3.client(
         "s3",
-        endpoint_url=settings.s3_endpoint_url or None,
-        aws_access_key_id=settings.s3_access_key_id,
-        aws_secret_access_key=settings.s3_secret_access_key,
-        region_name=settings.s3_region,
+        endpoint_url=endpoint or None,
+        aws_access_key_id=key_id,
+        aws_secret_access_key=secret,
+        region_name=region,
         config=Config(signature_version="s3v4", retries={"max_attempts": 3}),
+    )
+
+
+def s3_client(settings: Settings):
+    """The bucket client. Making one is slow, so it is kept; threads may share it."""
+    return _s3_client_for(
+        settings.s3_endpoint_url,
+        settings.s3_access_key_id,
+        settings.s3_secret_access_key,
+        settings.s3_region,
     )
 
 
 def build_storage(settings: Settings) -> Storage:
     if settings.media_storage == "s3":
         return S3Storage(
-            _s3_client(settings), settings.s3_bucket, settings.s3_public_url, settings.s3_prefix
+            s3_client(settings), settings.s3_bucket, settings.s3_public_url, settings.s3_prefix
         )
     return LocalStorage(settings.media_dir, settings.media_url_prefix)
 

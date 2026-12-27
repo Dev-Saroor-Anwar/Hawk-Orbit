@@ -331,3 +331,20 @@ export function formatPrice(rupees: number): string {
 export function formatTimestamp(value: string, dateLocale = "en-GB"): string {
   return new Date(value).toLocaleDateString(dateLocale, { day: "numeric", month: "long", year: "numeric" });
 }
+
+/** Work the API does in the background, such as processing a photo. */
+export type Job = {
+  id: string;
+  kind: string;
+  label: string;
+  status: "queued" | "running" | "done" | "failed";
+  attempts: number;
+  max_attempts: number;
+  /** Why the last try failed. A queued job with an error will be tried again. */
+  error: string | null;
+  next_try_at: string | null;
+  has_file: boolean;
+  photo_id: number | null;
+  created_at: string;
+  finished_at: string | null;
+};

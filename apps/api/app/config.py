@@ -63,6 +63,12 @@ class Settings(BaseSettings):
     max_video_upload_mb: int = 1024
     s3_private_bucket: str = ""
 
+    # Whether the API also runs the background jobs (emails, photos, exports). Turn it off
+    # when workers run as processes of their own: python -m app.worker.
+    jobs_in_api: bool = True
+    # How many jobs one process works on at a time.
+    job_workers: int = 2
+
     # For Cloudflare R2: https://<account id>.r2.cloudflarestorage.com
     s3_endpoint_url: str = ""
     s3_access_key_id: str = ""
@@ -141,8 +147,12 @@ class Settings(BaseSettings):
         return self
 
     @property
-    def video_uploads_enabled(self) -> bool:
+    def private_storage_enabled(self) -> bool:
         return self.media_storage == "local" or bool(self.s3_private_bucket)
+
+    @property
+    def video_uploads_enabled(self) -> bool:
+        return self.private_storage_enabled
 
     @property
     def can_send_email(self) -> bool:

@@ -1,5 +1,8 @@
-"""Saving uploaded images. Every image is checked, resized and stored as WebP."""
+"""Saving uploaded images. Every image is checked, resized and stored as WebP.
 
+Reading, resizing and storing take a while, so async code runs them in a thread."""
+
+import asyncio
 import io
 import uuid
 
@@ -22,8 +25,8 @@ def _bad_request(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=detail)
 
 
-async def load_image(upload: UploadFile) -> Image.Image:
-    """Read an upload, check it is a real JPG, PNG or WebP within the size limit, and open it."""
+async def read_upload(upload: UploadFile) -> bytes:
+    """An uploaded photo's bytes, within the size limit."""
     settings = get_settings()
     limit = settings.max_upload_mb * 1024 * 1024
     data = await upload.read(limit + 1)
@@ -31,20 +34,38 @@ async def load_image(upload: UploadFile) -> Image.Image:
         raise _bad_request(f"Photo must be smaller than {settings.max_upload_mb} MB.")
     if not data:
         raise _bad_request("The photo file is empty.")
+    return data
 
+
+def check_image(data: bytes) -> None:
+    """Refuse what isn't a JPG, PNG or WebP image, by its first bytes. This is quick; only
+    ``read_image`` finds a damaged file."""
     try:
-        image = Image.open(io.BytesIO(data))
-        image_format = image.format
-        image.load()
-    except (UnidentifiedImageError, OSError):
+        with Image.open(io.BytesIO(data)) as image:
+            image_format = image.format
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise _bad_request("Upload a JPG, PNG or WebP image.") from None
     if image_format not in ALLOWED_IMAGE_FORMATS:
         raise _bad_request("Upload a JPG, PNG or WebP image.")
+
+
+def read_image(data: bytes) -> Image.Image:
+    check_image(data)
+    try:
+        image = Image.open(io.BytesIO(data))
+        image.load()
+    except (UnidentifiedImageError, OSError):
+        raise _bad_request("Upload a JPG, PNG or WebP image.") from None
 
     image = ImageOps.exif_transpose(image)
     if image.mode not in ("RGB", "RGBA"):
         image = image.convert("RGB")
     return image
+
+
+async def load_image(upload: UploadFile) -> Image.Image:
+    """Read an upload, check it is a real JPG, PNG or WebP within the size limit, and open it."""
+    return await asyncio.to_thread(read_image, await read_upload(upload))
 
 
 def open_media(relative: str, missing: str = "Image file not found.") -> Image.Image:
@@ -140,7 +161,7 @@ async def save_image(
     Returns the path relative to the media root, e.g. ``team/3f2c….webp``.
     """
     image = await load_image(upload)
-    path, _, _ = write_webp(image, folder, max_size)
+    path, _, _ = await asyncio.to_thread(write_webp, image, folder, max_size)
     return path
 
 

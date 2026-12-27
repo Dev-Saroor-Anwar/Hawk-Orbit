@@ -4,6 +4,7 @@ from app.models.admin_user import AdminUser
 from app.models.application import Application
 from app.models.course import Course, CourseCategory, Lesson
 from app.models.gallery import GalleryAlbum, GalleryCategory, GalleryPhoto
+from app.models.job import Job
 from app.models.page_view import PageView
 from app.models.site_image import SiteImage
 from app.models.student import Certificate, Enrollment, LessonProgress, Payment, Student
@@ -19,6 +20,7 @@ __all__ = [
     "GalleryAlbum",
     "GalleryCategory",
     "GalleryPhoto",
+    "Job",
     "Lesson",
     "LessonProgress",
     "PageView",

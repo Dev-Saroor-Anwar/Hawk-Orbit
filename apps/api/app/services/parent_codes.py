@@ -4,10 +4,9 @@ The account exists from the start but can't be used until the code is entered. E
 works for an hour and allows a few tries, so it can't be guessed.
 """
 
+import asyncio
 import hashlib
 import hmac
-import logging
-import secrets
 from datetime import timedelta
 
 from fastapi import HTTPException, status
@@ -23,11 +22,9 @@ from app.constants import (
 )
 from app.database import utcnow
 from app.models import Student
-from app.services import rate_limit
+from app.services import jobs, rate_limit
 from app.services.mailer import send_email
 from app.services.rate_limit import Limit
-
-logger = logging.getLogger(__name__)
 
 EMAILS = {
     "en": (
@@ -143,14 +140,33 @@ async def claim_email(parent_email: str) -> None:
     )
 
 
-async def new_code(session: AsyncSession, student: Student, language: str) -> dict[str, str]:
-    """Replace the student's code, and return the email that carries it to the parent."""
-    code = "".join(secrets.choice("0123456789") for _ in range(PARENT_CODE_LENGTH))
-    student.parent_code_hash = _hash(student.id, code)
-    student.parent_code_expires_at = utcnow() + timedelta(minutes=PARENT_CODE_MINUTES)
-    student.parent_code_tries = 0
+async def request_code(session: AsyncSession, student: Student, language: str) -> None:
+    """Have a new code emailed to the parent. It replaces the one sent before."""
+    await jobs.add(session, "parent-code-email", {"student_id": student.id, "language": language})
     await session.commit()
-    subject, body = EMAILS[language]
+
+
+def _code(student_id: int, seed: str) -> str:
+    """The code for one email. Worked out rather than stored, so if the email has to be
+    sent again it carries the same code, and the code is never in the database."""
+    key = get_settings().secret_key.encode()
+    digest = hmac.new(key, f"parent-code-from:{student_id}:{seed}".encode(), hashlib.sha256)
+    number = int.from_bytes(digest.digest()) % 10**PARENT_CODE_LENGTH
+    return f"{number:0{PARENT_CODE_LENGTH}d}"
+
+
+async def email_code(session: AsyncSession, payload: dict, key: str) -> bool:
+    student = await session.get(Student, payload["student_id"])
+    if student is None or not student.awaits_parent:
+        return True  # signed up again, or already confirmed
+    code = _code(student.id, key)
+    if student.parent_code_hash != (hashed := _hash(student.id, code)):
+        student.parent_code_hash = hashed
+        student.parent_code_tries = 0
+    student.parent_code_expires_at = utcnow() + timedelta(minutes=PARENT_CODE_MINUTES)
+    # The code must work as soon as the email arrives.
+    await session.commit()
+    subject, body = EMAILS[payload["language"]]
     fields = {
         "code": code,
         "name": " ".join(student.name.split()),
@@ -158,16 +174,14 @@ async def new_code(session: AsyncSession, student: Student, language: str) -> di
         "minutes": PARENT_CODE_MINUTES,
         "site": get_settings().site_url.rstrip("/"),
     }
-    return {
-        "to": student.parent_email or "",
-        "subject": subject.format(**fields),
-        "body": body.format(**fields),
-    }
-
-
-def send_code(message: dict[str, str]) -> None:
-    if not send_email(**message, reply_to=get_settings().applications_email or None):
-        logger.error("A parent's code could not be sent.")
+    return await asyncio.to_thread(
+        send_email,
+        to=student.parent_email or "",
+        subject=subject.format(**fields),
+        body=body.format(**fields),
+        reply_to=get_settings().applications_email or None,
+        idempotency_key=key,
+    )
 
 
 async def confirm(session: AsyncSession, student: Student, code: str) -> None:

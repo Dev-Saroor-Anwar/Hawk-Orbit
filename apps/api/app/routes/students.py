@@ -1,9 +1,8 @@
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Response, status
+from fastapi import APIRouter, HTTPException, Response, status
 
 from app.config import get_settings
 from app.constants import STUDENT_CACHE_SECONDS
 from app.dependencies import CurrentStudent, SessionDep, VisitorAddress
-from app.models import Student
 from app.schemas.course import (
     CertificateOut,
     EnrollmentStatusOut,
@@ -38,13 +37,6 @@ def _set_cookie(response: Response, token: str) -> None:
     )
 
 
-async def _email_parent(
-    session: SessionDep, background: BackgroundTasks, student: Student, language: str
-) -> None:
-    message = await parent_codes.new_code(session, student, language)
-    background.add_task(parent_codes.send_code, message)
-
-
 @router.post(
     "/signup",
     response_model=StudentOut | ParentCodeNeeded,
@@ -55,14 +47,13 @@ async def sign_up(
     visitor: VisitorAddress,
     response: Response,
     session: SessionDep,
-    background: BackgroundTasks,
 ) -> StudentOut | ParentCodeNeeded:
     """Create an account and sign in. For a student under 18, a code goes to the parent's
     email first, and the student is signed in once they enter it."""
     await learning_service.check_rate_limit(visitor)
     student = await learning_service.sign_up(session, body)
     if student.awaits_parent:
-        await _email_parent(session, background, student, body.language)
+        await parent_codes.request_code(session, student, body.language)
         return learning_service.parent_code_needed(student)
     _set_cookie(response, learning_service.create_student_token(student))
     return learning_service.student_out(student)
@@ -99,26 +90,23 @@ async def resend_parent_code(
     body: ParentCodeResend,
     visitor: VisitorAddress,
     session: SessionDep,
-    background: BackgroundTasks,
 ) -> None:
     """Email the parent a new code. The one sent before stops working."""
     await learning_service.check_rate_limit(visitor)
     student = await learning_service.student_awaiting_parent(session, body.token)
     parent_codes.require_email()
     await parent_codes.claim_email(student.parent_email or "")
-    await _email_parent(session, background, student, body.language)
+    await parent_codes.request_code(session, student, body.language)
 
 
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
 async def forgot_password(
-    body: ForgotPassword, visitor: VisitorAddress, session: SessionDep, background: BackgroundTasks
+    body: ForgotPassword, visitor: VisitorAddress, session: SessionDep
 ) -> None:
     """Email a link for choosing a new password. The answer is the same whether or not
     the address has an account."""
     await learning_service.check_reset_limit(visitor)
-    message = await learning_service.reset_email(session, str(body.email), body.language)
-    if message is not None:
-        background.add_task(learning_service.send_reset_email, message)
+    await learning_service.request_reset(session, str(body.email), body.language)
 
 
 @router.post("/reset-password", response_model=StudentOut)

@@ -15,21 +15,33 @@ BREVO_SEND_URL = "https://api.brevo.com/v3/smtp/email"
 MAIL_TIMEOUT_SECONDS = 20
 
 
-def send_email(*, to: str, subject: str, body: str, reply_to: str | None = None) -> bool:
-    """Send one email. Returns False, and logs why, if it could not be sent.
+def send_email(
+    *,
+    to: str,
+    subject: str,
+    body: str,
+    reply_to: str | None = None,
+    idempotency_key: str | None = None,
+) -> bool:
+    """Send one email. Returns False, and logs why, if it could not be sent. With an
+    ``idempotency_key`` (a UUID), Brevo sends it once even if we have to ask again.
 
     Brevo is used when BREVO_API_KEY is set. Otherwise SMTP is used when SMTP_HOST is set.
     """
     settings = get_settings()
     if settings.brevo_api_key:
-        return _send_with_brevo(to=to, subject=subject, body=body, reply_to=reply_to)
+        return _send_with_brevo(
+            to=to, subject=subject, body=body, reply_to=reply_to, idempotency_key=idempotency_key
+        )
     if settings.smtp_host:
         return _send_with_smtp(to=to, subject=subject, body=body, reply_to=reply_to)
     logger.info("No email service is set up, so the email %r was not sent.", subject)
     return False
 
 
-def _send_with_brevo(*, to: str, subject: str, body: str, reply_to: str | None) -> bool:
+def _send_with_brevo(
+    *, to: str, subject: str, body: str, reply_to: str | None, idempotency_key: str | None
+) -> bool:
     settings = get_settings()
     payload: dict = {
         "sender": {"name": settings.mail_from_name, "email": settings.sender_email},
@@ -39,6 +51,8 @@ def _send_with_brevo(*, to: str, subject: str, body: str, reply_to: str | None) 
     }
     if reply_to:
         payload["replyTo"] = {"email": reply_to}
+    if idempotency_key:
+        payload["headers"] = {"idempotencyKey": idempotency_key}
     try:
         response = httpx.post(
             BREVO_SEND_URL,
@@ -49,6 +63,8 @@ def _send_with_brevo(*, to: str, subject: str, body: str, reply_to: str | None) 
     except httpx.HTTPError:
         logger.exception("Could not reach Brevo to send the email %r.", subject)
         return False
+    if response.status_code == 400 and '"duplicate_parameter"' in response.text:
+        return True  # An earlier try did arrive, though its answer didn't reach us.
     if response.is_error:
         logger.error(
             "Brevo refused the email %r (%s): %s", subject, response.status_code, response.text

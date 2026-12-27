@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.database import utcnow
-from app.models import Course, Enrollment, Payment, Student
+from app.models import Course, Enrollment, Job, Payment, Student
 from app.schemas.course import (
     CheckoutOut,
     PaymentCheckOut,
@@ -41,7 +41,7 @@ from app.schemas.course import (
     PaymentSettingsOut,
     PaymentSummaryOut,
 )
-from app.services import cache, razorpay
+from app.services import cache, jobs, private_files, razorpay
 from app.services.access import access_end, aware, can_renew, is_active, renew, undo_renewal
 from app.services.courses import get_course_by_slug, get_published_course_by_slug
 from app.services.mailer import send_email
@@ -126,7 +126,8 @@ async def start_checkout(session: AsyncSession, student: Student, slug: str) -> 
     payment = await _open_payment(session, student, course, amount, kind)
     if payment is None:
         try:
-            order_id = razorpay.create_order(
+            order_id = await asyncio.to_thread(
+                razorpay.create_order,
                 amount,
                 receipt=f"hawk-orbit-{kind[0]}{course.id}-s{student.id}",
                 notes={"site": "hawk-orbit", "course": course.title[:200], "kind": kind},
@@ -217,6 +218,9 @@ async def _mark_paid(session: AsyncSession, payment: Payment, payment_id: str, m
     await session.refresh(payment)
     if newly_paid:
         await _enroll(session, payment)
+        # Saved together with the payment, so a receipt is never forgotten or sent twice.
+        payload = {"payment_id": payment.id}
+        await jobs.add(session, "receipt-email", payload, key=f"receipt {payment.id}")
     await _commit(session)
     await cache.forget_student(student_id)
     return newly_paid
@@ -234,7 +238,9 @@ async def _apply(session: AsyncSession, payment: Payment, entity: dict[str, Any]
         return False
     if state == "authorized":
         try:
-            entity = razorpay.capture_payment(entity["id"], payment.amount_paise)
+            entity = await asyncio.to_thread(
+                razorpay.capture_payment, entity["id"], payment.amount_paise
+            )
             state = entity.get("status")
         except razorpay.RazorpayError:
             return False
@@ -254,22 +260,20 @@ async def _payment_for_order(session: AsyncSession, order_id: str) -> Payment | 
 
 async def confirm_payment(
     session: AsyncSession, student: Student, slug: str, data: PaymentConfirmation
-) -> tuple[Payment, bool]:
-    """Check what Razorpay Checkout handed back, then record the payment. Returns the
-    payment and whether this call is the one that made it paid."""
+) -> None:
+    """Check what Razorpay Checkout handed back, then record the payment."""
     _require_enabled()
     # The course may have been hidden while the student was paying.
     course = await get_course_by_slug(session, slug)
     payment = await _payment_for_order(session, data.razorpay_order_id)
     if payment is None or payment.student_id != student.id or payment.course_id != course.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Payment not found.")
-    newly_paid = await verify_and_record(session, payment, data)
+    await verify_and_record(session, payment, data)
     if payment.status != "paid":
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             "Your payment is still being confirmed. Refresh this page in a minute.",
         )
-    return payment, newly_paid
 
 
 async def verify_and_record(
@@ -286,7 +290,7 @@ async def verify_and_record(
             "we'll sort it out.",
         )
     try:
-        entity = razorpay.fetch_payment(data.razorpay_payment_id)
+        entity = await asyncio.to_thread(razorpay.fetch_payment, data.razorpay_payment_id)
     except razorpay.RazorpayError:
         return await _mark_paid(session, payment, data.razorpay_payment_id, None)
     return await _apply(session, payment, entity)
@@ -328,7 +332,7 @@ async def check_open_orders(
             .order_by(Payment.created_at.desc(), Payment.id.desc())
         )
     )
-    newly_paid = []
+    newly_paid = False
     if get_settings().payments_enabled:
         unpaid = [payment for payment in payments if payment.status in ("created", "failed")]
         for payment, attempts in zip(unpaid, await _order_attempts(unpaid), strict=True):
@@ -336,31 +340,29 @@ async def check_open_orders(
             attempts.sort(key=lambda a: a.get("status") not in ("captured", "authorized"))
             for attempt in attempts:
                 if await _apply(session, payment, attempt):
-                    newly_paid.append(payment)
+                    newly_paid = True
                     break
     if newly_paid:
-        return PaymentCheckOut(enrolled=True, status="paid"), newly_paid
+        return PaymentCheckOut(enrolled=True, status="paid")
     # Nothing new, so say where the student's latest order stands. It may be paid already:
     # the webhook can get there before this check does.
     latest = payments[0] if payments else None
     if latest is not None and latest.status == "paid" and active:
-        return PaymentCheckOut(enrolled=True, status="paid"), []
+        return PaymentCheckOut(enrolled=True, status="paid")
     recent = utcnow() - timedelta(days=OPEN_ORDER_DAYS)
     if latest is None or aware(latest.created_at) < recent:
-        return PaymentCheckOut(enrolled=active, status="none"), []
+        return PaymentCheckOut(enrolled=active, status="none")
     if latest.status == "failed":
         reason = latest.failure_reason
-        return PaymentCheckOut(enrolled=active, status="failed", failure_reason=reason), []
+        return PaymentCheckOut(enrolled=active, status="failed", failure_reason=reason)
     if latest.status == "created":
-        return PaymentCheckOut(enrolled=active, status="pending"), []
-    return PaymentCheckOut(enrolled=active, status="none"), []
+        return PaymentCheckOut(enrolled=active, status="pending")
+    return PaymentCheckOut(enrolled=active, status="none")
 
 
-async def handle_callback(
-    session: AsyncSession, form: dict[str, str]
-) -> tuple[bool, Payment | None]:
+async def handle_callback(session: AsyncSession, form: dict[str, str]) -> bool:
     """Record a payment from Razorpay's redirect, used by in-app browsers. Returns
-    whether the payment is paid, and the payment if this call made it paid."""
+    whether the payment is paid."""
     _require_enabled()
     order_id = form.get("razorpay_order_id", "")
     payment = await _payment_for_order(session, order_id) if order_id else None
@@ -377,24 +379,22 @@ async def handle_callback(
                 :FAILURE_REASON_MAX_LENGTH
             ] or None
             await _commit(session)
-        return False, None
+        return False
     data = PaymentConfirmation(
         razorpay_order_id=order_id,
         razorpay_payment_id=form.get("razorpay_payment_id", ""),
         razorpay_signature=form.get("razorpay_signature", ""),
     )
     try:
-        newly_paid = await verify_and_record(session, payment, data)
+        await verify_and_record(session, payment, data)
     except HTTPException:
-        return False, None
-    return payment.status == "paid", payment if newly_paid else None
+        return False
+    return payment.status == "paid"
 
 
-async def handle_webhook(
-    session: AsyncSession, body: bytes, signature: str | None
-) -> Payment | None:
+async def handle_webhook(session: AsyncSession, body: bytes, signature: str | None) -> None:
     """Razorpay's webhook. Handles payment.captured, payment.authorized, payment.failed,
-    order.paid and refund.processed. Returns a payment that just became paid."""
+    order.paid and refund.processed."""
     secret = get_settings().razorpay_webhook_secret
     if not secret:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Webhook not set up.")
@@ -405,7 +405,7 @@ async def handle_webhook(
         name = event["event"]
         payload = event["payload"]
     except (ValueError, KeyError, TypeError):
-        return None
+        return
 
     if name.startswith("refund."):
         refund = (payload.get("refund") or {}).get("entity") or {}
@@ -418,77 +418,60 @@ async def handle_webhook(
                 payment.razorpay_refund_id = refund.get("id")
                 payment.refunded_at = utcnow()
                 await _commit(session)
-        return None
+        return
 
     if name not in ("payment.captured", "payment.authorized", "payment.failed", "order.paid"):
-        return None
+        return
     entity = (payload.get("payment") or {}).get("entity") or {}
     payment = await _payment_for_order(session, entity.get("order_id") or "")
-    if payment is None:
-        return None
-    return payment if await _apply(session, payment, entity) else None
+    if payment is not None:
+        await _apply(session, payment, entity)
 
 
 # Receipts
 
 
-def send_receipt(
-    payment_id: int,
-    to: str,
-    name: str,
-    course: str,
-    amount: int,
-    paid_at,
-    expires_at=None,
-    renewal: bool = False,
-) -> None:
-    """Email the buyer a receipt. Runs after the response, so a slow mail server never
-    holds up the buyer."""
-    site = get_settings().site_url.rstrip("/")
-    number = f"HO-R-{payment_id:06d}"
-    thanks = (
-        f"Thank you for renewing {course}. Your payment was received and your access is back on."
-        if renewal
-        else f"Thank you for buying {course} from Hawk Orbit. Your payment was received "
-        f"and you can start learning straight away."
-    )
-    until = f"Access until: {expires_at:%d %B %Y}\n" if expires_at else ""
-    body = (
-        f"Hello {name},\n\n"
-        f"{thanks}\n\n"
-        f"Receipt: {number}\n"
-        f"Course: {course}\n"
-        f"Amount paid: Rs. {amount / 100:,.2f}\n"
-        f"Date: {paid_at:%d %B %Y}\n"
-        f"{until}\n"
-        f"Your courses: {site}/account\n"
-        f"Your receipt: {site}/account/receipts/{payment_id}\n\n"
-        f"If anything looks wrong, reply to this email.\n\nHawk Orbit"
-    )
-    settings = get_settings()
-    reply_to = settings.applications_email or None
-    if not send_email(
-        to=to, subject=f"Your Hawk Orbit receipt {number}", body=body, reply_to=reply_to
-    ):
-        logger.info("The receipt for payment %s was not emailed.", payment_id)
-
-
-async def receipt_args(session: AsyncSession, payment: Payment) -> tuple:
-    student = await session.get(Student, payment.student_id)
+async def email_receipt(session: AsyncSession, payment_id: int, key: str) -> bool:
+    """Email the buyer a receipt."""
+    payment = await session.get(Payment, payment_id)
+    student = await session.get(Student, payment.student_id) if payment is not None else None
+    if payment is None or student is None:
+        return True
     enrollment = (
         await _enrollment(session, payment.student_id, payment.course_id)
         if payment.course_id is not None
         else None
     )
-    return (
-        payment.id,
-        student.email if student else "",
-        student.name if student else "",
-        payment.course_title,
-        payment.amount_paise,
-        payment.paid_at or utcnow(),
-        enrollment.expires_at if enrollment else None,
-        payment.kind == "renewal",
+    site = get_settings().site_url.rstrip("/")
+    number = receipt_number(payment)
+    course = payment.course_title
+    thanks = (
+        f"Thank you for renewing {course}. Your payment was received and your access is back on."
+        if payment.kind == "renewal"
+        else f"Thank you for buying {course} from Hawk Orbit. Your payment was received "
+        f"and you can start learning straight away."
+    )
+    expires_at = enrollment.expires_at if enrollment else None
+    until = f"Access until: {expires_at:%d %B %Y}\n" if expires_at else ""
+    body = (
+        f"Hello {student.name},\n\n"
+        f"{thanks}\n\n"
+        f"Receipt: {number}\n"
+        f"Course: {course}\n"
+        f"Amount paid: Rs. {payment.amount_paise / 100:,.2f}\n"
+        f"Date: {payment.paid_at or utcnow():%d %B %Y}\n"
+        f"{until}\n"
+        f"Your courses: {site}/account\n"
+        f"Your receipt: {site}/account/receipts/{payment.id}\n\n"
+        f"If anything looks wrong, reply to this email.\n\nHawk Orbit"
+    )
+    return await asyncio.to_thread(
+        send_email,
+        to=student.email,
+        subject=f"Your Hawk Orbit receipt {number}",
+        body=body,
+        reply_to=get_settings().applications_email or None,
+        idempotency_key=key,
     )
 
 
@@ -607,6 +590,22 @@ async def payments_csv(session: AsyncSession, **filters) -> str:
     return buffer.getvalue()
 
 
+async def export_later(
+    session: AsyncSession, filters: dict[str, Any], *, admin_id: int, key: str | None
+) -> Job:
+    """Make the CSV file in a background job."""
+    private_files.require()
+    job_id, _ = await jobs.add(
+        session,
+        "payments-export",
+        filters,
+        key=f"export {admin_id} {key}" if key else None,
+        admin_id=admin_id,
+    )
+    await session.commit()
+    return await jobs.get_job(session, job_id)
+
+
 async def payment_summary(session: AsyncSession) -> PaymentSummaryOut:
     rows = dict(
         (state, (count, total))
@@ -675,7 +674,9 @@ async def refund(session: AsyncSession, payment_id: int, remove_access: bool) ->
     if payment.status != "paid" or not payment.razorpay_payment_id:
         raise HTTPException(status.HTTP_409_CONFLICT, "Only paid payments can be refunded.")
     try:
-        result = razorpay.refund_payment(payment.razorpay_payment_id, payment.amount_paise)
+        result = await asyncio.to_thread(
+            razorpay.refund_payment, payment.razorpay_payment_id, payment.amount_paise
+        )
     except razorpay.RazorpayError as error:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, f"Razorpay didn't make the refund: {error}"

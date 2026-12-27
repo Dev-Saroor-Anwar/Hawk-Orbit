@@ -7,7 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.constants import TEAM_PHOTO_FOLDER, TEAM_PHOTO_MAX_SIZE
 from app.models import TeamMember
 from app.schemas.team import TeamMemberInput, TeamMemberOut
-from app.services.media import delete_media, media_url, save_image
+from app.services.file_cleanup import delete_later
+from app.services.media import media_url, save_image
 
 ORDERING = (TeamMember.sort_order, TeamMember.id)
 
@@ -101,9 +102,9 @@ async def update_member(
         old_photo = member.photo_path
         member.photo_path = None
 
+    await delete_later(session, media=[old_photo])
     await session.commit()
     await session.refresh(member)
-    delete_media(old_photo)
     return member
 
 
@@ -111,5 +112,5 @@ async def delete_member(session: AsyncSession, member_id: int) -> None:
     member = await get_member_or_404(session, member_id)
     photo = member.photo_path
     await session.delete(member)
+    await delete_later(session, media=[photo])
     await session.commit()
-    delete_media(photo)
