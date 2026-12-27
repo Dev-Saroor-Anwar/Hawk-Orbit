@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { adminApi, PAGE_SIZE, type Page } from "@/lib/admin-api";
 import type { Application } from "@/lib/api";
 
+import { ApplicationsSkeleton, LoadError } from "./loading";
 import { DangerButton, Pager, SecondaryButton } from "./ui";
 
 const filters = [
@@ -134,15 +135,10 @@ export function ApplicationList() {
       </div>
 
       {error ? (
-        <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}
-          <SecondaryButton type="button" onClick={() => choose(kind)}>
-            Try again
-          </SecondaryButton>
-        </div>
+        <LoadError message={error} onRetry={() => choose(kind)} className="mt-4" />
       ) : null}
 
-      {items === null && !error ? <p className="mt-8 text-ink-muted">Loading applications…</p> : null}
+      {items === null && !error ? <ApplicationsSkeleton label="Loading applications…" className="mt-4" /> : null}
 
       {items?.length === 0 ? (
         <div className="mt-6 rounded-2xl border border-dashed border-navy-900/20 bg-white p-10 text-center">

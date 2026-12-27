@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { buttonClasses, ButtonArrow } from "@/components/button-link";
+import { Outage } from "@/components/outage";
+import { PlayerSkeleton } from "@/components/page-skeletons";
 import { fill } from "@/content";
 import { localizePath, type Locale } from "@/i18n/config";
 import { ApiError } from "@/lib/admin-api";
@@ -28,6 +30,7 @@ function CheckIcon({ className = "size-4" }: { className?: string }) {
 export function CoursePlayer({ slug, locale, t }: { slug: string; locale: Locale; t: CourseText }) {
   const [course, setCourse] = useState<LearnCourse | null>(null);
   const [load, setLoad] = useState<Load>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
   const [currentId, setCurrentId] = useState<number | null>(null);
   const [marking, setMarking] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,17 +54,23 @@ export function CoursePlayer({ slug, locale, t }: { slug: string; locale: Locale
         else if (err instanceof ApiError && (err.status === 403 || err.status === 404)) setLoad({ kind: "not-enrolled" });
         else setLoad({ kind: "error" });
       });
-  }, [slug]);
+  }, [slug, attempt]);
 
+  if (load.kind === "loading") return <PlayerSkeleton label={t.learn.loading} />;
+  if (load.kind === "error") {
+    return (
+      <Outage
+        locale={locale}
+        heading="h1"
+        onRetry={() => {
+          setLoad({ kind: "loading" });
+          setAttempt((number) => number + 1);
+        }}
+      />
+    );
+  }
   if (load.kind !== "ready" || !course) {
-    const message =
-      load.kind === "loading"
-        ? t.learn.loading
-        : load.kind === "signed-out"
-          ? t.learn.signInPrompt
-          : load.kind === "not-enrolled"
-            ? t.learn.notEnrolled
-            : t.errors.network;
+    const message = load.kind === "signed-out" ? t.learn.signInPrompt : t.learn.notEnrolled;
     return (
       <div className="mx-auto grid max-w-md justify-items-center gap-5 py-16 text-center">
         <p className="text-lg text-ink-muted">{message}</p>

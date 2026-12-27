@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { adminApi } from "@/lib/admin-api";
 import { mediaUrl, type TeamMember } from "@/lib/api";
 
+import { LoadError, RowsSkeleton } from "./loading";
 import { DangerButton, SecondaryButton } from "./ui";
 
 export function TeamList() {
@@ -67,15 +68,10 @@ export function TeamList() {
       </div>
 
       {error ? (
-        <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}
-          <SecondaryButton type="button" onClick={load}>
-            Try again
-          </SecondaryButton>
-        </div>
+        <LoadError message={error} onRetry={load} className="mt-4" />
       ) : null}
 
-      {members === null && !error ? <p className="mt-8 text-ink-muted">Loading team members…</p> : null}
+      {members === null && !error ? <RowsSkeleton label="Loading team members…" picture className="mt-6" /> : null}
 
       {members?.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-navy-900/20 bg-white p-10 text-center">

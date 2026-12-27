@@ -57,6 +57,7 @@ pnpm dev:web
 | `pnpm lint:web` | Lint the website |
 | `pnpm lint:api` | Lint and format-check the API with Ruff |
 | `pnpm test:api` | Run the API tests with pytest |
+| `pnpm test:web` | Build the website and run its browser tests against a made-up API (once: `pnpm --filter @hawk-orbit/web exec playwright install chromium`) |
 | `pnpm check:web-secrets` | Build the website and check that no server secret reaches the browser |
 | `pnpm db:up` / `pnpm db:down` | Start or stop the local database and Redis |
 | `pnpm db:migrate` | Apply database migrations |

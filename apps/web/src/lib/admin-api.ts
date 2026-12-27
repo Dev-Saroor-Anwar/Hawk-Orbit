@@ -29,6 +29,11 @@ export class ApiError extends Error {
   }
 }
 
+/** True when the server is down or busy, rather than saying no. */
+export function isOutage(error: unknown): boolean {
+  return !(error instanceof ApiError) || error.status === 0 || error.status === 429 || error.status >= 500;
+}
+
 async function send(path: string, init: RequestInit = {}): Promise<Response> {
   let response: Response;
   try {

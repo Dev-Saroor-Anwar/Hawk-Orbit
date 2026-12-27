@@ -4,6 +4,7 @@ import { ButtonLink } from "@/components/button-link";
 import { Container } from "@/components/container";
 import { CourseBrowser } from "@/components/courses/course-browser";
 import { CourseSteps } from "@/components/courses/course-steps";
+import { Outage } from "@/components/outage";
 import { PageIntro } from "@/components/page-intro";
 import { contentFor } from "@/content";
 import { localizePath } from "@/i18n/config";
@@ -36,7 +37,9 @@ export default async function CoursesPage() {
       />
       <section>
         <Container className="pt-6 pb-16 sm:pt-8 sm:pb-20">
-          {courses.length > 0 ? (
+          {courses === null ? (
+            <Outage locale={locale} />
+          ) : courses.length > 0 ? (
             <CourseBrowser courses={courses} categories={categories} locale={locale} t={t} />
           ) : (
             <div className="rounded-2xl border border-dashed border-navy-900/20 p-12 text-center">

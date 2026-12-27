@@ -8,6 +8,7 @@ import { adminApi } from "@/lib/admin-api";
 import { mediaUrl, photoAlt, type GalleryPhoto } from "@/lib/api";
 
 import { AlbumSelect } from "../albums/album-select";
+import { FormSkeleton, LoadError } from "../loading";
 import { DangerButton, Field, inputClass, PrimaryButton, SecondaryButton } from "../ui";
 import { CategorySelect } from "./category-select";
 import { ImageEditor } from "../image-editor";
@@ -15,9 +16,10 @@ import { useCategories } from "./use-categories";
 
 export function EditPhoto({ id }: { id: number }) {
   const router = useRouter();
-  const { categories } = useCategories();
+  const { categories, error: categoriesError, reload: reloadCategories } = useCategories();
   const [photo, setPhoto] = useState<GalleryPhoto | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -30,7 +32,7 @@ export function EditPhoto({ id }: { id: number }) {
       .getPhoto(id)
       .then(setPhoto)
       .catch((err) => setLoadError(err instanceof Error ? err.message : "Could not load this photo."));
-  }, [id]);
+  }, [id, attempt]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,8 +63,20 @@ export function EditPhoto({ id }: { id: number }) {
     }
   }
 
-  if (loadError) return <p role="alert" className="mx-auto max-w-5xl rounded-lg bg-red-50 px-4 py-3 text-red-800">{loadError}</p>;
-  if (!photo || !categories) return <p className="mx-auto max-w-5xl text-ink-muted">Loading…</p>;
+  if (loadError || (categoriesError && !categories)) {
+    return (
+      <LoadError
+        className="mx-auto max-w-5xl"
+        message={loadError ?? categoriesError ?? ""}
+        onRetry={() => {
+          setLoadError(null);
+          setAttempt((number) => number + 1);
+          reloadCategories();
+        }}
+      />
+    );
+  }
+  if (!photo || !categories) return <FormSkeleton label="Loading photo…" width="max-w-5xl" layout="photo" />;
 
   return (
     <form onSubmit={onSubmit} className="mx-auto grid max-w-5xl gap-8">

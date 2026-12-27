@@ -1,18 +1,11 @@
 import { Suspense } from "react";
 
 import { AdminShell } from "@/components/admin/admin-shell";
-
-function Loading() {
-  return (
-    <main className="flex flex-1 items-center justify-center p-8" aria-busy="true">
-      <p className="text-ink-muted">Loading…</p>
-    </main>
-  );
-}
+import { ShellSkeleton } from "@/components/admin/loading";
 
 export default function AdminPanelLayout({ children }: LayoutProps<"/admin">) {
   return (
-    <Suspense fallback={<Loading />}>
+    <Suspense fallback={<ShellSkeleton />}>
       <AdminShell>{children}</AdminShell>
     </Suspense>
   );

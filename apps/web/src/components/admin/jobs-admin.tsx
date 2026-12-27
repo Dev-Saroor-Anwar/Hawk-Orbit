@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { adminApi } from "@/lib/admin-api";
 import { formatTimestamp, type Job } from "@/lib/api";
 
+import { LoadError, RowsSkeleton } from "./loading";
 import { SecondaryButton } from "./ui";
 
 const REFRESH_MS = 5000;
@@ -89,14 +90,9 @@ export function JobsAdmin() {
       </div>
 
       {error ? (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}
-          <SecondaryButton type="button" onClick={() => void load()}>
-            Try again
-          </SecondaryButton>
-        </div>
+        <LoadError message={error} onRetry={() => void load()} />
       ) : null}
-      {jobs === null && !error ? <p className="text-ink-muted">Loading…</p> : null}
+      {jobs === null && !error ? <RowsSkeleton label="Loading jobs…" /> : null}
       {jobs?.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-navy-900/20 bg-white p-10 text-center text-ink-muted">
           {failedOnly ? "No failed jobs. Everything is working." : "No jobs in the last day."}

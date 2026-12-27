@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Container } from "@/components/container";
 import { CertificateActions } from "@/components/courses/certificate-actions";
 import { CertificateSheet } from "@/components/courses/certificate-sheet";
+import { CertificateSkeleton } from "@/components/page-skeletons";
 import { contentFor, fill } from "@/content";
 import { localizePath } from "@/i18n/config";
 import { getLocale } from "@/i18n/server";
@@ -76,7 +77,7 @@ export default async function CertificatePage({ params }: PageProps<"/[lang]/cer
   return (
     <section className="bg-sky-50/60 print:bg-white">
       <Container className="py-12 sm:py-16 print:p-0">
-        <Suspense fallback={<p className="text-ink-muted">{courseText.account.loading}</p>}>
+        <Suspense fallback={<CertificateSkeleton label={courseText.account.loading} />}>
           <CertificateView params={params} />
         </Suspense>
       </Container>

@@ -23,7 +23,6 @@ export const revalidate = 3600;
 
 /** Every public page in each language, plus each published course and gallery album with its image. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-
   const pages: MetadataRoute.Sitemap = contentFor("en").navLinks.flatMap((link) =>
     entries(link.href, {
       changeFrequency: link.href === "/" || link.href === "/gallery" || link.href === "/courses" ? "weekly" : "monthly",
@@ -44,7 +43,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
   });
 
-  const courses: MetadataRoute.Sitemap = (await getCourses()).flatMap((course) => {
+  const courses: MetadataRoute.Sitemap = ((await getCourses()) ?? []).flatMap((course) => {
     const cover = mediaUrl(course.cover_url);
     return entries(`/courses/${course.slug}`, {
       lastModified: course.updated_at,

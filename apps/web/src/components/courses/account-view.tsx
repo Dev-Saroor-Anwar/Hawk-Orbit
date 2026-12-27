@@ -6,9 +6,12 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { buttonClasses } from "@/components/button-link";
 import { Field, inputClass } from "@/components/form-parts";
+import { Outage, RetryNotice } from "@/components/outage";
+import { AccountSkeleton, MyCoursesSkeleton } from "@/components/page-skeletons";
 import { fill } from "@/content";
+import { outageText } from "@/content/outage";
 import { localizePath, type Locale } from "@/i18n/config";
-import { ApiError } from "@/lib/admin-api";
+import { ApiError, isOutage } from "@/lib/admin-api";
 import { formatPrice, formatTimestamp, mediaUrl, type Certificate, type MyCourse, type ParentCodeNeeded, type Payment, type Student } from "@/lib/api";
 import { studentApi } from "@/lib/student-api";
 
@@ -234,6 +237,7 @@ function Dashboard({ student, locale, t, onSignedOut }: { student: Student; loca
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     Promise.all([studentApi.myCourses(), studentApi.myCertificates(), studentApi.myPayments()])
@@ -243,7 +247,12 @@ function Dashboard({ student, locale, t, onSignedOut }: { student: Student; loca
         setPayments(paymentList);
       })
       .catch(() => setError(t.errors.network));
-  }, [t.errors.network]);
+  }, [t.errors.network, attempt]);
+
+  function retry() {
+    setError(null);
+    setAttempt((number) => number + 1);
+  }
 
   async function signOut() {
     await studentApi.signOut().catch(() => undefined);
@@ -262,13 +271,13 @@ function Dashboard({ student, locale, t, onSignedOut }: { student: Student; loca
           </button>
         </div>
       </div>
-      {error ? <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p> : null}
+      {error ? <RetryNotice message={error} label={outageText[locale].retry} onRetry={retry} /> : null}
 
       <section aria-labelledby="my-courses">
         <h2 id="my-courses" className="font-display text-2xl font-extrabold text-navy-900">
           {a.myCourses}
         </h2>
-        {courses === null && !error ? <p className="mt-4 text-ink-muted">{a.loading}</p> : null}
+        {courses === null && !error ? <MyCoursesSkeleton label={a.loading} /> : null}
         {courses?.length === 0 ? (
           <div className="mt-4 rounded-2xl border border-dashed border-navy-900/20 p-8 text-center">
             <p className="text-ink-muted">{a.noCourses}</p>
@@ -401,15 +410,30 @@ export function AccountView({ locale, t }: { locale: Locale; t: CourseText }) {
   const params = useSearchParams();
   const next = safeNext(params.get("next"));
   const [student, setStudent] = useState<Student | null | undefined>(undefined);
+  const [down, setDown] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     studentApi
       .me()
       .then(setStudent)
-      .catch(() => setStudent(null));
-  }, []);
+      // Someone who is signed in must not see the sign-in form just because the server is down.
+      .catch((err) => (isOutage(err) ? setDown(true) : setStudent(null)));
+  }, [attempt]);
 
-  if (student === undefined) return <p className="text-ink-muted">{t.account.loading}</p>;
+  if (down) {
+    return (
+      <Outage
+        locale={locale}
+        heading="h1"
+        onRetry={() => {
+          setDown(false);
+          setAttempt((number) => number + 1);
+        }}
+      />
+    );
+  }
+  if (student === undefined) return <AccountSkeleton label={t.account.loading} />;
   if (student === null) {
     return (
       <AuthForms

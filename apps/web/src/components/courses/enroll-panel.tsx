@@ -5,9 +5,12 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { buttonClasses, ButtonArrow } from "@/components/button-link";
+import { RetryNotice } from "@/components/outage";
+import { Bone, Skeleton } from "@/components/skeleton";
 import { fill } from "@/content";
+import { outageText } from "@/content/outage";
 import { localizePath, type Locale } from "@/i18n/config";
-import { ApiError } from "@/lib/admin-api";
+import { ApiError, isOutage } from "@/lib/admin-api";
 import { formatPrice, formatTimestamp, type Access, type CourseDetail, type Progress } from "@/lib/api";
 import { payWithRazorpay } from "@/lib/razorpay";
 import { studentApi } from "@/lib/student-api";
@@ -16,6 +19,7 @@ import type { CourseText } from "./types";
 
 type State =
   | { kind: "loading" }
+  | { kind: "error" }
   | { kind: "signed-out" }
   | { kind: "not-enrolled" }
   | { kind: "enrolled"; progress: Progress; access: Access };
@@ -24,6 +28,7 @@ type State =
 export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDetail; locale: Locale; t: CourseText; siteName: string }) {
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const learnPath = localizePath(locale, `/courses/${course.slug}/learn`);
@@ -69,13 +74,13 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
         const waiting = !enrolled || !result.access!.active || result.access!.can_renew;
         if (waiting && paid && course.payments_enabled) return checkEarlierPayment().catch(() => false);
       })
-      .catch(() => {
-        if (!cancelled) setState({ kind: "signed-out" });
+      .catch((err) => {
+        if (!cancelled) setState({ kind: isOutage(err) ? "error" : "signed-out" });
       });
     return () => {
       cancelled = true;
     };
-  }, [course.slug, checkEarlierPayment, paid, course.payments_enabled]);
+  }, [course.slug, checkEarlierPayment, paid, course.payments_enabled, attempt]);
 
   /** After a payment the API couldn't confirm yet, check again for about a minute. */
   async function keepChecking() {
@@ -169,7 +174,22 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
 
   let action: React.ReactNode;
   if (state.kind === "loading") {
-    action = <div aria-hidden="true" className="h-11 w-full animate-pulse rounded-full bg-sky-100" />;
+    action = (
+      <Skeleton label={t.account.loading}>
+        <Bone className="h-11 w-full rounded-full" />
+      </Skeleton>
+    );
+  } else if (state.kind === "error") {
+    action = (
+      <RetryNotice
+        message={t.errors.network}
+        label={outageText[locale].retry}
+        onRetry={() => {
+          setState({ kind: "loading" });
+          setAttempt((number) => number + 1);
+        }}
+      />
+    );
   } else if (state.kind === "enrolled" && !state.access.active) {
     action = (
       <>

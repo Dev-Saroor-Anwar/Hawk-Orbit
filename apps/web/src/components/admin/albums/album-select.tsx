@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 
 import { adminApi } from "@/lib/admin-api";
 import type { GalleryAlbum } from "@/lib/api";
+import { Bone, Skeleton } from "@/components/skeleton";
 
+import { LoadError } from "../loading";
 import { inputClass } from "../ui";
 
 /** A select of all albums, named album_id. Empty means no album. */
@@ -19,13 +21,14 @@ export function AlbumSelect({
 }) {
   const [albums, setAlbums] = useState<GalleryAlbum[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     adminApi
       .listAlbums()
       .then(setAlbums)
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load albums."));
-  }, []);
+  }, [attempt]);
 
   // Until the list loads, keep the current album so saving early doesn't clear it.
   const keep = defaultValue ? <input type="hidden" name="album_id" value={defaultValue} /> : null;
@@ -33,14 +36,22 @@ export function AlbumSelect({
     return (
       <>
         {keep}
-        <p className="text-sm text-red-700">{error}</p>
+        <LoadError
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setAttempt((number) => number + 1);
+          }}
+        />
       </>
     );
   if (!albums)
     return (
       <>
         {keep}
-        <p className="text-sm text-ink-muted">Loading…</p>
+        <Skeleton label="Loading albums…">
+          <Bone className="h-[46px] w-full" />
+        </Skeleton>
       </>
     );
 

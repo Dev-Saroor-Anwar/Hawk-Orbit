@@ -7,6 +7,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { adminApi } from "@/lib/admin-api";
 import { mediaUrl, photoAlt, type GalleryAlbumDetail } from "@/lib/api";
 
+import { FormSkeleton, LoadError } from "../loading";
 import { DangerButton, Field, inputClass, PrimaryButton, SecondaryButton } from "../ui";
 import { PhotoMultiPicker } from "./photo-multi-picker";
 
@@ -29,6 +30,7 @@ export function EditAlbum({ id }: { id: number }) {
   const router = useRouter();
   const [album, setAlbum] = useState<GalleryAlbumDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -42,7 +44,7 @@ export function EditAlbum({ id }: { id: number }) {
       .getAlbum(id)
       .then(setAlbum)
       .catch((err) => setLoadError(err instanceof Error ? err.message : "Could not load this album."));
-  }, [id]);
+  }, [id, attempt]);
 
   function done(updated: GalleryAlbumDetail, message: string) {
     setAlbum(updated);
@@ -85,8 +87,19 @@ export function EditAlbum({ id }: { id: number }) {
     }
   }
 
-  if (loadError) return <p role="alert" className="mx-auto max-w-6xl rounded-lg bg-red-50 px-4 py-3 text-red-800">{loadError}</p>;
-  if (!album) return <p className="mx-auto max-w-6xl text-ink-muted">Loading…</p>;
+  if (loadError) {
+    return (
+      <LoadError
+        className="mx-auto max-w-6xl"
+        message={loadError}
+        onRetry={() => {
+          setLoadError(null);
+          setAttempt((number) => number + 1);
+        }}
+      />
+    );
+  }
+  if (!album) return <FormSkeleton label="Loading album…" width="max-w-6xl" layout="album" />;
 
   const coverId = album.cover?.id ?? null;
 
