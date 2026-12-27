@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { EditPhoto } from "@/components/admin/gallery/edit-photo";
+import { FormSkeleton } from "@/components/admin/loading";
 
 export const metadata: Metadata = { title: "Edit photo" };
 
@@ -15,7 +16,7 @@ async function EditFromParams({ params }: { params: Promise<{ id: string }> }) {
 
 export default function EditPhotoPage({ params }: PageProps<"/admin/gallery/[id]">) {
   return (
-    <Suspense fallback={<p className="mx-auto max-w-5xl text-ink-muted">Loading…</p>}>
+    <Suspense fallback={<FormSkeleton label="Loading photo…" width="max-w-5xl" layout="photo" />}>
       <EditFromParams params={params} />
     </Suspense>
   );

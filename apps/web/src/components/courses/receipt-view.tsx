@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { buttonClasses } from "@/components/button-link";
+import { Outage } from "@/components/outage";
+import { ReceiptSkeleton } from "@/components/page-skeletons";
 import { fill } from "@/content";
 import { localizePath, type Locale } from "@/i18n/config";
 import { ApiError } from "@/lib/admin-api";
@@ -19,6 +21,8 @@ export function ReceiptView({ id, locale, t, site }: { id: number; locale: Local
   const [payment, setPayment] = useState<Payment | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [signedOut, setSignedOut] = useState(false);
+  const [down, setDown] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     studentApi
@@ -29,9 +33,22 @@ export function ReceiptView({ id, locale, t, site }: { id: number; locale: Local
           setSignedOut(true);
           setProblem(r.signIn);
         } else if (err instanceof ApiError && err.status === 404) setProblem(r.notFound);
-        else setProblem(t.errors.network);
+        else setDown(true);
       });
-  }, [id, r.signIn, r.notFound, t.errors.network]);
+  }, [id, attempt, r.signIn, r.notFound]);
+
+  if (down) {
+    return (
+      <Outage
+        locale={locale}
+        heading="h1"
+        onRetry={() => {
+          setDown(false);
+          setAttempt((number) => number + 1);
+        }}
+      />
+    );
+  }
 
   if (problem) {
     return (
@@ -46,7 +63,7 @@ export function ReceiptView({ id, locale, t, site }: { id: number; locale: Local
       </div>
     );
   }
-  if (!payment) return <p className="text-ink-muted">{r.loading}</p>;
+  if (!payment) return <ReceiptSkeleton label={r.loading} />;
 
   const method = payment.method ? (r.methods as Record<string, string>)[payment.method] ?? payment.method : null;
   const rows: [string, string][] = [

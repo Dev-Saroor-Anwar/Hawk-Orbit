@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 import { adminApi } from "@/lib/admin-api";
 import { formatMinutes, formatPrice, mediaUrl, type Course, type CourseCategory } from "@/lib/api";
 
-import { PrimaryButton, SecondaryButton } from "../ui";
+import { CardsSkeleton, LoadError } from "../loading";
+import { PrimaryButton } from "../ui";
 import { CourseForm } from "./course-form";
 
 export function CoursesAdmin() {
@@ -76,21 +77,17 @@ export function CoursesAdmin() {
       ) : null}
 
       {loadError ? (
-        <div role="alert" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
-          {loadError}
-          <SecondaryButton
-            type="button"
-            onClick={() => {
-              setLoadError(null);
-              setAttempt((n) => n + 1);
-            }}
-          >
-            Try again
-          </SecondaryButton>
-        </div>
+        <LoadError
+          className="mt-6"
+          message={loadError}
+          onRetry={() => {
+            setLoadError(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
       ) : null}
 
-      {courses === null && !loadError ? <p className="mt-8 text-ink-muted">Loading courses…</p> : null}
+      {courses === null && !loadError ? <CardsSkeleton label="Loading courses…" grid="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" picture="aspect-[16/9]" className="mt-8" /> : null}
 
       {courses?.length === 0 && !creating ? (
         <div className="mt-8 rounded-2xl border border-dashed border-navy-900/20 bg-white p-10 text-center">

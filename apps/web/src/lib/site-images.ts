@@ -1,14 +1,9 @@
 import "server-only";
 
-import { API_REVALIDATE_SECONDS, serverApiUrl, type SiteImages } from "./api";
+import type { SiteImages } from "./api";
+import { getList } from "./public-api";
 
-/** Images chosen in the admin panel for fixed spots. Empty if the API is unreachable. */
+/** Images chosen in the admin panel for fixed spots. Spots without one are left out. */
 export async function getSiteImages(): Promise<SiteImages> {
-  try {
-    const response = await fetch(`${serverApiUrl()}/site-images`, { next: { revalidate: API_REVALIDATE_SECONDS } });
-    if (!response.ok) return {};
-    return (await response.json()) as SiteImages;
-  } catch {
-    return {};
-  }
+  return (await getList<SiteImages>("/site-images")) ?? {};
 }

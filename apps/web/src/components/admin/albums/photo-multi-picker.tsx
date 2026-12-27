@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { adminApi } from "@/lib/admin-api";
 import { mediaUrl, photoAlt, type GalleryPhoto } from "@/lib/api";
 
+import { CardsSkeleton, LoadError } from "../loading";
 import { PrimaryButton, SecondaryButton } from "../ui";
 
 /** A dialog to tick several gallery photos. Photos already in this album are left out. */
@@ -22,14 +23,17 @@ export function PhotoMultiPicker({
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    dialog.current?.showModal();
     adminApi
       .listPhotos()
       .then((result) => setPhotos(result.filter((photo) => photo.album?.id !== albumId)))
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load the gallery."));
-  }, [albumId]);
+      .catch((err) => setLoadError(err instanceof Error ? err.message : "Could not load the gallery."));
+  }, [albumId, attempt]);
+
+  useEffect(() => dialog.current?.showModal(), []);
 
   function toggle(id: number) {
     setSelected((current) => {
@@ -77,7 +81,16 @@ export function PhotoMultiPicker({
         </button>
       </div>
       <div className="max-h-[60vh] overflow-y-auto p-6">
-        {photos === null && !error ? <p className="text-ink-muted">Loading photos…</p> : null}
+        {loadError ? (
+          <LoadError
+            message={loadError}
+            onRetry={() => {
+              setLoadError(null);
+              setAttempt((number) => number + 1);
+            }}
+          />
+        ) : null}
+        {photos === null && !loadError ? <CardsSkeleton label="Loading photos…" count={8} grid="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4" picture="aspect-[4/3]" /> : null}
         {photos?.length === 0 ? (
           <p className="text-ink-muted">Every gallery photo is already in this album. Upload new photos to add more.</p>
         ) : null}

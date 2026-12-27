@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { adminApi } from "@/lib/admin-api";
 import { mediaUrl, type SiteImageSlot } from "@/lib/api";
 
+import { CardsSkeleton, LoadError } from "../loading";
 import { DangerButton, inputClass, SecondaryButton } from "../ui";
 import { GalleryPicker } from "./gallery-picker";
 import { SiteImageEditorDialog } from "./site-image-editor-dialog";
@@ -204,6 +205,7 @@ function SlotCard({ slot, onSaved }: { slot: SiteImageSlot; onSaved: (slot: Site
 
 export function SiteImagesAdmin() {
   const [slots, setSlots] = useState<SiteImageSlot[] | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -211,7 +213,7 @@ export function SiteImagesAdmin() {
       .listSiteImages()
       .then(setSlots)
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load the image spots."));
-  }, []);
+  }, [attempt]);
 
   const sections: { title: string; slots: SiteImageSlot[] }[] = [];
   for (const slot of slots ?? []) {
@@ -228,8 +230,19 @@ export function SiteImagesAdmin() {
         Choose the photos for fixed spots on the website. Upload a new image or reuse one from the gallery, then crop it to the spot&apos;s shape. Empty spots show a photo from the gallery, or a placeholder if there are too few.
       </p>
 
-      {error ? <p role="alert" className="mt-6 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p> : null}
-      {slots === null && !error ? <p className="mt-8 text-ink-muted">Loading…</p> : null}
+      {error ? (
+        <LoadError
+          className="mt-6"
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setAttempt((number) => number + 1);
+          }}
+        />
+      ) : null}
+      {slots === null && !error ? (
+        <CardsSkeleton label="Loading image spots…" grid="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" picture="aspect-[16/10]" className="mt-21" />
+      ) : null}
 
       {sections.map((section) => (
         <section key={section.title} className="mt-10" aria-labelledby={`section-${section.title}`}>

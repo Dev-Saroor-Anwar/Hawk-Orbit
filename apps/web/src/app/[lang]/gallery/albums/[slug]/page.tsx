@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { Container } from "@/components/container";
 import { JsonLd } from "@/components/json-ld";
+import { AlbumPageSkeleton } from "@/components/page-skeletons";
 import { SectionDivider } from "@/components/section-divider";
 import { GalleryBrowser } from "@/components/gallery/gallery-browser";
 import { contentFor, fill } from "@/content";
@@ -91,7 +92,7 @@ async function Album({ params }: { params: Promise<{ slug: string }> }) {
 export default async function AlbumPage({ params }: PageProps<"/[lang]/gallery/albums/[slug]">) {
   const { ui } = contentFor(await getLocale());
   return (
-    <Suspense fallback={<Container className="py-24 text-ink-muted">{ui.galleryPage.loadingAlbum}</Container>}>
+    <Suspense fallback={<AlbumPageSkeleton label={ui.galleryPage.loadingAlbum} />}>
       <Album params={params} />
     </Suspense>
   );

@@ -4,10 +4,11 @@ import { Container } from "@/components/container";
 import { AlbumCard } from "@/components/gallery/album-card";
 import { GalleryBrowser } from "@/components/gallery/gallery-browser";
 import { introPhotos } from "@/components/gallery/intro-photos";
+import { Outage } from "@/components/outage";
 import { PageIntro } from "@/components/page-intro";
 import { contentFor } from "@/content";
 import { getLocale } from "@/i18n/server";
-import { getGalleryAlbums, getGalleryCategories, getGalleryPhotos } from "@/lib/gallery";
+import { getGalleryAlbums, getGalleryCategories, readGalleryPhotos } from "@/lib/gallery";
 import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,13 +17,15 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function Page() {
-  const { ui } = contentFor(await getLocale());
+  const locale = await getLocale();
+  const { ui } = contentFor(locale);
   const t = ui.galleryPage;
-  const [photos, categories, albums] = await Promise.all([
-    getGalleryPhotos(),
+  const [loaded, categories, albums] = await Promise.all([
+    readGalleryPhotos(),
     getGalleryCategories(),
     getGalleryAlbums(),
   ]);
+  const photos = loaded ?? [];
 
   // Each category's first photo is its tile below, so the top of the page uses others.
   const introChoices = photos.filter(
@@ -55,7 +58,9 @@ export default async function Page() {
               {t.allPhotos}
             </h2>
           ) : null}
-          {photos.length > 0 ? (
+          {loaded === null ? (
+            <Outage locale={locale} />
+          ) : photos.length > 0 ? (
             <GalleryBrowser photos={photos} categories={categories} labels={{ ...ui.gallery, photo: ui.common.photo, photos: ui.common.photos, dateLocale: ui.common.dateLocale }} />
           ) : (
             <div className="rounded-2xl border border-dashed border-navy-900/20 p-12 text-center">

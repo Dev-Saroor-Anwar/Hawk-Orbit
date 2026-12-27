@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { adminApi } from "@/lib/admin-api";
 import type { VisitInsights } from "@/lib/api";
 
-import { SecondaryButton } from "./ui";
+import { LoadError, VisitsSkeleton } from "./loading";
 
 const periods = [
   { label: "7 days", days: 7 },
@@ -126,6 +126,7 @@ export function VisitInsightsView() {
   const [days, setDays] = useState(30);
   const [data, setData] = useState<VisitInsights | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   const load = useCallback(
     (period: number) =>
@@ -138,12 +139,14 @@ export function VisitInsightsView() {
 
   useEffect(() => {
     load(days);
-  }, [load, days]);
+  }, [load, days, attempt]);
 
   function choose(period: number) {
     setError(null);
     setData(null);
     setDays(period);
+    // Asks again even when the period is the one already chosen.
+    setAttempt((number) => number + 1);
   }
 
   return (
@@ -171,19 +174,10 @@ export function VisitInsightsView() {
       </div>
 
       {error ? (
-        <div role="alert" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}
-          <SecondaryButton type="button" onClick={() => choose(days)}>
-            Try again
-          </SecondaryButton>
-        </div>
+        <LoadError message={error} onRetry={() => choose(days)} className="mt-6" />
       ) : null}
 
-      {data === null && !error ? (
-        <p className="mt-8 text-ink-muted" aria-busy="true">
-          Loading visits…
-        </p>
-      ) : null}
+      {data === null && !error ? <VisitsSkeleton label="Loading visits…" /> : null}
 
       {data ? (
         <div className="mt-6 grid gap-5">

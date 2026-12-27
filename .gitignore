@@ -37,3 +37,7 @@ Thumbs.db
 # Local uploads during development
 apps/api/uploads/
 apps/api/private-uploads/
+
+# Browser tests
+test-results/
+playwright-report/

@@ -7,6 +7,8 @@ import { useEffect, useState, type ReactNode } from "react";
 
 import { adminApi, ApiError, type Admin } from "@/lib/admin-api";
 
+import { LoadError, ShellSkeleton } from "./loading";
+
 const sections = [
   { label: "Visits", href: "/admin/visits" },
   { label: "Applications & messages", href: "/admin/applications" },
@@ -24,6 +26,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [admin, setAdmin] = useState<Admin | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     adminApi
@@ -33,7 +36,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         if (err instanceof ApiError && err.status === 401) router.replace("/admin/login");
         else setError(err instanceof Error ? err.message : "Could not load the admin panel.");
       });
-  }, [router]);
+  }, [router, attempt]);
 
   async function signOut() {
     await adminApi.logout().catch(() => undefined);
@@ -43,20 +46,19 @@ export function AdminShell({ children }: { children: ReactNode }) {
   if (error) {
     return (
       <main className="flex flex-1 items-center justify-center p-8">
-        <p role="alert" className="max-w-md rounded-xl bg-white p-6 text-ink shadow-sm ring-1 ring-navy-900/10">
-          {error}
-        </p>
+        <LoadError
+          className="max-w-xl"
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setAttempt((number) => number + 1);
+          }}
+        />
       </main>
     );
   }
 
-  if (!admin) {
-    return (
-      <main className="flex flex-1 items-center justify-center p-8" aria-busy="true">
-        <p className="text-ink-muted">Loading…</p>
-      </main>
-    );
-  }
+  if (!admin) return <ShellSkeleton />;
 
   return (
     <div className="flex flex-1 flex-wrap">

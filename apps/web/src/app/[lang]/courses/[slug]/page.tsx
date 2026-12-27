@@ -8,6 +8,7 @@ import { courseFacts, coursePrice } from "@/components/courses/course-meta";
 import { EnrollPanel } from "@/components/courses/enroll-panel";
 import { LessonList } from "@/components/courses/lesson-list";
 import { JsonLd } from "@/components/json-ld";
+import { CoursePageSkeleton } from "@/components/page-skeletons";
 import { SectionDivider } from "@/components/section-divider";
 import { contentFor, fill } from "@/content";
 import { localizePath } from "@/i18n/config";
@@ -127,7 +128,7 @@ async function CourseDetails({ params }: { params: Promise<{ slug: string }> }) 
 export default async function CoursePage({ params }: PageProps<"/[lang]/courses/[slug]">) {
   const { courseText: t } = contentFor(await getLocale());
   return (
-    <Suspense fallback={<Container className="py-24 text-ink-muted">{t.account.loading}</Container>}>
+    <Suspense fallback={<CoursePageSkeleton label={t.account.loading} />}>
       <CourseDetails params={params} />
     </Suspense>
   );

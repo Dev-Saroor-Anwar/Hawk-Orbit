@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { Container } from "@/components/container";
 import { ReceiptView } from "@/components/courses/receipt-view";
+import { ReceiptSkeleton } from "@/components/page-skeletons";
 import { contentFor } from "@/content";
 import { getLocale } from "@/i18n/server";
 
@@ -25,7 +26,7 @@ export default async function ReceiptPage({ params }: PageProps<"/[lang]/account
   return (
     <section className="bg-sky-50/60 print:bg-white">
       <Container className="py-12 sm:py-16 print:p-0">
-        <Suspense fallback={<p className="text-ink-muted">{courseText.receipt.loading}</p>}>
+        <Suspense fallback={<ReceiptSkeleton label={courseText.receipt.loading} />}>
           <Receipt params={params} />
         </Suspense>
       </Container>

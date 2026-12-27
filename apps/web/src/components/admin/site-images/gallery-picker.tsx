@@ -5,19 +5,23 @@ import { useEffect, useRef, useState } from "react";
 import { adminApi } from "@/lib/admin-api";
 import { mediaUrl, photoAlt, type GalleryPhoto } from "@/lib/api";
 
+import { CardsSkeleton, LoadError } from "../loading";
+
 /** A dialog listing gallery photos. Calls onPick with the chosen photo's id. */
 export function GalleryPicker({ title, onPick, onClose }: { title: string; onPick: (id: number) => void; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [photos, setPhotos] = useState<GalleryPhoto[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    dialog.current?.showModal();
     adminApi
       .listPhotos()
       .then(setPhotos)
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load the gallery."));
-  }, []);
+      .catch((err) => setLoadError(err instanceof Error ? err.message : "Could not load the gallery."));
+  }, [attempt]);
+
+  useEffect(() => dialog.current?.showModal(), []);
 
   return (
     <dialog
@@ -42,8 +46,16 @@ export function GalleryPicker({ title, onPick, onClose }: { title: string; onPic
         </button>
       </div>
       <div className="max-h-[70vh] overflow-y-auto p-6">
-        {error ? <p role="alert" className="text-red-700">{error}</p> : null}
-        {photos === null && !error ? <p className="text-ink-muted">Loading photos…</p> : null}
+        {loadError ? (
+          <LoadError
+            message={loadError}
+            onRetry={() => {
+              setLoadError(null);
+              setAttempt((number) => number + 1);
+            }}
+          />
+        ) : null}
+        {photos === null && !loadError ? <CardsSkeleton label="Loading photos…" count={8} grid="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4" picture="aspect-[4/3]" /> : null}
         {photos?.length === 0 ? <p className="text-ink-muted">The gallery is empty. Upload photos to the gallery first, or upload an image here directly.</p> : null}
         {photos && photos.length > 0 ? (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">

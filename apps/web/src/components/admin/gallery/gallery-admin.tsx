@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { adminApi } from "@/lib/admin-api";
 import { formatDate, mediaUrl, photoAlt, type GalleryPhoto } from "@/lib/api";
 
-import { SecondaryButton } from "../ui";
+import { CardsSkeleton, LoadError } from "../loading";
 import { useCategories } from "./use-categories";
 
 const linkButton =
@@ -68,21 +68,17 @@ export function GalleryAdmin() {
       </div>
 
       {error ? (
-        <div role="alert" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
-          {error}
-          <SecondaryButton
-            type="button"
-            onClick={() => {
-              setError(null);
-              setAttempt((n) => n + 1);
-            }}
-          >
-            Try again
-          </SecondaryButton>
-        </div>
+        <LoadError
+          className="mt-6"
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setAttempt((n) => n + 1);
+          }}
+        />
       ) : null}
 
-      {photos === null && !error ? <p className="mt-8 text-ink-muted">Loading photos…</p> : null}
+      {photos === null && !error ? <CardsSkeleton label="Loading photos…" count={8} grid="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" picture="aspect-[4/3]" className="mt-23" /> : null}
 
       {photos && photos.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-navy-900/20 bg-white p-10 text-center">

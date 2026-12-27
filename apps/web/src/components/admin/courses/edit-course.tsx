@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { adminApi, PAGE_SIZE, type Page } from "@/lib/admin-api";
 import { formatTimestamp, type AdminCourseDetail, type CourseCategory, type CourseStudent } from "@/lib/api";
 
+import { FormSkeleton, LoadError, TableSkeleton } from "../loading";
 import { DangerButton, inputClass, Pager, PrimaryButton, SecondaryButton } from "../ui";
 import { CourseForm } from "./course-form";
 import { LessonsEditor } from "./lessons-editor";
@@ -93,8 +94,16 @@ function Students({ course }: { course: AdminCourseDetail }) {
       <p aria-live="polite" className="text-sm text-ink-muted empty:hidden">
         {notice}
       </p>
-      {error ? <p role="alert" className="text-sm text-red-700">{error}</p> : null}
-      {students === null && !error ? <p className="text-ink-muted">Loading…</p> : null}
+      {error ? (
+        <LoadError
+          message={error}
+          onRetry={() => {
+            setError(null);
+            load(page);
+          }}
+        />
+      ) : null}
+      {students === null && !error ? <TableSkeleton label="Loading students…" columns={6} minWidth="min-w-[760px]" rows={4} /> : null}
       {students?.length === 0 ? <p className="text-ink-muted">Nobody has joined this course yet.</p> : null}
       {students && students.length > 0 ? (
         <div className="relative overflow-x-auto rounded-2xl bg-white ring-1 ring-navy-900/10">
@@ -172,6 +181,7 @@ export function EditCourse({ id }: { id: number }) {
   const [course, setCourse] = useState<AdminCourseDetail | null>(null);
   const [categories, setCategories] = useState<CourseCategory[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -183,7 +193,7 @@ export function EditCourse({ id }: { id: number }) {
         setCategories(categoryList);
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load the course."));
-  }, [id]);
+  }, [id, attempt]);
 
   async function remove() {
     setDeleting(true);
@@ -199,12 +209,17 @@ export function EditCourse({ id }: { id: number }) {
 
   if (error && !course) {
     return (
-      <p role="alert" className="mx-auto max-w-4xl rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
-        {error}
-      </p>
+      <LoadError
+        className="mx-auto max-w-4xl"
+        message={error}
+        onRetry={() => {
+          setError(null);
+          setAttempt((number) => number + 1);
+        }}
+      />
     );
   }
-  if (!course) return <p className="mx-auto max-w-4xl text-ink-muted">Loading course…</p>;
+  if (!course) return <FormSkeleton label="Loading course…" width="max-w-4xl" />;
 
   return (
     <div className="mx-auto grid max-w-4xl grid-cols-1 gap-10">

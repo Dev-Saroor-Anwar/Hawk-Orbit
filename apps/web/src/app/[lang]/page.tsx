@@ -149,7 +149,7 @@ export default async function Home() {
       </section>
 
       {/* Courses, once there are some on the website */}
-      {courses.length > 0 ? (
+      {courses && courses.length > 0 ? (
         <section>
           <Container className="pb-14 lg:pb-16">
             <div className="flex flex-wrap items-end justify-between gap-6">

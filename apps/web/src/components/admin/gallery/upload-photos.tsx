@@ -5,9 +5,11 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 
 import { adminApi, ApiError } from "@/lib/admin-api";
+import { Bone, Skeleton } from "@/components/skeleton";
 import { waitForJob } from "@/lib/jobs";
 
 import { AlbumSelect } from "../albums/album-select";
+import { LoadError } from "../loading";
 import { Field, inputClass, PrimaryButton, SecondaryButton } from "../ui";
 import { CategorySelect } from "./category-select";
 import { useCategories } from "./use-categories";
@@ -32,7 +34,7 @@ function checkFile(file: File): string | undefined {
 }
 
 export function UploadPhotos() {
-  const { categories } = useCategories();
+  const { categories, error: categoriesError, reload: reloadCategories } = useCategories();
   const albumParam = Number(useSearchParams().get("album"));
   const initialAlbum = Number.isInteger(albumParam) && albumParam > 0 ? albumParam : null;
   const [albumId, setAlbumId] = useState<number | null>(initialAlbum);
@@ -153,7 +155,15 @@ export function UploadPhotos() {
 
       <div className="grid gap-6 rounded-2xl bg-white p-6 ring-1 ring-navy-900/10 sm:grid-cols-2 sm:p-8">
         <Field label="Category" htmlFor="category_id">
-          {categories ? <CategorySelect id="category_id" categories={categories} /> : <p className="text-sm text-ink-muted">Loading…</p>}
+          {categories ? (
+            <CategorySelect id="category_id" categories={categories} />
+          ) : categoriesError ? (
+            <LoadError message={categoriesError} onRetry={reloadCategories} />
+          ) : (
+            <Skeleton label="Loading categories…">
+              <Bone className="h-[46px] w-full" />
+            </Skeleton>
+          )}
         </Field>
         <Field label="Album" htmlFor="album_id" optional hint="For example: Day 1. Manage albums under Albums.">
           <AlbumSelect id="album_id" defaultValue={initialAlbum} onChange={setAlbumId} />

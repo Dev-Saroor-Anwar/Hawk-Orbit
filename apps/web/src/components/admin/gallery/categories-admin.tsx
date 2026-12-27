@@ -6,6 +6,7 @@ import { useState, type FormEvent } from "react";
 import { adminApi } from "@/lib/admin-api";
 import type { GalleryCategory } from "@/lib/api";
 
+import { LoadError, RowsSkeleton } from "../loading";
 import { DangerButton, inputClass, PrimaryButton, SecondaryButton } from "../ui";
 import { useCategories } from "./use-categories";
 
@@ -156,8 +157,11 @@ export function CategoriesAdmin() {
       <p aria-live="polite" className="text-sm text-ink-muted empty:hidden">
         {notice}
       </p>
-      {error ? <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p> : null}
-      {categories === null && !error ? <p className="text-ink-muted">Loading…</p> : null}
+      {error ? <LoadError message={error} onRetry={reload} /> : null}
+      {categories === null && !error ? <RowsSkeleton label="Loading categories…" /> : null}
+      {categories?.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-navy-900/20 bg-white p-10 text-center text-ink-muted">No categories yet. Add the first one above.</p>
+      ) : null}
 
       <ul className="grid gap-3">
         {categories?.map((category) => (

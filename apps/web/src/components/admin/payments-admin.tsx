@@ -6,6 +6,7 @@ import { adminApi, PAGE_SIZE, type PaymentFilters } from "@/lib/admin-api";
 import { formatPrice, formatTimestamp, type Course, type Payment, type PaymentSettings, type PaymentSummary } from "@/lib/api";
 
 import { ExportButton } from "./export-button";
+import { LoadError, StatsSkeleton, TableSkeleton } from "./loading";
 import { DangerButton, inputClass, Pager, SecondaryButton } from "./ui";
 
 const statusLabel: Record<Payment["status"], string> = {
@@ -110,6 +111,7 @@ export function PaymentsAdmin() {
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
   const [turning, setTurning] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -132,7 +134,7 @@ export function PaymentsAdmin() {
     return () => {
       cancelled = true;
     };
-  }, [filters, page]);
+  }, [filters, page, attempt]);
 
   /** New filters start again from the first page. */
   function setFilters(change: (current: PaymentFilters) => PaymentFilters) {
@@ -177,6 +179,8 @@ export function PaymentsAdmin() {
             </div>
           ))}
         </dl>
+      ) : !error ? (
+        <StatsSkeleton label="Loading totals…" />
       ) : null}
 
       <div className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 ring-1 ring-navy-900/10">
@@ -221,8 +225,16 @@ export function PaymentsAdmin() {
       <p aria-live="polite" className="text-sm text-emerald-800 empty:hidden">
         {notice}
       </p>
-      {error ? <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p> : null}
-      {payments === null && !error ? <p className="text-ink-muted">Loading…</p> : null}
+      {error ? (
+        <LoadError
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setAttempt((number) => number + 1);
+          }}
+        />
+      ) : null}
+      {payments === null && !error ? <TableSkeleton label="Loading payments…" columns={7} minWidth="min-w-[900px]" /> : null}
       {payments?.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-navy-900/20 bg-white p-10 text-center text-ink-muted">
           {filters.status || filters.courseId || filters.q ? "No payments match these filters." : "No payments yet. They appear here when students buy a paid course."}
