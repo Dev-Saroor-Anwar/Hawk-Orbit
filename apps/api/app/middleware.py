@@ -11,7 +11,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import get_settings
 from app.constants import STUDENT_TOKEN_TYPE
-from app.services import cache, rate_limit
+from app.services import cache, error_rate, rate_limit
 from app.services.auth import read_session_token, read_token
 
 # Not counted: the host's health check, Razorpay's messages about payments, and files,
@@ -86,6 +86,34 @@ def _signed_in(connection: HTTPConnection) -> list[str]:
     if admin and (admin_id := read_session_token(admin)) is not None:
         people.append(f"admin {admin_id}")
     return people
+
+
+class ErrorCountMiddleware:
+    """Keeps count of answers and server errors over the last minutes, so a deploy can be
+    taken back when a new version fails its visitors. Each copy counts its own."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"].startswith("/health"):
+            await self.app(scope, receive, send)
+            return
+        status = 500
+
+        async def note_status(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message["status"]
+            await send(message)
+
+        try:
+            await self.app(scope, receive, note_status)
+        except Exception:
+            status = 500
+            raise
+        finally:
+            error_rate.count(failed=status >= 500)
 
 
 class TrafficLimitMiddleware:

@@ -227,3 +227,7 @@ READY_TIMEOUT_SECONDS = 5
 VISIT_SAVE_SECONDS = 5
 VISIT_BATCH_SIZE = 500
 VISIT_WAITING_MAX = 20_000
+
+# Server errors are counted over this long, and mean something from this many answers.
+ERROR_WINDOW_SECONDS = 300
+ERROR_MIN_ANSWERS = 20
