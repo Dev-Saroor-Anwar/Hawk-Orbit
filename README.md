@@ -11,6 +11,8 @@ Official website of **Hawk Orbit**, an education initiative that makes practical
 | `apps/web` | Public website and admin panel for managing programmes, gallery, updates and enquiries | Next.js (App Router), TypeScript, Tailwind CSS, pnpm |
 | `apps/api` | Backend API, admin authentication, image uploads and form handling | Python 3.13, FastAPI, SQLAlchemy, Alembic, uv |
 | `docker-compose.yml` | Local PostgreSQL database and Redis | PostgreSQL 17, Redis 8 |
+| `docker-compose.scale.yml`, `infra` | Several copies of the API behind a load balancer, to try out locally | nginx |
+| `render.yaml` | The API's hosting on Render | Render Blueprint |
 
 ## Requirements
 
@@ -166,11 +168,26 @@ Redis is optional. Set `REDIS_URL` to turn it on. It does these jobs:
 
   A student's answer is stored under that student's ID, and only read after checking who is signed in. Passwords, payments and video links are never kept. The website also keeps its own copy of public pages for about a minute, as before.
 
+- **Sign-in sessions.** The cookie is signed and names a session in Redis. Signing out deletes the session, so a copied cookie stops working on every copy of the API at once. While Redis is down, the signature and expiry date in the cookie are enough, so nobody is signed out. A new password ends all of that person's sessions, with or without Redis.
 - **The job queue.** Hands out background jobs and times their retries, see [Background jobs](#background-jobs).
 
 If Redis stops, the site keeps working: limits are counted in memory, and pages and jobs are read from the database until it is back. `/health` shows `"redis": "ok"`, `"down"` or `"off"`.
 
-Nothing in Redis needs a backup.
+Nothing in Redis needs a backup. If it is emptied, everyone has to sign in again and pages are read from the database once.
+
+## Running several copies
+
+The API keeps nothing of its own that another copy would need: sign-ins, limits and the job queue are in Redis, files are in object storage (`MEDIA_STORAGE=s3`), and everything else is in the database. So any number of copies can run behind a load balancer.
+
+- **Health checks.** `/health` says whether the copy runs and never touches the database. `/health/ready` answers 503 while the copy can't reach the database, so a load balancer sends visitors elsewhere.
+- **Stopping.** On SIGTERM a copy takes no new requests, gives those at hand 10 seconds, saves the last page views, and gives its background jobs 15 seconds before another worker takes them over.
+- **Migrations.** Copies that start together take turns, so each migration runs once. With `RUN_MIGRATIONS=false` a copy leaves them to the host's own step before each deploy.
+- **Rushes.** Only two passwords are checked at a time in each copy, because each check takes 64 MB and a lot of processor time. A request that can't get a database connection within `DB_POOL_WAIT_SECONDS` (5) gets a 503 with `Retry-After`. Keep `(DB_POOL_SIZE + DB_POOL_OVERFLOW) × copies and workers` under the database's connection limit.
+- **Page views** are collected and saved every 5 seconds in one go. A crash can lose those last seconds.
+
+Try it on your own computer: `docker compose -f docker-compose.scale.yml up --build --wait` starts two copies and two workers behind a load balancer on http://localhost:8080.
+
+On Render, `render.yaml` describes the API. It uses the free plan, which runs one copy. The lines marked `SCALE` turn on two to five copies that grow with the processor load, for which Render needs a paid plan and a Pro workspace.
 
 ## Policies
 
@@ -187,7 +204,7 @@ Work that would hold up a visitor or admin runs in the background: emails, galle
 - **Once only.** A receipt is queued once for each payment, and an upload sent twice with the same `Idempotency-Key` adds one photo. If the server dies between sending an email and noting it, the email may arrive twice; Brevo prevents that for a retry within 15 minutes.
 - **Clean-up.** Finished jobs and their files are deleted after a day, failed ones after a week.
 
-The API runs the jobs itself by default (`JOBS_IN_API=true`), which suits free hosting: it doesn't ask Redis or the database for work while there is none. To scale the work separately, set `JOBS_IN_API=false` on the API and start any number of workers with `apps/api/scripts/worker.sh` and the same settings, including `REDIS_URL`. `JOB_WORKERS` (2) is how many jobs one process does at a time. A stopping server lets its jobs finish for up to 20 seconds and hands the rest to another.
+The API runs the jobs itself by default (`JOBS_IN_API=true`), which suits free hosting: it doesn't ask Redis or the database for work while there is none. To scale the work separately, set `JOBS_IN_API=false` on the API and start any number of workers with `apps/api/scripts/worker.sh` and the same settings, including `REDIS_URL`. `JOB_WORKERS` (2) is how many jobs one process does at a time. A stopping server lets its jobs finish for up to 15 seconds and hands the rest to another.
 
 With `MEDIA_STORAGE=s3`, uploads and exports wait in `S3_PRIVATE_BUCKET`. Without that bucket, the admin panel falls back to processing them while the admin waits.
 
@@ -251,7 +268,7 @@ A setup that fits the free and low tiers: the website on **Cloudflare Workers** 
 
 ### Free plan: Render and Neon
 
-The API also runs on free plans: **Render**'s free web service (Docker, root directory `apps/api`, health check path `/health`) with a **Neon** free Postgres database. Paste Neon's connection string as `DATABASE_URL`, as Neon shows it: `sslmode` and `channel_binding` are handled. Use the direct connection, not the pooled one.
+The API also runs on free plans: **Render**'s free web service (described in `render.yaml`) with a **Neon** free Postgres database. Paste Neon's connection string as `DATABASE_URL`, as Neon shows it: `sslmode` and `channel_binding` are handled. Use the direct connection, not the pooled one.
 
 - Render's free service falls asleep after 15 minutes without a request and takes about a minute to wake. The Cloudflare Worker pings `API_ORIGIN/health` every 10 minutes (`triggers.crons` in `apps/web/wrangler.jsonc`, handled in `apps/web/custom-worker.ts`) to keep it awake. `/health` doesn't touch the database, so Neon can still sleep when nobody uses the site. Render gives each workspace 750 free hours a month, enough for one service that never sleeps.
 - Render's free plan has no shell. Migrations run on every start, and the first admin is created from your own computer against the Neon database: in `apps/api`, set `DATABASE_URL` to the Neon connection string and run `uv run python -m app.cli create-admin --email … --name …`.

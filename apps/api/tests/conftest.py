@@ -15,11 +15,12 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
+from app import main  # noqa: E402
 from app.database import Base  # noqa: E402
 from app.dependencies import get_session  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import AdminUser  # noqa: E402
-from app.services import jobs, rate_limit  # noqa: E402
+from app.services import insights, jobs, rate_limit  # noqa: E402
 from app.services.auth import hash_password  # noqa: E402
 
 ADMIN_EMAIL = "admin@example.com"
@@ -64,7 +65,7 @@ class JobsClient(TestClient):
 
 
 @pytest.fixture
-def client() -> Iterator[TestClient]:
+def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     engine = create_async_engine(
         "sqlite+aiosqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
@@ -86,6 +87,9 @@ def client() -> Iterator[TestClient]:
             await session.commit()
 
     app.dependency_overrides[get_session] = override_session
+    # What the app does by itself, such as saving page views, goes to the same database.
+    monkeypatch.setattr(main, "SessionLocal", sessions)
+    monkeypatch.setattr(insights, "counter", insights.ViewCounter())
     runner = InlineRunner(sessions, workers=0)
     runner.queue_filled = True
     with JobsClient(app) as test_client:

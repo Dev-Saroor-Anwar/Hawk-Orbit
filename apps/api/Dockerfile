@@ -10,6 +10,8 @@ RUN uv sync --locked --no-dev --no-install-project
 
 COPY . .
 RUN uv sync --locked --no-dev
+# Everything is installed, so "uv run" needn't check and compile it again at each start.
+ENV UV_NO_SYNC=1
 
 EXPOSE 8000
 CMD ["./scripts/start.sh"]

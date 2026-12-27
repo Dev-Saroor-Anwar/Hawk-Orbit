@@ -13,11 +13,11 @@ admin_router = APIRouter(prefix="/admin/visits", tags=["admin: visits"])
 
 
 @public_router.post("", status_code=status.HTTP_204_NO_CONTENT)
-async def record_page_view(data: PageViewIn, request: Request, session: SessionDep) -> None:
+async def record_page_view(data: PageViewIn, request: Request) -> None:
     """Count one page load. Called by the website on every page, refreshes included."""
     ip = request.client.host if request.client else ""
     user_agent = request.headers.get("user-agent", "")
-    await insights_service.record_view(session, data.path, ip, user_agent)
+    insights_service.counter.add(data.path, ip, user_agent)
 
 
 @admin_router.get("", response_model=VisitInsights)

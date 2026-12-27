@@ -38,12 +38,8 @@ async def get_current_admin(
 ) -> AdminUser:
     if not ho_admin_session:
         raise _unauthorised()
-    admin_id = auth_service.read_session_token(ho_admin_session)
-    if admin_id is None:
-        raise _unauthorised()
-
-    admin = await session.get(AdminUser, admin_id)
-    if admin is None or not admin.is_active:
+    admin = await auth_service.admin_from_token(session, ho_admin_session)
+    if admin is None:
         raise _unauthorised()
     return admin
 

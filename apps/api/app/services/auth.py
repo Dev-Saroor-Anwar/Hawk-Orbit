@@ -3,6 +3,9 @@
 import asyncio
 import hashlib
 import hmac
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import timedelta
 
 import jwt
@@ -18,10 +21,12 @@ from app.constants import (
     ADMIN_LOGIN_MAX_FAILURES,
     ADMIN_TOKEN_TYPE,
     JWT_ALGORITHM,
+    PASSWORD_QUEUE_MAX,
+    PASSWORD_THREADS,
 )
 from app.database import utcnow
 from app.models import AdminUser
-from app.services import rate_limit
+from app.services import rate_limit, sessions
 from app.services.rate_limit import Limit
 
 password_hash = PasswordHash.recommended()
@@ -38,13 +43,35 @@ def verify_password(password: str, hashed: str) -> bool:
     return password_hash.verify(password, hashed)
 
 
+# Hashing is slow on purpose and takes 64 MB each time. Threads of its own keep a rush of
+# sign-ins from freezing other requests, filling the memory or holding up emails.
+_hashing = ThreadPoolExecutor(PASSWORD_THREADS, thread_name_prefix="password")
+_waiting = 0
+
+
+async def _in_turn[T](work: Callable[..., T], *args: str) -> T:
+    """Wait for a free thread, or answer 503 when too many are waiting already: they would
+    give up before their turn came."""
+    global _waiting
+    if _waiting >= PASSWORD_QUEUE_MAX:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "Many people are signing in right now. Please try again in a few seconds.",
+            headers={"Retry-After": "5"},
+        )
+    _waiting += 1
+    try:
+        return await asyncio.get_running_loop().run_in_executor(_hashing, work, *args)
+    finally:
+        _waiting -= 1
+
+
 async def hash_password_async(password: str) -> str:
-    """Hashing is slow on purpose, so web requests do it in a thread."""
-    return await asyncio.to_thread(hash_password, password)
+    return await _in_turn(hash_password, password)
 
 
 async def verify_password_async(password: str, hashed: str) -> bool:
-    return await asyncio.to_thread(verify_password, password, hashed)
+    return await _in_turn(verify_password, password, hashed)
 
 
 def password_stamp(hashed: str) -> str:
@@ -55,38 +82,85 @@ def password_stamp(hashed: str) -> str:
 
 
 def create_token(
-    subject_id: int, token_type: str, lifetime: timedelta, stamp: str | None = None
+    subject_id: int,
+    token_type: str,
+    lifetime: timedelta,
+    stamp: str | None = None,
+    session_id: str | None = None,
 ) -> str:
     """A signed sign-in token. ``token_type`` keeps student tokens from opening the admin
-    panel. ``stamp`` ties the token to a password, see ``password_stamp``."""
+    panel. ``stamp`` ties the token to a password, see ``password_stamp``, and
+    ``session_id`` to a session that can be ended, see ``sessions``."""
     now = utcnow()
     payload = {"sub": str(subject_id), "typ": token_type, "iat": now, "exp": now + lifetime}
     if stamp is not None:
         payload["pwd"] = stamp
+    if session_id is not None:
+        payload["sid"] = session_id
     return jwt.encode(payload, get_settings().secret_key, algorithm=JWT_ALGORITHM)
+
+
+@dataclass(frozen=True)
+class SignIn:
+    """What a valid token says."""
+
+    person_id: int
+    stamp: str
+    session_id: str | None
+
+    def matches(self, password_hash: str) -> bool:
+        """Whether the password is still the one the token was made with."""
+        return hmac.compare_digest(self.stamp.encode(), password_stamp(password_hash).encode())
 
 
 def read_token(token: str, token_type: str) -> int | None:
     """Return the id in a valid token of this type, or None if it is invalid or expired."""
-    stamped = read_stamped_token(token, token_type)
-    return stamped[0] if stamped else None
+    sign_in = read_sign_in(token, token_type)
+    return sign_in.person_id if sign_in else None
 
 
-def read_stamped_token(token: str, token_type: str) -> tuple[int, str] | None:
-    """Like ``read_token``, and also returns the token's password stamp ("" without one)."""
+def read_sign_in(token: str, token_type: str) -> SignIn | None:
+    """Like ``read_token``, with everything the token says. Whether the session was ended
+    and the password changed is still to be checked."""
     try:
         payload = jwt.decode(token, get_settings().secret_key, algorithms=[JWT_ALGORITHM])
         # Admin tokens made before token types existed have no "typ".
         if payload.get("typ", ADMIN_TOKEN_TYPE) != token_type:
             return None
-        return int(payload["sub"]), str(payload.get("pwd", ""))
+        return SignIn(int(payload["sub"]), str(payload.get("pwd", "")), payload.get("sid"))
     except (jwt.InvalidTokenError, KeyError, ValueError):
         return None
 
 
-def create_session_token(admin_id: int) -> str:
-    hours = get_settings().session_hours
-    return create_token(admin_id, ADMIN_TOKEN_TYPE, timedelta(hours=hours))
+async def start_session(admin: AdminUser) -> str:
+    """A sign-in that ends early if the admin signs out or their password changes."""
+    lifetime = timedelta(hours=get_settings().session_hours)
+    return create_token(
+        admin.id,
+        ADMIN_TOKEN_TYPE,
+        lifetime,
+        password_stamp(admin.password_hash),
+        await sessions.start(f"admin {admin.id}", lifetime),
+    )
+
+
+async def admin_from_token(session: AsyncSession, token: str) -> AdminUser | None:
+    """The active admin a token belongs to, or None if it is no longer good."""
+    sign_in = read_sign_in(token, ADMIN_TOKEN_TYPE)
+    if sign_in is None or not await sessions.is_open(
+        sign_in.session_id, f"admin {sign_in.person_id}"
+    ):
+        return None
+    admin = await session.get(AdminUser, sign_in.person_id)
+    if admin is None or not admin.is_active or not sign_in.matches(admin.password_hash):
+        return None
+    return admin
+
+
+async def end_session(token: str | None, token_type: str) -> None:
+    sign_in = read_sign_in(token, token_type) if token else None
+    if sign_in is not None:
+        await sessions.end(sign_in.session_id)
 
 
 def read_session_token(token: str) -> int | None:
@@ -137,6 +211,8 @@ async def authenticate(session: AsyncSession, email: str, password: str) -> Admi
     too many wrong passwords in a row, even for the right one, until the block ends."""
     await _claim_attempt(email)
     admin = await get_admin_by_email(session, email)
+    # Others can use the database connection while the password is checked.
+    await session.commit()
     if admin is None:
         await verify_password_async(password, DUMMY_HASH)
         return None

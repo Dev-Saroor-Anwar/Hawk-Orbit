@@ -25,5 +25,17 @@ class TimestampMixin:
     )
 
 
-engine = create_async_engine(get_settings().database_url, pool_pre_ping=True)
+def _engine():
+    settings = get_settings()
+    options = {}
+    if not settings.database_url.startswith("sqlite"):
+        options = {
+            "pool_size": settings.db_pool_size,
+            "max_overflow": settings.db_pool_overflow,
+            "pool_timeout": settings.db_pool_wait_seconds,
+        }
+    return create_async_engine(settings.database_url, pool_pre_ping=True, **options)
+
+
+engine = _engine()
 SessionLocal = async_sessionmaker(engine, expire_on_commit=False)

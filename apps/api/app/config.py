@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     app_name: str = "Hawk Orbit API"
     environment: str = "development"
     database_url: str = "postgresql+asyncpg://hawk:hawk@localhost:5432/hawk_orbit"
+    # Database connections each copy of the API keeps open, how many more it may open in a
+    # rush, and how long a request waits for a free one before it gets a 503. All copies and
+    # workers together must stay under the database's own limit.
+    db_pool_size: int = 5
+    db_pool_overflow: int = 10
+    db_pool_wait_seconds: float = 5
     cors_origins: list[str] = ["http://localhost:3000"]
 
     # Optional. Keeps the traffic limits across restarts and copies of the API, and the

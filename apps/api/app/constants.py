@@ -177,7 +177,7 @@ JOB_LOCK_MARGIN_SECONDS = 30
 # How long Redis hides a job that was taken. Longer than any job's own time limit.
 JOB_LEASE_SECONDS = 360
 # How long a stopping server waits for its jobs. Hosts usually kill it after 30 seconds.
-JOB_STOP_SECONDS = 20
+JOB_STOP_SECONDS = 15
 # For a worker process: how long one wait for news from Redis lasts, and how often it looks
 # in the database while Redis is down.
 JOB_LISTEN_SECONDS = 60
@@ -213,3 +213,17 @@ COURSE_ACCESS_MONTHS_MAX = 120
 COURSE_RENEWAL_PRICE_DEFAULT_INR = 50
 # Students can renew this many days before their access ends, as well as after.
 RENEW_EARLY_DAYS = 15
+
+# How many passwords are checked at once, and how many sign-ins may wait for their turn.
+PASSWORD_THREADS = 2
+PASSWORD_QUEUE_MAX = 40
+
+# How long "ready" is remembered, and how long the database may take to answer.
+READY_CHECK_SECONDS = 5
+READY_TIMEOUT_SECONDS = 5
+
+# Page views are saved together, this often or once this many are waiting. When the
+# database is down, at most the second number is kept in memory.
+VISIT_SAVE_SECONDS = 5
+VISIT_BATCH_SIZE = 500
+VISIT_WAITING_MAX = 20_000

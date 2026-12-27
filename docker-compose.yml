@@ -14,8 +14,9 @@ services:
   redis:
     image: redis:8
     restart: unless-stopped
-    # Holds only counts and copies, so nothing is saved to disk.
-    command: redis-server --save "" --maxmemory 64mb --maxmemory-policy volatile-lru
+    # Restarting it signs everyone out, which is fine on your own computer. When memory runs
+    # out, what expires soonest goes first: cached pages, not sign-ins.
+    command: redis-server --save "" --maxmemory 64mb --maxmemory-policy volatile-ttl
     ports:
       # Not the usual 6379, which other projects on the same computer often use.
       - "6381:6379"
