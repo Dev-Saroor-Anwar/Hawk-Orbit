@@ -62,6 +62,16 @@ redis.call('EXPIRE', KEYS[1], ARGV[2])
 return 0
 """
 
+# Adds one to each count and answers the new counts. One round trip for every request.
+_COUNT = """
+local counts = {}
+for i, key in ipairs(KEYS) do
+  counts[i] = redis.call('INCR', key)
+  if counts[i] == 1 then redis.call('EXPIRE', key, ARGV[1]) end
+end
+return counts
+"""
+
 # The same counts in memory: when each try was made and when to forget them; failures in a
 # row and when they are forgotten; and requests per address in the current window.
 _tries: dict[str, tuple[deque[float], float]] = {}
@@ -154,30 +164,32 @@ async def clear_failures(key: str) -> None:
         pass
 
 
-async def flood_wait(visitor: str) -> int:
-    """Count one request from this address. Returns 0, or how many seconds to wait when
-    it has made more than ``REQUESTS_PER_MINUTE``."""
+async def flood_wait(visitor: str, *users: str) -> int:
+    """Count one request from this address, and from each signed-in user it carries.
+    Returns 0, or how many seconds to wait when one of them has made more than
+    ``REQUESTS_PER_MINUTE`` or ``USER_REQUESTS_PER_MINUTE``."""
     global _requests_window
-    allowed = get_settings().requests_per_minute
-    if allowed <= 0:
+    settings = get_settings()
+    allowed = {f"requests {visitor}": settings.requests_per_minute}
+    allowed |= {f"requests by {user}": settings.user_requests_per_minute for user in users}
+    allowed = {key: count for key, count in allowed.items() if count > 0}
+    if not allowed:
         return 0
     now = time.time()
     window = int(now // FLOOD_WINDOW_SECONDS)
-    name = f"{_name('requests ' + visitor)}:{window}"
-
-    async def count(redis) -> int:
-        async with redis.pipeline(transaction=False) as pipe:
-            pipe.incr(name)
-            pipe.expire(name, FLOOD_WINDOW_SECONDS * 2)
-            return (await pipe.execute())[0]
-
+    names = [f"{_name(key)}:{window}" for key in allowed]
     try:
-        made = await redis_store.run(count)
+        made = await redis_store.run(
+            lambda redis: redis.eval(_COUNT, len(names), *names, FLOOD_WINDOW_SECONDS * 2)
+        )
     except redis_store.RedisUnavailable:
         if window != _requests_window:
             _requests.clear()
             _requests_window = window
-        made = _requests[name] = _requests.get(name, 0) + 1
-    if made <= allowed:
+        made = []
+        for name in names:
+            _requests[name] = _requests.get(name, 0) + 1
+            made.append(_requests[name])
+    if all(count <= limit for count, limit in zip(made, allowed.values(), strict=True)):
         return 0
     return math.ceil((window + 1) * FLOOD_WINDOW_SECONDS - now) or 1

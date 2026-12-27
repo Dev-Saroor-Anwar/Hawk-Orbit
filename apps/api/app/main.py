@@ -8,7 +8,11 @@ from fastapi.staticfiles import StaticFiles
 from app import redis_store
 from app.config import get_settings
 from app.constants import TOTAL_HEADER, UNREAD_HEADER
-from app.middleware import ClearCacheMiddleware, TrafficLimitMiddleware
+from app.middleware import (
+    ClearCacheMiddleware,
+    TrafficLimitMiddleware,
+    VisitorAddressMiddleware,
+)
 from app.routes import api_router
 from app.services import cache
 
@@ -25,7 +29,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
 
-# The last one added runs first. CORS comes first, so the website can read a 429 too.
+# The last one added runs first. CORS comes before the limit, so the website can read a
+# 429 too, and the visitor's address before everything.
 app.add_middleware(ClearCacheMiddleware)
 app.add_middleware(TrafficLimitMiddleware)
 
@@ -37,6 +42,8 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=[TOTAL_HEADER, UNREAD_HEADER, "Retry-After"],
 )
+
+app.add_middleware(VisitorAddressMiddleware)
 
 app.include_router(api_router)
 

@@ -1,9 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request, Response, status
+from fastapi import APIRouter, Query, Response, status
 
 from app.constants import TOTAL_HEADER, UNREAD_HEADER
-from app.dependencies import CurrentAdmin, PageLimit, PageOffset, SessionDep
+from app.dependencies import CurrentAdmin, PageLimit, PageOffset, SessionDep, VisitorAddress
 from app.schemas.application import (
     ApplicationIn,
     ApplicationKind,
@@ -17,12 +17,13 @@ admin_router = APIRouter(prefix="/admin/applications", tags=["admin: application
 
 
 @public_router.post("", status_code=status.HTTP_201_CREATED)
-async def submit_application(data: ApplicationIn, request: Request, session: SessionDep) -> dict:
+async def submit_application(
+    data: ApplicationIn, visitor: VisitorAddress, session: SessionDep
+) -> dict:
     """Save an application from the website and email it to the team."""
     if data.website:
         # A bot filled in the hidden field. Pretend it worked and save nothing.
         return {"ok": True}
-    visitor = request.client.host if request.client else "unknown"
     await application_service.check_rate_limit(visitor, str(data.email))
     application = await application_service.create_application(session, data)
     await application_service.email_application(session, application)

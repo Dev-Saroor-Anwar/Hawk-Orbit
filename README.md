@@ -149,9 +149,10 @@ If a key leaks, make a new one at the provider, put it in the host's settings, a
 
 ## Redis: traffic limits and faster pages
 
-Redis is optional. Set `REDIS_URL` to turn it on. It does two jobs:
+Redis is optional. Set `REDIS_URL` to turn it on. It does these jobs:
 
-- **Traffic limits.** Wrong passwords, sign-ups, password resets, parents' codes, applications and contact messages are limited, as is the total number of requests from one IP address (`REQUESTS_PER_MINUTE`, 3000 by default). Redis keeps the counts when the API restarts and shares them between copies of the API. The limits for one address are generous, because a whole class can share one Wi-Fi. Emails and IP addresses are stored only as scrambled codes.
+- **Traffic limits.** Wrong passwords, sign-ups, password resets, parents' codes, applications and contact messages are limited, as is the total number of requests from one IP address (`REQUESTS_PER_MINUTE`, 3000 by default) and from one signed-in person (`USER_REQUESTS_PER_MINUTE`, 600). Checkout, payment checks, exports and uploads have stricter limits per person and per address (`ACTION_…` and below in `constants.py`). A refused request gets a 429 with a `Retry-After` header. Redis keeps the counts when the API restarts and shares them between copies of the API. The limits for one address are generous, because a whole class can share one Wi-Fi. Emails and IP addresses are stored only as scrambled codes.
+- **Whose address counts.** The API never simply believes an `X-Forwarded-For` header, because anyone can send one. It takes the visitor's address from the website when both have the same `API_PROXY_SECRET`, and otherwise from the entry that the host's own proxies added (`TRUSTED_PROXY_HOPS`).
 - **Faster pages.** Answers that are read often are kept, so they don't need the database:
 
   | Answer | Kept for up to | Emptied by |
@@ -222,6 +223,8 @@ A setup that fits the free and low tiers: the website on **Cloudflare Workers** 
    | `COOKIE_SAMESITE` | `lax` if the website and API share a domain (`hawkorbit.org` and `api.hawkorbit.org`), otherwise `none` |
    | `MEDIA_STORAGE` | `s3` |
    | `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_PUBLIC_URL` | From step 1 |
+   | `API_PROXY_SECRET` | A long random value, when the website forwards API requests. Set the same value on the website |
+   | `TRUSTED_PROXY_HOPS` | How many proxies the host puts in front of the API: `3` on Render |
    | `SITE_URL` | `https://hawkorbit.org`, the website's address. Receipts and password reset links are built from it. |
    | `BREVO_API_KEY`, `MAIL_FROM`, `APPLICATIONS_EMAIL` | See [Application emails](#application-emails) |
 
@@ -250,6 +253,7 @@ The API also runs on free plans: **Render**'s free web service (Docker, root dir
    | Variable | Value |
    | --- | --- |
    | `NEXT_PUBLIC_API_URL` | `/api` |
+   | `API_PROXY_SECRET` | The same value as on the API. Add it as an encrypted runtime **secret**, not as a build variable |
    | `API_ORIGIN` | The API's address, such as `https://hawk-orbit-api.up.railway.app` |
    | `NEXT_PUBLIC_SITE_URL` | The website's address, such as `https://hawk-orbit.<your-subdomain>.workers.dev` |
 

@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.constants import (
+    ADMIN_LOGIN_ADDRESS_LIMIT,
     ADMIN_LOGIN_LOCK_SECONDS,
     ADMIN_LOGIN_MAX_FAILURES,
     ADMIN_TOKEN_TYPE,
@@ -20,6 +21,7 @@ from app.constants import (
 from app.database import utcnow
 from app.models import AdminUser
 from app.services import rate_limit
+from app.services.rate_limit import Limit
 
 password_hash = PasswordHash.recommended()
 
@@ -80,6 +82,14 @@ def create_session_token(admin_id: int) -> str:
 def read_session_token(token: str) -> int | None:
     """Return the admin id in a valid session token, or None if it is invalid or expired."""
     return read_token(token, ADMIN_TOKEN_TYPE)
+
+
+async def check_address(visitor: str) -> None:
+    """Stop one address from trying many admin emails."""
+    await rate_limit.check(
+        "Too many sign-in tries. Please wait a few minutes and try again.",
+        Limit(f"admin sign-in from {visitor}", ADMIN_LOGIN_ADDRESS_LIMIT, ADMIN_LOGIN_LOCK_SECONDS),
+    )
 
 
 async def _claim_attempt(email: str) -> None:

@@ -14,7 +14,7 @@ from app.constants import (
     GALLERY_PAGE_MAX,
     PROGRAMME_MAX_LENGTH,
 )
-from app.dependencies import CurrentAdmin, SessionDep
+from app.dependencies import CurrentAdmin, SessionDep, UploadLimit
 from app.schemas.gallery import (
     AlbumDetailOut,
     AlbumInput,
@@ -173,7 +173,12 @@ async def get_photo(photo_id: int, session: SessionDep, _: CurrentAdmin) -> Phot
     return gallery_service.photo_out(await gallery_service.get_photo_or_404(session, photo_id))
 
 
-@admin_router.post("/photos", response_model=PhotoOut, status_code=status.HTTP_201_CREATED)
+@admin_router.post(
+    "/photos",
+    response_model=PhotoOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[UploadLimit],
+)
 async def upload_photo(
     session: SessionDep,
     _: CurrentAdmin,
@@ -237,7 +242,7 @@ async def update_photo(
     return gallery_service.photo_out(await gallery_service.update_photo(session, photo_id, data))
 
 
-@admin_router.put("/photos/{photo_id}/image", response_model=PhotoOut)
+@admin_router.put("/photos/{photo_id}/image", response_model=PhotoOut, dependencies=[UploadLimit])
 async def edit_photo_image(
     photo_id: int,
     session: SessionDep,

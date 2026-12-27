@@ -5,8 +5,16 @@ from fastapi import APIRouter, BackgroundTasks, Header, Query, Request, status
 from fastapi.responses import RedirectResponse, Response
 
 from app.config import get_settings
-from app.constants import TOTAL_HEADER
-from app.dependencies import CurrentAdmin, CurrentStudent, PageLimit, PageOffset, SessionDep
+from app.constants import CHECKOUT_LIMIT, EXPORT_LIMIT, PAYMENT_CHECK_LIMIT, TOTAL_HEADER
+from app.dependencies import (
+    CurrentAdmin,
+    CurrentStudent,
+    PageLimit,
+    PageOffset,
+    SessionDep,
+    admin_limit,
+    student_limit,
+)
 from app.models import Payment
 from app.schemas.course import (
     CheckoutOut,
@@ -36,7 +44,11 @@ async def _queue_receipts(session, background: BackgroundTasks, payments: list[P
 # Buyers
 
 
-@learn_router.post("/courses/{slug}/checkout", response_model=CheckoutOut)
+@learn_router.post(
+    "/courses/{slug}/checkout",
+    response_model=CheckoutOut,
+    dependencies=[student_limit("checkout", CHECKOUT_LIMIT)],
+)
 async def start_checkout(slug: str, student: CurrentStudent, session: SessionDep) -> CheckoutOut:
     """Create (or reuse) a Razorpay order for a paid course, to open Checkout with."""
     return await payment_service.start_checkout(session, student, slug)
@@ -57,7 +69,11 @@ async def confirm_payment(
     return await learning_service.learn_course(session, student, slug)
 
 
-@learn_router.post("/courses/{slug}/payment/check", response_model=PaymentCheckOut)
+@learn_router.post(
+    "/courses/{slug}/payment/check",
+    response_model=PaymentCheckOut,
+    dependencies=[student_limit("payment check", PAYMENT_CHECK_LIMIT)],
+)
 async def check_payment(
     slug: str, student: CurrentStudent, session: SessionDep, background: BackgroundTasks
 ) -> PaymentCheckOut:
@@ -155,7 +171,7 @@ async def list_payments(
     return await payment_service.list_payments(session, **filters, limit=limit, offset=offset)
 
 
-@admin_router.get("/export.csv")
+@admin_router.get("/export.csv", dependencies=[admin_limit("export", EXPORT_LIMIT)])
 async def export_payments(
     session: SessionDep,
     _: CurrentAdmin,

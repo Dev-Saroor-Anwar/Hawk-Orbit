@@ -97,6 +97,7 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
     if (!(err instanceof ApiError)) return t.errors.general;
     if (err.status === 0) return t.errors.network;
     if (err.status === 503) return t.course.paymentUnavailable;
+    if (err.status === 429) return t.account.tooMany;
     if (err.status === 400) return t.course.confirmFailed;
     return t.errors.general;
   }
@@ -139,7 +140,7 @@ export function EnrollPanel({ course, locale, t, siteName }: { course: CourseDet
       try {
         await studentApi.confirmPayment(course.slug, result);
       } catch (err) {
-        if (err instanceof ApiError && (err.status === 409 || err.status === 0 || err.status >= 500)) {
+        if (err instanceof ApiError && (err.status === 409 || err.status === 429 || err.status === 0 || err.status >= 500)) {
           setBusy(null);
           await keepChecking();
           return;
