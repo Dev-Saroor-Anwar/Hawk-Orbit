@@ -1,7 +1,7 @@
 """Student accounts, enrolment, lesson progress and certificates."""
 
+import asyncio
 import hmac
-import logging
 import secrets
 from datetime import timedelta
 
@@ -42,15 +42,15 @@ from app.schemas.course import (
     StudentOut,
     StudentSignup,
 )
-from app.services import cache, parent_codes, rate_limit
+from app.services import cache, jobs, parent_codes, rate_limit
 from app.services.access import access_end, access_out, aware, can_renew, is_active, renew
 from app.services.auth import (
     DUMMY_HASH,
     create_token,
-    hash_password,
+    hash_password_async,
     password_stamp,
     read_stamped_token,
-    verify_password,
+    verify_password_async,
 )
 from app.services.courses import (
     course_out,
@@ -61,8 +61,6 @@ from app.services.courses import (
 from app.services.gallery import not_found
 from app.services.mailer import send_email
 from app.services.rate_limit import Limit
-
-logger = logging.getLogger(__name__)
 
 # Accounts
 
@@ -195,7 +193,7 @@ async def sign_up(session: AsyncSession, data: StudentSignup) -> Student:
     student = Student(
         name=name,
         email=email,
-        password_hash=hash_password(data.password),
+        password_hash=await hash_password_async(data.password),
         parent_email=parent_email,
     )
     session.add(student)
@@ -229,9 +227,9 @@ async def sign_in(session: AsyncSession, email: str, password: str) -> Student |
     await _delete_unconfirmed(session)
     student = await _student_by_email(session, email)
     if student is None:
-        verify_password(password, DUMMY_HASH)
+        await verify_password_async(password, DUMMY_HASH)
         return None
-    if not student.is_active or not verify_password(password, student.password_hash):
+    if not student.is_active or not await verify_password_async(password, student.password_hash):
         return None
     return student
 
@@ -296,21 +294,29 @@ RESET_EMAILS = {
 }
 
 
-async def reset_email(session: AsyncSession, email: str, language: str) -> dict[str, str] | None:
-    """The email with a reset link for this address. None if it has no active account, or
-    has been sent several already, so nobody can flood a student's inbox."""
+async def request_reset(session: AsyncSession, email: str, language: str) -> None:
+    """Have a reset link emailed to this address. Whether it has an account is only looked
+    up later, in the background, so neither the answer nor its speed gives that away. After
+    several requests nothing more is sent, so nobody can flood a student's inbox."""
     if not get_settings().can_send_email:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "We can't send emails right now. Please contact us and we'll help you sign in.",
         )
-    student = await _student_by_email(session, email)
-    if student is None or not student.is_active or student.awaits_parent:
-        return None
-    limit = Limit(f"reset email {student.id}", PASSWORD_RESET_EMAILS_PER_HOUR, 3600)
+    limit = Limit(f"reset email {email.lower()}", PASSWORD_RESET_EMAILS_PER_HOUR, 3600)
     if await rate_limit.wait_time(limit):
-        return None
+        return
+    await jobs.add(session, "password-reset-email", {"email": email, "language": language})
+    await session.commit()
 
+
+async def email_reset_link(session: AsyncSession, payload: dict, key: str) -> bool:
+    """Send the link, if the address has an active account. The link is made here, so it is
+    never stored and its hour starts now."""
+    student = await _student_by_email(session, payload["email"])
+    if student is None or not student.is_active or student.awaits_parent:
+        return True
+    language = payload["language"]
     token = create_token(
         student.id,
         PASSWORD_RESET_TOKEN_TYPE,
@@ -321,17 +327,14 @@ async def reset_email(session: AsyncSession, email: str, language: str) -> dict[
     prefix = "" if language == "en" else f"/{language}"
     link = f"{get_settings().site_url.rstrip('/')}{prefix}/account/reset-password#{token}"
     subject, body = RESET_EMAILS[language]
-    return {
-        "to": student.email,
-        "subject": subject,
-        "body": body.format(name=student.name, link=link, minutes=PASSWORD_RESET_MINUTES),
-    }
-
-
-def send_reset_email(message: dict[str, str]) -> None:
-    """Runs after the response, so its speed doesn't show whether an account exists."""
-    if not send_email(**message, reply_to=get_settings().applications_email or None):
-        logger.error("A password reset email could not be sent.")
+    return await asyncio.to_thread(
+        send_email,
+        to=student.email,
+        subject=subject,
+        body=body.format(name=student.name, link=link, minutes=PASSWORD_RESET_MINUTES),
+        reply_to=get_settings().applications_email or None,
+        idempotency_key=key,
+    )
 
 
 async def reset_password(session: AsyncSession, token: str, password: str) -> Student:
@@ -343,7 +346,7 @@ async def reset_password(session: AsyncSession, token: str, password: str) -> St
             status.HTTP_400_BAD_REQUEST,
             "This link has expired or was already used. Ask for a new one.",
         )
-    student.password_hash = hash_password(password)
+    student.password_hash = await hash_password_async(password)
     await session.commit()
     await session.refresh(student)
     return student

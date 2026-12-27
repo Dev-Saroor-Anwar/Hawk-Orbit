@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { adminApi, PAGE_SIZE, type PaymentFilters } from "@/lib/admin-api";
 import { formatPrice, formatTimestamp, type Course, type Payment, type PaymentSettings, type PaymentSummary } from "@/lib/api";
 
+import { ExportButton } from "./export-button";
 import { DangerButton, inputClass, Pager, SecondaryButton } from "./ui";
 
 const statusLabel: Record<Payment["status"], string> = {
@@ -214,12 +215,7 @@ export function PaymentsAdmin() {
           <label htmlFor="filter-q" className="text-sm font-semibold text-ink">Search</label>
           <input id="filter-q" name="q" type="search" placeholder="Name, email or Razorpay ID, then Enter" className={inputClass} />
         </form>
-        <a
-          href={adminApi.paymentsExportUrl(filters)}
-          className="inline-flex min-h-11 items-center rounded-full border border-navy-900/20 bg-white px-5 text-sm font-semibold text-navy-900 hover:border-navy-900"
-        >
-          Download CSV
-        </a>
+        <ExportButton filters={filters} />
       </div>
 
       <p aria-live="polite" className="text-sm text-emerald-800 empty:hidden">

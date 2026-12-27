@@ -1,23 +1,21 @@
 """Lecture videos uploaded in the admin panel.
 
-They are kept apart from public media: locally in PRIVATE_MEDIA_DIR, which the API
-never serves as static files, and in production in S3_PRIVATE_BUCKET, a bucket with
-public access off. A student whose access is current gets a link that carries a
-signed token, valid for a few hours; the API checks it and streams the file, or sends
-the browser on to a short-lived signed bucket URL.
+They are kept apart from public media, see ``private_files.py``. A student whose access is
+current gets a link that carries a signed token, valid for a few hours; the API checks it
+and streams the file, or sends the browser on to a short-lived signed bucket URL.
 """
 
-import shutil
+import asyncio
 import uuid
 from datetime import timedelta
-from pathlib import Path
-from typing import BinaryIO
 
 from fastapi import HTTPException, UploadFile, status
 
 from app.config import get_settings
 from app.constants import LESSON_VIDEO_FOLDER, VIDEO_LINK_HOURS, VIDEO_TOKEN_TYPE
+from app.services import private_files
 from app.services.auth import create_token, read_token
+from app.services.storage import s3_client
 
 # What the first bytes of each accepted kind of file look like.
 WEBM_MAGIC = b"\x1a\x45\xdf\xa3"
@@ -35,50 +33,6 @@ def sniff_video(head: bytes) -> str | None:
     if head[4:8] == b"ftyp":
         return "mov" if head[8:10] == b"qt" else "mp4"
     return None
-
-
-def _local_root() -> Path:
-    return get_settings().private_media_dir.resolve()
-
-
-def local_path(relative: str) -> Path | None:
-    root = _local_root()
-    target = (root / relative).resolve()
-    return target if target.is_relative_to(root) and target.is_file() else None
-
-
-def _s3():
-    from app.services.storage import _s3_client
-
-    return _s3_client(get_settings())
-
-
-def _write(relative: str, source: BinaryIO, content_type: str) -> None:
-    settings = get_settings()
-    if settings.media_storage == "s3":
-        _s3().upload_fileobj(
-            source,
-            settings.s3_private_bucket,
-            relative,
-            ExtraArgs={"ContentType": content_type},
-        )
-        return
-    target = _local_root() / relative
-    target.parent.mkdir(parents=True, exist_ok=True)
-    with target.open("wb") as out:
-        shutil.copyfileobj(source, out, length=1024 * 1024)
-
-
-def delete_video(relative: str | None) -> None:
-    if not relative:
-        return
-    settings = get_settings()
-    if settings.media_storage == "s3":
-        _s3().delete_object(Bucket=settings.s3_private_bucket, Key=relative)
-        return
-    target = local_path(relative)
-    if target is not None:
-        target.unlink()
 
 
 async def save_video(upload: UploadFile) -> tuple[str, str, int]:
@@ -104,7 +58,7 @@ async def save_video(upload: UploadFile) -> tuple[str, str, int]:
         raise _invalid("Upload an MP4, MOV or WebM video file.")
     upload.file.seek(0)
     relative = f"{LESSON_VIDEO_FOLDER}/{uuid.uuid4().hex}.{kind}"
-    _write(relative, upload.file, VIDEO_TYPES[kind])
+    await asyncio.to_thread(private_files.save, relative, upload.file, VIDEO_TYPES[kind])
     return relative, VIDEO_TYPES[kind], size
 
 
@@ -131,6 +85,6 @@ def signed_bucket_url(relative: str, content_type: str | None) -> str:
     params = {"Bucket": settings.s3_private_bucket, "Key": relative}
     if content_type:
         params["ResponseContentType"] = content_type
-    return _s3().generate_presigned_url(
+    return s3_client(settings).generate_presigned_url(
         "get_object", Params=params, ExpiresIn=VIDEO_LINK_HOURS * 3600
     )

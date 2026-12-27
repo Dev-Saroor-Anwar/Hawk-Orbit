@@ -7,6 +7,8 @@ os.environ["MEDIA_DIR"] = tempfile.mkdtemp(prefix="ho-media-")
 os.environ["SECRET_KEY"] = "test-secret-key-for-the-test-suite-only"
 # Tests that need Redis use a fake one (see test_redis.py), never a real server.
 os.environ["REDIS_URL"] = ""
+# Background jobs run right after the request that added them (see JobsClient).
+os.environ["JOBS_IN_API"] = "false"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -17,7 +19,7 @@ from app.database import Base  # noqa: E402
 from app.dependencies import get_session  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import AdminUser  # noqa: E402
-from app.services import rate_limit  # noqa: E402
+from app.services import jobs, rate_limit  # noqa: E402
 from app.services.auth import hash_password  # noqa: E402
 
 ADMIN_EMAIL = "admin@example.com"
@@ -29,6 +31,36 @@ def _reset_rate_limits() -> Iterator[None]:
     rate_limit.reset_memory()
     yield
     rate_limit.reset_memory()
+
+
+class InlineRunner(jobs.Runner):
+    """Notes that there are new jobs, instead of running them in the background."""
+
+    news = False
+
+    def wake(self) -> None:
+        self.news = True
+
+
+class JobsClient(TestClient):
+    """Runs the background jobs that a request added before returning its answer."""
+
+    runner: InlineRunner
+    run_jobs = True
+
+    def request(self, *args, **kwargs):
+        response = super().request(*args, **kwargs)
+        if self.run_jobs:
+            self.portal.call(self.work)
+        return response
+
+    async def work(self) -> None:
+        await jobs.announced()
+        while self.runner.news:
+            self.runner.news = False
+            while (await self.runner.run_next())[0]:
+                pass
+            await jobs.announced()
 
 
 @pytest.fixture
@@ -54,9 +86,14 @@ def client() -> Iterator[TestClient]:
             await session.commit()
 
     app.dependency_overrides[get_session] = override_session
-    with TestClient(app) as test_client:
+    runner = InlineRunner(sessions, workers=0)
+    runner.queue_filled = True
+    with JobsClient(app) as test_client:
+        test_client.runner = runner
+        jobs._runners.add(runner)
         test_client.portal.call(setup)
         yield test_client
+        jobs._runners.discard(runner)
     app.dependency_overrides.clear()
 
 

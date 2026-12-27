@@ -11,6 +11,7 @@ import {
   type GalleryAlbumDetail,
   type GalleryCategory,
   type GalleryPhoto,
+  type Job,
   type Payment,
   type PaymentSettings,
   type PaymentSummary,
@@ -156,6 +157,9 @@ export const adminApi = {
     request<GalleryPhoto[]>(`/admin/gallery/photos${categoryId ? `?category_id=${categoryId}` : ""}`),
   getPhoto: (id: number) => request<GalleryPhoto>(`/admin/gallery/photos/${id}`),
   uploadPhoto: (data: FormData) => request<GalleryPhoto>("/admin/gallery/photos", { method: "POST", body: data }),
+  /** Uploads a photo to be processed in the background. Sending the same key again never adds it twice. */
+  queuePhoto: (data: FormData, key: string) =>
+    request<Job>("/admin/gallery/photos/jobs", { method: "POST", body: data, headers: { "Idempotency-Key": key } }),
   updatePhoto: (id: number, data: FormData) =>
     request<GalleryPhoto>(`/admin/gallery/photos/${id}`, { method: "PUT", body: data }),
   editPhotoImage: (id: number, data: FormData) =>
@@ -213,6 +217,7 @@ export const adminApi = {
 
   listPayments: (filters: PaymentFilters, page: number) => requestPage<Payment>(`/admin/payments${paymentQuery(filters)}`, page),
   paymentsExportUrl: (filters: PaymentFilters = {}) => `${API_URL}/admin/payments/export.csv${paymentQuery(filters)}`,
+  exportPayments: (filters: PaymentFilters) => request<Job>(`/admin/payments/export${paymentQuery(filters)}`, { method: "POST" }),
   paymentSettings: () => request<PaymentSettings>("/admin/payments/settings"),
   paymentSummary: () => request<PaymentSummary>("/admin/payments/summary"),
   refundPayment: (id: number, removeAccess: boolean) =>
@@ -221,6 +226,12 @@ export const adminApi = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ remove_access: removeAccess }),
     }),
+
+  listJobs: (failedOnly: boolean) => request<Job[]>(`/admin/jobs${failedOnly ? "?status=failed" : ""}`),
+  getJobs: (ids: string[]) => request<Job[]>(`/admin/jobs?${new URLSearchParams(ids.map((id) => ["ids", id]))}`),
+  retryJob: (id: string) => request<Job>(`/admin/jobs/${id}/retry`, { method: "POST" }),
+  dismissJob: (id: string) => request<void>(`/admin/jobs/${id}`, { method: "DELETE" }),
+  jobFileUrl: (id: string) => `${API_URL}/admin/jobs/${id}/file`,
 
   listSiteImages: () => request<SiteImageSlot[]>("/admin/site-images"),
   setSiteImage: (key: string, data: FormData) =>

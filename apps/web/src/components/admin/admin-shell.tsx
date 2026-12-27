@@ -16,6 +16,7 @@ const sections = [
   { label: "Gallery", href: "/admin/gallery" },
   { label: "Albums", href: "/admin/albums" },
   { label: "Team members", href: "/admin/team" },
+  { label: "Background jobs", href: "/admin/jobs" },
 ];
 
 export function AdminShell({ children }: { children: ReactNode }) {

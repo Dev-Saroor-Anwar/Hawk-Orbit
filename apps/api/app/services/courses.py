@@ -1,6 +1,8 @@
 """Course categories, courses and their video lessons, as admins manage them and
 visitors browse them."""
 
+import asyncio
+
 from fastapi import HTTPException, UploadFile, status
 from sqlalchemy import exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,10 +32,12 @@ from app.schemas.course import (
     Video,
     VideoFileOut,
 )
+from app.services import private_files
 from app.services.access import is_active
+from app.services.file_cleanup import delete_later
 from app.services.gallery import invalid, not_found, slugify
-from app.services.media import delete_media, media_url, save_image
-from app.services.private_videos import delete_video, preview_path, save_video, stream_path
+from app.services.media import media_url, save_image
+from app.services.private_videos import preview_path, save_video, stream_path
 from app.services.video import parse_video_url
 
 CATEGORY_ORDER = (CourseCategory.sort_order, CourseCategory.name)
@@ -338,8 +342,8 @@ async def update_course(
         course.cover_path = await save_image(cover, COURSE_COVER_FOLDER, COURSE_COVER_MAX_SIZE)
     elif remove_cover:
         old_cover, course.cover_path = course.cover_path, None
+    await delete_later(session, media=[old_cover])
     await session.commit()
-    delete_media(old_cover)
     session.expire_all()
     return await admin_course(session, course_id)
 
@@ -375,10 +379,8 @@ async def delete_course(session: AsyncSession, course_id: int) -> None:
     cover = course.cover_path
     videos = [lesson.video_path for lesson in course.lessons]
     await session.delete(course)
+    await delete_later(session, media=[cover], private=videos)
     await session.commit()
-    delete_media(cover)
-    for video in videos:
-        delete_video(video)
 
 
 # Lessons
@@ -445,7 +447,7 @@ async def add_lesson(
     try:
         await session.commit()
     except Exception:
-        delete_video(lesson.video_path)
+        await asyncio.to_thread(private_files.delete, lesson.video_path)
         raise
     session.expire_all()
     return await admin_course(session, course_id)
@@ -472,8 +474,8 @@ async def update_lesson(
         old_video = _clear_video(lesson)
     for field, value in clean.__dict__.items():
         setattr(lesson, field, value)
+    await delete_later(session, private=[old_video])
     await session.commit()
-    delete_video(old_video)
     session.expire_all()
     return await admin_course(session, course_id)
 
@@ -483,8 +485,8 @@ async def delete_lesson(session: AsyncSession, lesson_id: int) -> AdminCourseDet
     course_id = lesson.course_id
     video = lesson.video_path
     await session.delete(lesson)
+    await delete_later(session, private=[video])
     await session.commit()
-    delete_video(video)
     session.expire_all()
     return await admin_course(session, course_id)
 

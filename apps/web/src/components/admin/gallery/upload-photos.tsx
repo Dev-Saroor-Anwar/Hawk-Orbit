@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 
-import { adminApi } from "@/lib/admin-api";
+import { adminApi, ApiError } from "@/lib/admin-api";
+import { waitForJob } from "@/lib/jobs";
 
 import { AlbumSelect } from "../albums/album-select";
 import { Field, inputClass, PrimaryButton, SecondaryButton } from "../ui";
@@ -18,8 +19,10 @@ type Item = {
   key: string;
   file: File;
   preview: string;
-  status: "waiting" | "uploading" | "done" | "error";
+  status: "waiting" | "uploading" | "processing" | "done" | "error";
   message?: string;
+  /** Sent with the upload, so repeating it after a lost connection never adds the photo twice. */
+  uploadKey: string;
 };
 
 function checkFile(file: File): string | undefined {
@@ -55,6 +58,7 @@ export function UploadPhotos() {
         preview: URL.createObjectURL(file),
         status: problem ? "error" : "waiting",
         message: problem,
+        uploadKey: crypto.randomUUID(),
       } satisfies Item;
     });
     setItems((current) => [...current, ...added]);
@@ -74,6 +78,24 @@ export function UploadPhotos() {
     if (event.dataTransfer.files.length) addFiles(event.dataTransfer.files);
   }
 
+  function update(key: string, change: Partial<Item>) {
+    setItems((current) => current.map((item) => (item.key === key ? { ...item, ...change } : item)));
+  }
+
+  /** Follows a photo's background job to its end. */
+  async function follow(key: string, jobId: string) {
+    try {
+      const job = await waitForJob(jobId, (progress) => {
+        if (progress.error) update(key, { message: "Didn’t work yet, trying again soon…" });
+      });
+      // Sending the photo again after this must start a new job, not return the failed one.
+      if (job.status === "failed") update(key, { status: "error", message: job.error ?? "Failed", uploadKey: crypto.randomUUID() });
+      else update(key, { status: "done", message: undefined });
+    } catch (err) {
+      update(key, { status: "error", message: err instanceof Error ? err.message : "Could not check this photo." });
+    }
+  }
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const shared = new FormData(event.currentTarget);
@@ -82,24 +104,38 @@ export function UploadPhotos() {
     if (!shared.get("album_id")) shared.delete("album_id");
 
     setRunning(true);
+    const processing: Promise<void>[] = [];
     for (const item of items.filter((i) => i.status === "waiting" || (i.status === "error" && !checkFile(i.file)))) {
-      setItems((current) => current.map((i) => (i.key === item.key ? { ...i, status: "uploading", message: undefined } : i)));
+      update(item.key, { status: "uploading", message: undefined });
       const data = new FormData();
       shared.forEach((value, key) => data.append(key, value));
       data.set("photo", item.file);
       try {
-        await adminApi.uploadPhoto(data);
-        setItems((current) => current.map((i) => (i.key === item.key ? { ...i, status: "done" } : i)));
+        const job = await adminApi.queuePhoto(data, item.uploadKey);
+        update(item.key, { status: "processing" });
+        processing.push(follow(item.key, job.id));
       } catch (err) {
-        const message = err instanceof Error ? err.message : "Upload failed";
-        setItems((current) => current.map((i) => (i.key === item.key ? { ...i, status: "error", message } : i)));
+        // Without private storage the server can't keep the photo for later, so it is processed while we wait.
+        if (err instanceof ApiError && err.status === 503) {
+          try {
+            await adminApi.uploadPhoto(data);
+            update(item.key, { status: "done" });
+            continue;
+          } catch (second) {
+            err = second;
+          }
+        }
+        update(item.key, { status: "error", message: err instanceof Error ? err.message : "Upload failed" });
       }
     }
+    await Promise.all(processing);
     setRunning(false);
   }
 
   const done = items.filter((i) => i.status === "done").length;
   const failed = items.filter((i) => i.status === "error").length;
+  const processing = items.filter((i) => i.status === "processing").length;
+  const uploading = items.some((i) => i.status === "uploading");
   const pending = items.filter((i) => i.status === "waiting" || (i.status === "error" && !checkFile(i.file))).length;
   const finished = !running && items.length > 0 && pending === 0;
 
@@ -180,8 +216,9 @@ export function UploadPhotos() {
               {items.length} {items.length === 1 ? "photo" : "photos"} selected
             </h2>
             <p aria-live="polite" className="text-sm text-ink-muted">
-              {running ? `Uploading ${done + 1} of ${done + pending}…` : null}
-              {finished ? `${done} uploaded${failed ? `, ${failed} could not be uploaded` : ""}.` : null}
+              {running && uploading ? `Uploading ${done + processing + 1} of ${done + processing + pending + 1}…` : null}
+              {running && !uploading && processing ? `Processing ${processing} ${processing === 1 ? "photo" : "photos"}. You can leave this page.` : null}
+              {finished || (!running && done > 0) ? `${done} uploaded${failed ? `, ${failed} could not be uploaded` : ""}.` : null}
             </p>
           </div>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
@@ -189,7 +226,7 @@ export function UploadPhotos() {
               <li key={item.key} className="overflow-hidden rounded-xl bg-white ring-1 ring-navy-900/10">
                 <div className="relative aspect-square bg-sky-100">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={item.preview} alt="" className={`size-full object-cover ${item.status === "uploading" ? "opacity-50" : ""}`} />
+                  <img src={item.preview} alt="" className={`size-full object-cover ${item.status === "uploading" || item.status === "processing" ? "opacity-50" : ""}`} />
                   {item.status === "waiting" && !running ? (
                     <button
                       type="button"
@@ -211,6 +248,7 @@ export function UploadPhotos() {
                 >
                   {item.status === "waiting" && "Ready"}
                   {item.status === "uploading" && "Uploading…"}
+                  {item.status === "processing" && (item.message ?? "Processing…")}
                   {item.status === "done" && "Uploaded"}
                   {item.status === "error" && (item.message ?? "Failed")}
                 </p>
@@ -222,7 +260,7 @@ export function UploadPhotos() {
 
       <div className="flex flex-wrap gap-3">
         <PrimaryButton type="submit" disabled={running || pending === 0}>
-          {running ? "Uploading…" : failed && pending ? "Try the failed ones again" : `Upload ${pending || ""} ${pending === 1 ? "photo" : "photos"}`.replace("  ", " ")}
+          {running ? (uploading ? "Uploading…" : "Processing…") : failed && pending ? "Try the failed ones again" : `Upload ${pending || ""} ${pending === 1 ? "photo" : "photos"}`.replace("  ", " ")}
         </PrimaryButton>
         {finished && done > 0 ? (
           <Link

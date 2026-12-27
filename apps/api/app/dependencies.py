@@ -3,7 +3,7 @@
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import Cookie, Depends, HTTPException, Query, Request, params, status
+from fastapi import Cookie, Depends, Header, HTTPException, Query, Request, params, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -97,3 +97,7 @@ def admin_limit(name: str, count: int) -> params.Depends:
 
 
 UploadLimit = admin_limit("upload", UPLOAD_LIMIT)
+
+# A random value the browser makes for one upload or export, and sends again if it has to
+# repeat the request.
+IdempotencyKey = Annotated[str | None, Header(min_length=8, max_length=100)]

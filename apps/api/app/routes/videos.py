@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.config import get_settings
 from app.dependencies import SessionDep
 from app.models import Course, Lesson
-from app.services import private_videos
+from app.services import private_files, private_videos
 
 router = APIRouter(tags=["videos"])
 
@@ -24,7 +24,7 @@ def _play(lesson: Lesson | None, cache_seconds: int) -> Response:
     if get_settings().media_storage == "s3":
         url = private_videos.signed_bucket_url(lesson.video_path, lesson.video_type)
         return RedirectResponse(url, status_code=status.HTTP_307_TEMPORARY_REDIRECT)
-    path = private_videos.local_path(lesson.video_path)
+    path = private_files.local_path(lesson.video_path)
     if path is None:
         raise _missing()
     # FileResponse answers Range requests, so the player can seek without downloading

@@ -27,7 +27,7 @@ def redis_server(monkeypatch: pytest.MonkeyPatch) -> FakeServer:
     """A fake Redis. Must be asked for before ``client``, so the app starts with it."""
     server = FakeServer()
     monkeypatch.setattr(get_settings(), "redis_url", "redis://fake:6379/0")
-    monkeypatch.setattr(redis_store, "_new_client", lambda: FakeAsyncRedis(server=server))
+    monkeypatch.setattr(redis_store, "_new_client", lambda *_: FakeAsyncRedis(server=server))
     monkeypatch.setattr(redis_store, "RETRY_SECONDS", 0)
     return server
 

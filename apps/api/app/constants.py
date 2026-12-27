@@ -168,6 +168,29 @@ LIST_PAGE_MAX = 200
 TOTAL_HEADER = "X-Total-Count"
 UNREAD_HEADER = "X-Unread-Count"
 
+# Background jobs. A failed try is repeated after about 15 seconds, then 45, 135 and so on.
+JOB_RETRY_BASE_SECONDS = 15
+JOB_RETRY_FACTOR = 3
+JOB_RETRY_MAX_SECONDS = 3600
+# A worker that says nothing for this long after a job should have ended is taken for dead.
+JOB_LOCK_MARGIN_SECONDS = 30
+# How long Redis hides a job that was taken. Longer than any job's own time limit.
+JOB_LEASE_SECONDS = 360
+# How long a stopping server waits for its jobs. Hosts usually kill it after 30 seconds.
+JOB_STOP_SECONDS = 20
+# For a worker process: how long one wait for news from Redis lasts, and how often it looks
+# in the database while Redis is down.
+JOB_LISTEN_SECONDS = 60
+JOB_POLL_SECONDS = 5
+# Finished jobs and their files are kept for a while, and cleaned up at most this often.
+JOB_KEEP_DAYS = 1
+JOB_FAILED_KEEP_DAYS = 7
+JOB_TIDY_SECONDS = 3600
+# How many jobs the admin panel can follow in one request.
+JOB_IDS_MAX = 100
+UPLOAD_FOLDER = "uploads"
+EXPORT_FOLDER = "exports"
+
 # Database constraint names, so Alembic migrations get predictable names
 DB_NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",

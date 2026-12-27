@@ -147,7 +147,7 @@ Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `apps/api/.env` (test keys st
 
 If a key leaks, make a new one at the provider, put it in the host's settings, and delete the old one. Removing it from Git isn't enough, because this repo is public.
 
-## Redis: traffic limits and faster pages
+## Redis: traffic limits, faster pages and the job queue
 
 Redis is optional. Set `REDIS_URL` to turn it on. It does these jobs:
 
@@ -165,7 +165,9 @@ Redis is optional. Set `REDIS_URL` to turn it on. It does these jobs:
 
   A student's answer is stored under that student's ID, and only read after checking who is signed in. Passwords, payments and video links are never kept. The website also keeps its own copy of public pages for about a minute, as before.
 
-If Redis stops, the site keeps working: limits are counted in memory and pages are read from the database until it is back. `/health` shows `"redis": "ok"`, `"down"` or `"off"`.
+- **The job queue.** Hands out background jobs and times their retries, see [Background jobs](#background-jobs).
+
+If Redis stops, the site keeps working: limits are counted in memory, and pages and jobs are read from the database until it is back. `/health` shows `"redis": "ok"`, `"down"` or `"off"`.
 
 Nothing in Redis needs a backup.
 
@@ -174,6 +176,21 @@ Nothing in Redis needs a backup.
 The business name, email, phone and location in the footer, on the contact page and on the policy pages come from `legalName`, `email`, `phone` and `location` in `apps/web/src/content/en/site.ts` (the other languages translate `location` in their own `site.ts`). Empty values are not shown. They should match the KYC documents given to Razorpay.
 
 The Privacy Policy, Terms & Conditions and Refund & Cancellation Policy (with shipping and delivery) are plain text in each language's folder in `apps/web/src/content/`: `privacy.ts`, `terms.ts` and `refunds.ts`. Change all languages together and update the date at the top of each file. Have them reviewed before relying on them legally.
+
+## Background jobs
+
+Work that would hold up a visitor or admin runs in the background: emails, gallery photo processing, the payments CSV file and deleting old files. The admin panel shows how it is going, and **Background jobs** lists what failed.
+
+- **Queue and record.** Redis says which job is due and hides it from other workers while one works on it. The `jobs` table keeps each job, written in the same transaction as the payment or application it belongs to. So nothing is lost if Redis stops or forgets everything.
+- **Retries.** A failed try is repeated after about 15 seconds, then 45, 135 and so on, up to an hour. After the last one (6 for an email) the job is listed as failed, where an admin can try it again or remove it. Each kind has a time limit.
+- **Once only.** A receipt is queued once for each payment, and an upload sent twice with the same `Idempotency-Key` adds one photo. If the server dies between sending an email and noting it, the email may arrive twice; Brevo prevents that for a retry within 15 minutes.
+- **Clean-up.** Finished jobs and their files are deleted after a day, failed ones after a week.
+
+The API runs the jobs itself by default (`JOBS_IN_API=true`), which suits free hosting: it doesn't ask Redis or the database for work while there is none. To scale the work separately, set `JOBS_IN_API=false` on the API and start any number of workers with `apps/api/scripts/worker.sh` and the same settings, including `REDIS_URL`. `JOB_WORKERS` (2) is how many jobs one process does at a time. A stopping server lets its jobs finish for up to 20 seconds and hands the rest to another.
+
+With `MEDIA_STORAGE=s3`, uploads and exports wait in `S3_PRIVATE_BUCKET`. Without that bucket, the admin panel falls back to processing them while the admin waits.
+
+New kinds of job go in `app/services/job_handlers.py`.
 
 ## Application emails
 
@@ -216,7 +233,7 @@ A setup that fits the free and low tiers: the website on **Cloudflare Workers** 
    | --- | --- |
    | `ENVIRONMENT` | `production` |
    | `DATABASE_URL` | The database's connection URL, pasted as it is. `postgres://` and `postgresql://` are converted for the API. |
-   | `REDIS_URL` | The connection URL of a Redis database added next to Postgres. Optional but recommended, see [Redis](#redis-traffic-limits-and-faster-pages). |
+   | `REDIS_URL` | The connection URL of a Redis database added next to Postgres. Optional but recommended, see [Redis](#redis-traffic-limits-faster-pages-and-the-job-queue). |
    | `SECRET_KEY` | A long random value: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
    | `CORS_ORIGINS` | `["https://hawkorbit.org"]`, the website's address |
    | `COOKIE_SECURE` | `true` |
@@ -267,7 +284,7 @@ Try the Workers build locally with `pnpm --filter @hawk-orbit/web cf:preview`, w
 
 ### Wrong admin passwords
 
-After 5 wrong passwords in a row for an email, sign-in for that email is blocked for 15 minutes, even with the right password. Admins who are already signed in are not affected. The count is kept in Redis (see [Redis](#redis-traffic-limits-and-faster-pages)). Without Redis it is kept in the API's memory, so restarting the API clears it.
+After 5 wrong passwords in a row for an email, sign-in for that email is blocked for 15 minutes, even with the right password. Admins who are already signed in are not affected. The count is kept in Redis (see [Redis](#redis-traffic-limits-faster-pages-and-the-job-queue)). Without Redis it is kept in the API's memory, so restarting the API clears it.
 
 ### Admin sign-in across domains
 
