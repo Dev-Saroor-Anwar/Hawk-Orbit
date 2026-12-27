@@ -1,6 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response, status
 
 from app.config import get_settings
+from app.constants import STUDENT_CACHE_SECONDS
 from app.dependencies import CurrentStudent, SessionDep
 from app.models import Student
 from app.schemas.course import (
@@ -17,8 +18,8 @@ from app.schemas.course import (
     StudentOut,
     StudentSignup,
 )
+from app.services import cache, parent_codes
 from app.services import learning as learning_service
-from app.services import parent_codes
 
 router = APIRouter(prefix="/students", tags=["students"])
 learn_router = APIRouter(prefix="/learn", tags=["learning"])
@@ -150,9 +151,15 @@ async def me(student: CurrentStudent) -> StudentOut:
 
 
 @learn_router.get("/courses", response_model=list[MyCourseOut])
-async def my_courses(student: CurrentStudent, session: SessionDep) -> list[MyCourseOut]:
+async def my_courses(student: CurrentStudent, session: SessionDep) -> Response:
     """The signed-in student's courses, newest enrolment first."""
-    return await learning_service.my_courses(session, student)
+    return await cache.respond(
+        "my-courses",
+        list[MyCourseOut],
+        lambda: learning_service.my_courses(session, student),
+        seconds=STUDENT_CACHE_SECONDS,
+        student_id=student.id,
+    )
 
 
 @learn_router.get("/certificates", response_model=list[CertificateOut])

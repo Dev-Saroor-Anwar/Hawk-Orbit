@@ -5,6 +5,7 @@ from fastapi import APIRouter, Body, Form, Response, UploadFile, status
 from app.constants import (
     CATEGORY_NAME_MAX_LENGTH,
     COURSE_ACCESS_MONTHS_DEFAULT,
+    COURSE_CACHE_SECONDS,
     COURSE_DESCRIPTION_MAX_LENGTH,
     COURSE_LANGUAGE_MAX_LENGTH,
     COURSE_LEVEL_MAX_LENGTH,
@@ -54,6 +55,7 @@ async def list_public_categories(session: SessionDep) -> Response:
         "course-categories",
         list[CourseCategoryOut],
         lambda: course_service.list_categories(session, published_only=True),
+        seconds=COURSE_CACHE_SECONDS,
     )
 
 
@@ -69,6 +71,7 @@ async def list_public_courses(
         "courses",
         list[CourseOut],
         lambda: course_service.list_courses(session, published_only=True),
+        seconds=COURSE_CACHE_SECONDS,
     )
 
 
@@ -76,7 +79,10 @@ async def list_public_courses(
 async def get_public_course(slug: str, session: SessionDep) -> Response:
     """A published course and its lessons. Videos are only included for preview lessons."""
     return await cache.respond(
-        f"course:{slug}", CourseDetailOut, lambda: course_service.public_course(session, slug)
+        f"course:{slug}",
+        CourseDetailOut,
+        lambda: course_service.public_course(session, slug),
+        seconds=COURSE_CACHE_SECONDS,
     )
 
 

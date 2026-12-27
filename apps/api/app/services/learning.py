@@ -41,7 +41,7 @@ from app.schemas.course import (
     StudentOut,
     StudentSignup,
 )
-from app.services import parent_codes, rate_limit
+from app.services import cache, parent_codes, rate_limit
 from app.services.access import access_end, access_out, aware, can_renew, is_active, renew
 from app.services.auth import (
     DUMMY_HASH,
@@ -478,6 +478,7 @@ async def enroll(session: AsyncSession, student: Student, slug: str) -> LearnCou
             await session.commit()
         except IntegrityError:
             await session.rollback()
+    await cache.forget_student(student.id)
     return await learn_course(session, student, slug)
 
 
@@ -554,6 +555,7 @@ async def complete_lesson(
         session.add(LessonProgress(student_id=student.id, lesson_id=lesson.id))
         await session.commit()
     await _issue_certificate_if_complete(session, student, course, enrollment)
+    await cache.forget_student(student.id)
     return await learn_course(session, student, slug)
 
 

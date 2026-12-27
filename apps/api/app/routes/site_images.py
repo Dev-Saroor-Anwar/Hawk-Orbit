@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Form, Response, UploadFile, status
 
-from app.constants import ALT_TEXT_MAX_LENGTH
+from app.constants import ALT_TEXT_MAX_LENGTH, SITE_CACHE_SECONDS
 from app.dependencies import CurrentAdmin, SessionDep
 from app.schemas.site_image import SiteImageOut, SiteImageSlotOut
 from app.services import cache
@@ -20,6 +20,7 @@ async def get_site_images(session: SessionDep) -> Response:
         "site-images",
         dict[str, SiteImageOut],
         lambda: site_images_service.public_images(session),
+        seconds=SITE_CACHE_SECONDS,
     )
 
 
