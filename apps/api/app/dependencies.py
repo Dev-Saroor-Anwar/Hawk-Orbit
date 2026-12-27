@@ -59,6 +59,10 @@ async def get_current_student(request: Request, session: SessionDep) -> Student:
 CurrentStudent = Annotated[Student, Depends(get_current_student)]
 
 
+# For sign-in, sign-up and new passwords.
+PasswordPlace = Depends(auth_service.password_place)
+
+
 def visitor_address(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 

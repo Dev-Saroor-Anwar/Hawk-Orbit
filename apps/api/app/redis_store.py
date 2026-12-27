@@ -14,13 +14,14 @@ from typing import Literal
 from redis.asyncio import BlockingConnectionPool, Redis
 from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
-from redis.exceptions import RedisError
+from redis.exceptions import ConnectionError, RedisError
 
 from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-TIMEOUT_SECONDS = 0.5
+# Long enough that a small server in a rush doesn't take its own slowness for an outage.
+TIMEOUT_SECONDS = 2
 # After a failure, how long to do without Redis before trying it again.
 RETRY_SECONDS = 10
 
@@ -42,8 +43,9 @@ def _new_client(timeout: float = TIMEOUT_SECONDS) -> Redis:
         timeout=timeout,
         socket_connect_timeout=TIMEOUT_SECONDS,
         socket_timeout=timeout,
-        # One quick second try, because hosts close connections that sit idle.
-        retry=Retry(NoBackoff(), 1),
+        # One quick second try, because hosts close connections that sit idle. Not after a
+        # timeout, which would double the wait.
+        retry=Retry(NoBackoff(), 1, supported_errors=(ConnectionError,)),
     )
     return Redis.from_pool(pool)
 

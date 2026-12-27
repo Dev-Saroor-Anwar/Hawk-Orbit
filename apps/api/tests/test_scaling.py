@@ -2,6 +2,10 @@
 quick answers when busy, and nothing lost when a copy stops."""
 
 import asyncio
+import os
+import sys
+import threading
+import time
 from collections.abc import Iterator
 
 import pytest
@@ -70,6 +74,18 @@ def test_an_outage_signs_nobody_out(redis_server, client: TestClient) -> None:  
     assert signed_in.status_code == 200, signed_in.text
     redis_server.connected = True
     assert client.get("/students/me").status_code == 200
+
+
+def test_an_outage_does_not_bring_back_a_signed_out_cookie(
+    redis_server,  # noqa: F811
+    client: TestClient,
+) -> None:
+    sign_up(client)
+    copied = client.cookies[STUDENT_COOKIE]
+    client.post("/students/logout")
+    client.cookies.set(STUDENT_COOKIE, copied)
+    redis_server.connected = False
+    assert client.get("/students/me").status_code == 401
 
 
 def test_a_session_belongs_to_one_person(redis_server, client: TestClient) -> None:  # noqa: F811
@@ -156,42 +172,70 @@ def test_no_free_connection_is_a_quick_503(client: TestClient) -> None:
     assert response.headers["retry-after"] == "5"
 
 
-def test_too_many_sign_ins_at_once_are_told_to_wait(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
+PASSWORD_ROUTES = ["/auth/login", "/students/login", "/students/signup", "/students/reset-password"]
+
+
+@pytest.mark.parametrize("path", PASSWORD_ROUTES)
+def test_too_many_sign_ins_are_refused_before_any_work(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, path: str
 ) -> None:
-    monkeypatch.setattr(auth, "_waiting", auth.PASSWORD_QUEUE_MAX)
-    body = {"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}
-    busy = client.post("/auth/login", json=body)
+    async def used(*_):
+        raise AssertionError("the limits were asked first")
+
+    monkeypatch.setattr(auth.rate_limit, "check", used)
+    monkeypatch.setattr(auth, "_places_taken", auth.PASSWORD_QUEUE_MAX)
+    busy = client.post(path, json={})
     assert busy.status_code == 503
     assert busy.headers["retry-after"] == "5"
-    monkeypatch.setattr(auth, "_waiting", 0)
+
+
+def test_places_are_given_back(client: TestClient) -> None:
+    good = {"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}
+    for body in (good, good | {"password": "wrong-password"}, {}):
+        client.post("/auth/login", json=body)
+        assert auth._places_taken == 0
+
+
+def test_a_slow_server_lets_fewer_wait(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    body = {"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD}
+    monkeypatch.setattr(auth, "_places_taken", 6)
+    monkeypatch.setattr(auth, "_seconds_each", 2.0)
+    assert client.post("/auth/login", json=body).status_code == 503
+    monkeypatch.setattr(auth, "_seconds_each", 0.1)
+    assert client.post("/auth/login", json=body).status_code == 200
+    # One that is taking long counts before it is done.
+    monkeypatch.setattr(auth, "_started_at", time.monotonic() - 3)
+    assert client.post("/auth/login", json=body).status_code == 503
+    # Someone who is alone is never refused.
+    monkeypatch.setattr(auth, "_places_taken", 0)
     assert client.post("/auth/login", json=body).status_code == 200
 
 
-def test_only_a_few_passwords_are_checked_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
-    import threading
-    import time
-
+def test_passwords_are_checked_one_at_a_time_and_give_way(monkeypatch: pytest.MonkeyPatch) -> None:
     now = most = 0
-    lock = threading.Lock()
+    niceness = set()
 
     def slow(*_) -> bool:
         nonlocal now, most
-        with lock:
-            now += 1
-            most = max(most, now)
-        time.sleep(0.02)
-        with lock:
-            now -= 1
+        now += 1
+        most = max(most, now)
+        if sys.platform == "linux":
+            niceness.add(os.getpriority(os.PRIO_PROCESS, threading.get_native_id()))
+        time.sleep(0.01)
+        now -= 1
         return True
 
+    before = os.getpriority(os.PRIO_PROCESS, 0)
     monkeypatch.setattr(auth, "verify_password", slow)
 
     async def rush() -> None:
-        await asyncio.gather(*(auth.verify_password_async("a", "b") for _ in range(20)))
+        await asyncio.gather(*(auth.verify_password_async("a", "b") for _ in range(10)))
 
     asyncio.run(rush())
-    assert most == auth.PASSWORD_THREADS
+    assert most == 1
+    if sys.platform == "linux":
+        assert niceness == {auth.PASSWORD_NICENESS}
+        assert os.getpriority(os.PRIO_PROCESS, 0) == before
 
 
 # Page views

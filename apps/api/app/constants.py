@@ -214,9 +214,12 @@ COURSE_RENEWAL_PRICE_DEFAULT_INR = 50
 # Students can renew this many days before their access ends, as well as after.
 RENEW_EARLY_DAYS = 15
 
-# How many passwords are checked at once, and how many sign-ins may wait for their turn.
-PASSWORD_THREADS = 2
+# How many sign-ins may be under way at once, and how long the last of them may have to
+# wait. A small server reaches the second limit much sooner.
 PASSWORD_QUEUE_MAX = 40
+PASSWORD_WAIT_MAX_SECONDS = 10
+# How much sooner than a password check everything else gets the processor (nice, 0 to 19).
+PASSWORD_NICENESS = 10
 
 # How long "ready" is remembered, and how long the database may take to answer.
 READY_CHECK_SECONDS = 5

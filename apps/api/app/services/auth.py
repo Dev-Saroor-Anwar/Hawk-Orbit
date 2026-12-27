@@ -3,7 +3,11 @@
 import asyncio
 import hashlib
 import hmac
-from collections.abc import Callable
+import os
+import sys
+import threading
+import time
+from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import timedelta
@@ -21,8 +25,9 @@ from app.constants import (
     ADMIN_LOGIN_MAX_FAILURES,
     ADMIN_TOKEN_TYPE,
     JWT_ALGORITHM,
+    PASSWORD_NICENESS,
     PASSWORD_QUEUE_MAX,
-    PASSWORD_THREADS,
+    PASSWORD_WAIT_MAX_SECONDS,
 )
 from app.database import utcnow
 from app.models import AdminUser
@@ -43,27 +48,57 @@ def verify_password(password: str, hashed: str) -> bool:
     return password_hash.verify(password, hashed)
 
 
-# Hashing is slow on purpose and takes 64 MB each time. Threads of its own keep a rush of
-# sign-ins from freezing other requests, filling the memory or holding up emails.
-_hashing = ThreadPoolExecutor(PASSWORD_THREADS, thread_name_prefix="password")
-_waiting = 0
+def _step_back() -> None:
+    """Let the thread that answers requests go first when the processor is busy. On Linux
+    this counts for one thread, and for the helpers that hashing starts from it."""
+    if sys.platform == "linux":
+        os.setpriority(os.PRIO_PROCESS, threading.get_native_id(), PASSWORD_NICENESS)
 
 
-async def _in_turn[T](work: Callable[..., T], *args: str) -> T:
-    """Wait for a free thread, or answer 503 when too many are waiting already: they would
-    give up before their turn came."""
-    global _waiting
-    if _waiting >= PASSWORD_QUEUE_MAX:
+# Hashing is slow on purpose and takes 64 MB each time. One thread of its own keeps a rush
+# of sign-ins from freezing other requests, filling the memory or holding up emails. Each
+# hash already uses several processor cores where there are any.
+_hashing = ThreadPoolExecutor(1, thread_name_prefix="password", initializer=_step_back)
+# Sign-ins under way, and how long one password took lately.
+_places_taken = 0
+_seconds_each = 0.1
+_started_at: float | None = None
+
+
+def _expected_wait() -> float:
+    # The one being checked now may already have taken longer than the ones before.
+    so_far = time.monotonic() - _started_at if _started_at is not None else 0
+    return _places_taken * max(_seconds_each, so_far)
+
+
+async def password_place() -> AsyncIterator[None]:
+    """For routes that check or set a password: take a place in the queue before any other
+    work, or answer 503 at once when the wait would be too long."""
+    global _places_taken
+    if _places_taken >= PASSWORD_QUEUE_MAX or _expected_wait() > PASSWORD_WAIT_MAX_SECONDS:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,
             "Many people are signing in right now. Please try again in a few seconds.",
             headers={"Retry-After": "5"},
         )
-    _waiting += 1
+    _places_taken += 1
     try:
-        return await asyncio.get_running_loop().run_in_executor(_hashing, work, *args)
+        yield
     finally:
-        _waiting -= 1
+        _places_taken -= 1
+
+
+async def _in_turn[T](work: Callable[..., T], *args: str) -> T:
+    def timed() -> T:
+        global _seconds_each, _started_at
+        _started_at = start = time.monotonic()
+        try:
+            return work(*args)
+        finally:
+            _started_at = None
+            _seconds_each = 0.8 * _seconds_each + 0.2 * (time.monotonic() - start)
+
+    return await asyncio.get_running_loop().run_in_executor(_hashing, timed)
 
 
 async def hash_password_async(password: str) -> str:
