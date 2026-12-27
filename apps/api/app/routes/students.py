@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 
 from app.config import get_settings
 from app.constants import STUDENT_CACHE_SECONDS, STUDENT_TOKEN_TYPE
-from app.dependencies import CurrentStudent, SessionDep, VisitorAddress
+from app.dependencies import CurrentStudent, PasswordPlace, SessionDep, VisitorAddress
 from app.schemas.course import (
     CertificateOut,
     EnrollmentStatusOut,
@@ -42,6 +42,7 @@ def _set_cookie(response: Response, token: str) -> None:
     "/signup",
     response_model=StudentOut | ParentCodeNeeded,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[PasswordPlace],
 )
 async def sign_up(
     body: StudentSignup,
@@ -60,7 +61,7 @@ async def sign_up(
     return learning_service.student_out(student)
 
 
-@router.post("/login", response_model=StudentOut | ParentCodeNeeded)
+@router.post("/login", response_model=StudentOut | ParentCodeNeeded, dependencies=[PasswordPlace])
 async def sign_in(
     body: StudentLogin, visitor: VisitorAddress, response: Response, session: SessionDep
 ) -> StudentOut | ParentCodeNeeded:
@@ -110,7 +111,7 @@ async def forgot_password(
     await learning_service.request_reset(session, str(body.email), body.language)
 
 
-@router.post("/reset-password", response_model=StudentOut)
+@router.post("/reset-password", response_model=StudentOut, dependencies=[PasswordPlace])
 async def reset_password(
     body: ResetPassword, visitor: VisitorAddress, response: Response, session: SessionDep
 ) -> StudentOut:

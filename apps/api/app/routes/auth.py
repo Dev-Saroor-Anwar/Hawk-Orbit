@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 
 from app.config import get_settings
 from app.constants import ADMIN_TOKEN_TYPE
-from app.dependencies import CurrentAdmin, SessionDep, VisitorAddress
+from app.dependencies import CurrentAdmin, PasswordPlace, SessionDep, VisitorAddress
 from app.models import AdminUser
 from app.schemas.auth import AdminOut, LoginRequest
 from app.services import auth as auth_service
@@ -23,7 +23,7 @@ def _set_session_cookie(response: Response, token: str) -> None:
     )
 
 
-@router.post("/login", response_model=AdminOut)
+@router.post("/login", response_model=AdminOut, dependencies=[PasswordPlace])
 async def login(
     body: LoginRequest, visitor: VisitorAddress, response: Response, session: SessionDep
 ) -> AdminUser:

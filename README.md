@@ -182,7 +182,7 @@ The API keeps nothing of its own that another copy would need: sign-ins, limits 
 - **Health checks.** `/health` says whether the copy runs and never touches the database. `/health/ready` answers 503 while the copy can't reach the database, so a load balancer sends visitors elsewhere.
 - **Stopping.** On SIGTERM a copy takes no new requests, gives those at hand 10 seconds, saves the last page views, and gives its background jobs 15 seconds before another worker takes them over.
 - **Migrations.** Copies that start together take turns, so each migration runs once. With `RUN_MIGRATIONS=false` a copy leaves them to the host's own step before each deploy.
-- **Rushes.** Only two passwords are checked at a time in each copy, because each check takes 64 MB and a lot of processor time. A request that can't get a database connection within `DB_POOL_WAIT_SECONDS` (5) gets a 503 with `Retry-After`. Keep `(DB_POOL_SIZE + DB_POOL_OVERFLOW) × copies and workers` under the database's connection limit.
+- **Rushes.** Each copy checks one password at a time, because that takes 64 MB and a lot of processor time, and other requests go first. When the wait would pass about 10 seconds, or 40 are waiting, a sign-in gets a 503 with `Retry-After` at once. A request that can't get a database connection within `DB_POOL_WAIT_SECONDS` (5) gets a 503 with `Retry-After`. Keep `(DB_POOL_SIZE + DB_POOL_OVERFLOW) × copies and workers` under the database's connection limit.
 - **Page views** are collected and saved every 5 seconds in one go. A crash can lose those last seconds.
 
 Try it on your own computer: `docker compose -f docker-compose.scale.yml up --build --wait` starts two copies and two workers behind a load balancer on http://localhost:8080.

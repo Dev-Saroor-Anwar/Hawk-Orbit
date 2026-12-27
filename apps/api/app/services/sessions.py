@@ -3,13 +3,18 @@
 The browser's cookie is a signed token that carries the session's id. While Redis answers,
 the session must be there, so signing out ends it everywhere at once, even for someone who
 copied the cookie. While Redis is off or down, the signature, the expiry date and the
-password stamp in the token decide on their own: an outage signs nobody out.
+password stamp in the token decide on their own: an outage signs nobody out. Each copy
+still remembers who signed out through it lately, and keeps refusing those.
 """
 
 import secrets
 from datetime import timedelta
 
 from app import redis_store
+
+# The last sessions that ended through this copy, oldest first.
+ENDED_KEPT = 10_000
+_ended: dict[str, None] = {}
 
 
 def _key(session_id: str) -> str:
@@ -31,6 +36,8 @@ async def is_open(session_id: str | None, person: str) -> bool:
     while Redis was away has no id."""
     if session_id is None:
         return True
+    if session_id in _ended:
+        return False
     try:
         owner = await redis_store.run(lambda redis: redis.get(_key(session_id)))
     except redis_store.RedisUnavailable:
@@ -41,6 +48,9 @@ async def is_open(session_id: str | None, person: str) -> bool:
 async def end(session_id: str | None) -> None:
     if session_id is None:
         return
+    _ended[session_id] = None
+    if len(_ended) > ENDED_KEPT:
+        del _ended[next(iter(_ended))]
     try:
         await redis_store.run(lambda redis: redis.delete(_key(session_id)))
     except redis_store.RedisUnavailable:
