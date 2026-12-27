@@ -68,6 +68,11 @@ class Settings(BaseSettings):
     private_media_dir: Path = API_ROOT / "private-uploads"
     max_video_upload_mb: int = 1024
     s3_private_bucket: str = ""
+    # Optional: where students' browsers fetch lecture videos instead of the bucket's own
+    # address, such as https://<website>/storage/lectures. The website's Cloudflare Worker
+    # passes the signed request on to the bucket, so a host that charges for downloads
+    # (Backblaze B2 past its free allowance) serves them for free through Cloudflare.
+    s3_private_delivery_url: str = ""
 
     # Whether the API also runs the background jobs (emails, photos, exports). Turn it off
     # when workers run as processes of their own: python -m app.worker.
@@ -76,13 +81,17 @@ class Settings(BaseSettings):
     job_workers: int = 2
 
     # For Cloudflare R2: https://<account id>.r2.cloudflarestorage.com
+    # For Backblaze B2: https://s3.<region>.backblazeb2.com, with S3_REGION set to that
+    # region (such as us-west-004), because B2 checks it in every signature.
     s3_endpoint_url: str = ""
     s3_access_key_id: str = ""
     s3_secret_access_key: str = ""
     s3_bucket: str = ""
     s3_region: str = "auto"
     # The bucket's public address, such as https://media.example.org or the
-    # bucket's r2.dev URL. Image links are built from it.
+    # bucket's r2.dev URL. Image links are built from it. With a private bucket that the
+    # website's Worker reads (Backblaze B2 without a public bucket), it is
+    # https://<website>/storage/media.
     s3_public_url: str = ""
     # Optional folder inside the bucket, so one bucket can serve several sites.
     s3_prefix: str = ""

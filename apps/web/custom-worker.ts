@@ -1,13 +1,17 @@
-// The Cloudflare Worker entry point: the website built by OpenNext, plus a timer that
-// keeps a free-plan API awake. See README > Deploying.
+// The Cloudflare Worker entry point: the website built by OpenNext, the files of private
+// storage buckets (storage-proxy.ts), and a timer that keeps a free-plan API awake.
+// See README > Deploying.
 // Bundled by Wrangler after `opennextjs-cloudflare build`, so it is left out of tsconfig.json.
 import { default as handler } from "./.open-next/worker.js";
+import { serveStorage, type StorageEnv } from "./storage-proxy";
 
-type Env = { API_ORIGIN?: string };
+type Env = StorageEnv & { API_ORIGIN?: string };
 type ScheduledContext = { waitUntil(promise: Promise<unknown>): void };
 
 const worker = {
-  fetch: handler.fetch,
+  async fetch(request: Request, env: Env, ctx: ScheduledContext) {
+    return (await serveStorage(request, env)) ?? handler.fetch(request, env, ctx);
+  },
 
   /**
    * Runs on the cron schedule in wrangler.jsonc. Free API hosts such as Render's free plan

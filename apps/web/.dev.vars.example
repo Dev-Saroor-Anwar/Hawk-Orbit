@@ -1,1 +1,8 @@
 NEXTJS_ENV=development
+# Optional, for private Backblaze B2 buckets (see README > Deploying > Backblaze B2).
+# STORAGE_ENDPOINT=https://s3.<region>.backblazeb2.com
+# STORAGE_REGION=<region>
+# MEDIA_BUCKET=hawk-orbit-media
+# LECTURE_BUCKET=hawk-orbit-videos
+# MEDIA_READ_KEY_ID=
+# MEDIA_READ_KEY_SECRET=

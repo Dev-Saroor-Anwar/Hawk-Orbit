@@ -90,28 +90,39 @@ class S3Storage:
         return f"{self.public_url}/{self._key(relative)}"
 
 
-@lru_cache(maxsize=1)
-def _s3_client_for(endpoint: str, key_id: str, secret: str, region: str):
+@lru_cache(maxsize=2)
+def _s3_client_for(endpoint: str, key_id: str, secret: str, region: str, path_style: bool):
     import boto3
     from botocore.config import Config
 
+    addressing = {"addressing_style": "path"} if path_style else {}
     return boto3.client(
         "s3",
         endpoint_url=endpoint or None,
         aws_access_key_id=key_id,
         aws_secret_access_key=secret,
         region_name=region,
-        config=Config(signature_version="s3v4", retries={"max_attempts": 3}),
+        config=Config(
+            signature_version="s3v4",
+            retries={"max_attempts": 3},
+            s3=addressing,
+            # Checksums only where S3 requires them: not every S3-compatible host (B2, R2,
+            # MinIO) accepts the newer checksum headers that boto3 adds by default.
+            request_checksum_calculation="when_required",
+            response_checksum_validation="when_required",
+        ),
     )
 
 
-def s3_client(settings: Settings):
-    """The bucket client. Making one is slow, so it is kept; threads may share it."""
+def s3_client(settings: Settings, *, path_style: bool = False):
+    """The bucket client. Making one is slow, so it is kept; threads may share it.
+    ``path_style`` puts the bucket in the path rather than the host name."""
     return _s3_client_for(
         settings.s3_endpoint_url,
         settings.s3_access_key_id,
         settings.s3_secret_access_key,
         settings.s3_region,
+        path_style,
     )
 
 

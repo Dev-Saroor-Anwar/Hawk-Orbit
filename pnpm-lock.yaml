@@ -13,6 +13,9 @@ importers:
       '@opennextjs/cloudflare':
         specifier: 1.21.2
         version: 1.21.2(next@16.5.3(@babel/core@7.29.20)(@playwright/test@1.63.0)(@types/node@20.19.43)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(wrangler@4.177.0(@types/node@20.19.43))
+      aws4fetch:
+        specifier: ^1.0.20
+        version: 1.0.20
       modern-screenshot:
         specifier: 4.7.0
         version: 4.7.0

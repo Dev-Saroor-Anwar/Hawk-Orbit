@@ -8,6 +8,7 @@ and streams the file, or sends the browser on to a short-lived signed bucket URL
 import asyncio
 import uuid
 from datetime import timedelta
+from urllib.parse import urlsplit
 
 from fastapi import HTTPException, UploadFile, status
 
@@ -81,10 +82,20 @@ def read_stream_token(token: str) -> int | None:
 
 
 def signed_bucket_url(relative: str, content_type: str | None) -> str:
+    """A short-lived signed link to a video in the private bucket. With
+    S3_PRIVATE_DELIVERY_URL set, the link points at the website instead, which passes the
+    request on to the bucket unchanged, so the signature still holds."""
     settings = get_settings()
     params = {"Bucket": settings.s3_private_bucket, "Key": relative}
     if content_type:
         params["ResponseContentType"] = content_type
-    return s3_client(settings).generate_presigned_url(
+    delivery = settings.s3_private_delivery_url.rstrip("/")
+    url = s3_client(settings, path_style=bool(delivery)).generate_presigned_url(
         "get_object", Params=params, ExpiresIn=VIDEO_LINK_HOURS * 3600
     )
+    if not delivery:
+        return url
+    # Path style puts the bucket in the path (https://endpoint/bucket/key?signature), so
+    # the website only needs to swap the address in front.
+    parts = urlsplit(url)
+    return f"{delivery}{parts.path}?{parts.query}"
