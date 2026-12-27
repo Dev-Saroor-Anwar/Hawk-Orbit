@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import redis_store
 from app.config import get_settings
+from app.constants import TOTAL_HEADER, UNREAD_HEADER
 from app.middleware import ClearCacheMiddleware, TrafficLimitMiddleware
 from app.routes import api_router
 from app.services import cache
@@ -34,6 +35,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=[TOTAL_HEADER, UNREAD_HEADER, "Retry-After"],
 )
 
 app.include_router(api_router)

@@ -15,6 +15,7 @@ they look at the course again. Payments for orders this site didn't create (for
 example from another site on the same Razorpay account) are ignored.
 """
 
+import asyncio
 import csv
 import hashlib
 import hmac
@@ -25,7 +26,7 @@ from datetime import timedelta
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import Select, delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -289,6 +290,22 @@ async def verify_and_record(
     return await _apply(session, payment, entity)
 
 
+async def _order_attempts(payments: list[Payment]) -> list[list[dict[str, Any]]]:
+    """Ask Razorpay about several orders at once, instead of one after the other. An
+    order it can't tell us about gets an empty list."""
+    # A few at a time, to stay well under Razorpay's own limits.
+    turns = asyncio.Semaphore(5)
+
+    async def ask(order_id: str) -> list[dict[str, Any]]:
+        async with turns:
+            try:
+                return await asyncio.to_thread(razorpay.order_payments, order_id)
+            except razorpay.RazorpayError:
+                return []
+
+    return await asyncio.gather(*(ask(payment.razorpay_order_id) for payment in payments))
+
+
 async def check_open_orders(
     session: AsyncSession, student: Student, slug: str
 ) -> tuple[PaymentCheckOut, list[Payment]]:
@@ -311,13 +328,8 @@ async def check_open_orders(
     )
     newly_paid = []
     if get_settings().payments_enabled:
-        for payment in payments:
-            if payment.status not in ("created", "failed"):
-                continue
-            try:
-                attempts = razorpay.order_payments(payment.razorpay_order_id)
-            except razorpay.RazorpayError:
-                continue
+        unpaid = [payment for payment in payments if payment.status in ("created", "failed")]
+        for payment, attempts in zip(unpaid, await _order_attempts(unpaid), strict=True):
             # A captured attempt wins over failed ones.
             attempts.sort(key=lambda a: a.get("status") not in ("captured", "authorized"))
             for attempt in attempts:
@@ -507,17 +519,13 @@ def _payments_query():
         select(Payment, Student, Course.slug)
         .join(Student, Student.id == Payment.student_id)
         .outerjoin(Course, Course.id == Payment.course_id)
-        .order_by(Payment.created_at.desc())
+        .order_by(Payment.created_at.desc(), Payment.id.desc())
     )
 
 
-async def list_payments(
-    session: AsyncSession,
-    status_filter: str | None = None,
-    course_id: int | None = None,
-    search: str | None = None,
-) -> list[PaymentOut]:
-    query = _payments_query()
+def _filtered(
+    query: Select, status_filter: str | None, course_id: int | None, search: str | None
+) -> Select:
     if status_filter:
         if status_filter not in PAYMENT_STATUSES:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown status.")
@@ -532,7 +540,29 @@ async def list_payments(
             | func.lower(Payment.razorpay_payment_id).like(term)
             | func.lower(Payment.razorpay_order_id).like(term)
         )
-    rows = await session.execute(query)
+    return query
+
+
+async def count_payments(
+    session: AsyncSession,
+    status_filter: str | None = None,
+    course_id: int | None = None,
+    search: str | None = None,
+) -> int:
+    query = select(func.count(Payment.id)).join(Student, Student.id == Payment.student_id)
+    return await session.scalar(_filtered(query, status_filter, course_id, search)) or 0
+
+
+async def list_payments(
+    session: AsyncSession,
+    status_filter: str | None = None,
+    course_id: int | None = None,
+    search: str | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[PaymentOut]:
+    query = _filtered(_payments_query(), status_filter, course_id, search)
+    rows = await session.execute(query.limit(limit).offset(offset))
     return [payment_out(payment, student, slug) for payment, student, slug in rows]
 
 

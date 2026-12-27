@@ -4,7 +4,7 @@ saving, emailing and managing them."""
 import asyncio
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -110,11 +110,23 @@ async def email_application(session: AsyncSession, application: Application) -> 
         await session.refresh(application)
 
 
-async def list_applications(session: AsyncSession, kind: str | None = None) -> list[Application]:
+async def count_applications(session: AsyncSession, kind: str | None = None) -> tuple[int, int]:
+    """How many applications there are, and how many of them are unread."""
+    query = select(func.count(), func.count().filter(Application.is_read.is_(False)))
+    query = query.select_from(Application)
+    if kind:
+        query = query.where(Application.kind == kind)
+    total, unread = (await session.execute(query)).one()
+    return total, unread
+
+
+async def list_applications(
+    session: AsyncSession, kind: str | None = None, limit: int | None = None, offset: int = 0
+) -> list[Application]:
     query = select(Application).order_by(Application.created_at.desc(), Application.id.desc())
     if kind:
         query = query.where(Application.kind == kind)
-    return list(await session.scalars(query))
+    return list(await session.scalars(query.limit(limit).offset(offset)))
 
 
 async def get_application_or_404(session: AsyncSession, application_id: int) -> Application:

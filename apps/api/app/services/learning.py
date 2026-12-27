@@ -9,6 +9,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.config import get_settings
 from app.constants import (
@@ -383,19 +384,24 @@ async def _certificate(session: AsyncSession, student_id: int, course_id: int):
     )
 
 
-async def _progress(
-    session: AsyncSession, student_id: int, course: Course, enrollment: Enrollment
-) -> tuple[ProgressOut, set[int]]:
-    done = await _done_lesson_ids(session, student_id, course)
+def _progress_out(
+    course: Course, enrollment: Enrollment, done: set[int], certificate: Certificate | None
+) -> ProgressOut:
     published = [lesson for lesson in course.lessons if lesson.is_published]
-    certificate = await _certificate(session, student_id, course.id)
-    progress = ProgressOut(
+    return ProgressOut(
         lessons_done=sum(1 for lesson in published if lesson.id in done),
         lesson_count=len(published),
         completed_at=enrollment.completed_at,
         certificate=certificate_out(certificate, course.slug) if certificate else None,
     )
-    return progress, done
+
+
+async def _progress(
+    session: AsyncSession, student_id: int, course: Course, enrollment: Enrollment
+) -> tuple[ProgressOut, set[int]]:
+    done = await _done_lesson_ids(session, student_id, course)
+    certificate = await _certificate(session, student_id, course.id)
+    return _progress_out(course, enrollment, done, certificate), done
 
 
 async def _get_enrollment(
@@ -552,23 +558,42 @@ async def complete_lesson(
 
 
 async def my_courses(session: AsyncSession, student: Student) -> list[MyCourseOut]:
-    enrollments = await session.scalars(
-        select(Enrollment)
-        .where(Enrollment.student_id == student.id)
-        .order_by(Enrollment.created_at.desc())
+    """The student's courses with their progress, newest first. Lessons, progress and
+    certificates are each read once for all courses, however many there are."""
+    enrollments = list(
+        (
+            await session.scalars(
+                select(Enrollment)
+                .where(Enrollment.student_id == student.id)
+                .options(joinedload(Enrollment.course).selectinload(Course.lessons))
+                .order_by(Enrollment.created_at.desc())
+            )
+        ).unique()
     )
-    result = []
-    for enrollment in enrollments.unique():
-        course = await get_course_or_404(session, enrollment.course_id)
-        progress, _ = await _progress(session, student.id, course, enrollment)
-        out = MyCourseOut(
-            course=course_out(course),
-            enrolled_at=enrollment.created_at,
-            progress=progress,
-            access=access_out(course, enrollment),
+    if not enrollments:
+        return []
+    done = set(
+        await session.scalars(
+            select(LessonProgress.lesson_id).where(LessonProgress.student_id == student.id)
         )
-        result.append(out)
-    return result
+    )
+    certificates = {
+        certificate.course_id: certificate
+        for certificate in await session.scalars(
+            select(Certificate).where(Certificate.student_id == student.id)
+        )
+    }
+    return [
+        MyCourseOut(
+            course=course_out(enrollment.course),
+            enrolled_at=enrollment.created_at,
+            progress=_progress_out(
+                enrollment.course, enrollment, done, certificates.get(enrollment.course_id)
+            ),
+            access=access_out(enrollment.course, enrollment),
+        )
+        for enrollment in enrollments
+    ]
 
 
 async def my_certificates(session: AsyncSession, student: Student) -> list[CertificateOut]:
@@ -595,28 +620,42 @@ async def public_certificate(session: AsyncSession, code: str) -> CertificateOut
     return certificate_out(certificate, slug if is_published else None)
 
 
-async def course_students(session: AsyncSession, course_id: int) -> list[CourseStudentOut]:
-    """Everyone enrolled in a course, with how far they've got. For the admin panel."""
+async def count_course_students(session: AsyncSession, course_id: int) -> int:
+    count = select(func.count()).select_from(Enrollment).where(Enrollment.course_id == course_id)
+    return await session.scalar(count) or 0
+
+
+async def course_students(
+    session: AsyncSession, course_id: int, limit: int | None = None, offset: int = 0
+) -> list[CourseStudentOut]:
+    """Everyone enrolled in a course, or one page of them, with how far they've got. For
+    the admin panel."""
     course = await get_course_or_404(session, course_id)
     lesson_ids = [lesson.id for lesson in course.lessons if lesson.is_published]
-    enrollments = (
-        await session.scalars(
-            select(Enrollment)
-            .where(Enrollment.course_id == course.id)
-            .order_by(Enrollment.created_at.desc())
-        )
-    ).unique()
+    page = (
+        select(Enrollment)
+        .where(Enrollment.course_id == course.id)
+        .order_by(Enrollment.created_at.desc(), Enrollment.id.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    enrollments = list((await session.scalars(page)).unique())
+    done_query = (
+        select(LessonProgress.student_id, func.count())
+        .where(LessonProgress.lesson_id.in_(lesson_ids))
+        .group_by(LessonProgress.student_id)
+    )
+    code_query = select(Certificate.student_id, Certificate.code).where(
+        Certificate.course_id == course.id
+    )
+    if limit is not None:
+        on_page = [enrollment.student_id for enrollment in enrollments]
+        done_query = done_query.where(LessonProgress.student_id.in_(on_page))
+        code_query = code_query.where(Certificate.student_id.in_(on_page))
     done_counts: dict[int, int] = {}
     if lesson_ids:
-        rows = await session.execute(
-            select(LessonProgress.student_id, func.count())
-            .where(LessonProgress.lesson_id.in_(lesson_ids))
-            .group_by(LessonProgress.student_id)
-        )
-        done_counts = {student_id: count for student_id, count in rows}
-    code_rows = await session.execute(
-        select(Certificate.student_id, Certificate.code).where(Certificate.course_id == course.id)
-    )
+        done_counts = {student_id: n for student_id, n in await session.execute(done_query)}
+    code_rows = await session.execute(code_query)
     codes = {student_id: code for student_id, code in code_rows}
     return [
         CourseStudentOut(

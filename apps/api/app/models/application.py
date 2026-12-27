@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, Boolean, String, Text
+from sqlalchemy import JSON, Boolean, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.constants import (
@@ -14,6 +14,8 @@ class Application(TimestampMixin, Base):
     """An application sent from the Get Involved page (student, volunteer, mentor, partner)."""
 
     __tablename__ = "applications"
+    # For the admin list, newest first.
+    __table_args__ = (Index("ix_applications_created_at_id", "created_at", "id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     kind: Mapped[str] = mapped_column(String(APPLICATION_KIND_MAX_LENGTH), index=True)

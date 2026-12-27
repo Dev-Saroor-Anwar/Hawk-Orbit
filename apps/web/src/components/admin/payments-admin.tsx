@@ -2,10 +2,10 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
-import { adminApi, type PaymentFilters } from "@/lib/admin-api";
+import { adminApi, PAGE_SIZE, type PaymentFilters } from "@/lib/admin-api";
 import { formatPrice, formatTimestamp, type Course, type Payment, type PaymentSettings, type PaymentSummary } from "@/lib/api";
 
-import { DangerButton, inputClass, SecondaryButton } from "./ui";
+import { DangerButton, inputClass, Pager, SecondaryButton } from "./ui";
 
 const statusLabel: Record<Payment["status"], string> = {
   paid: "Paid",
@@ -105,26 +105,39 @@ export function PaymentsAdmin() {
   const [summary, setSummary] = useState<PaymentSummary | null>(null);
   const [settings, setSettings] = useState<PaymentSettings | null>(null);
   const [courses, setCourses] = useState<Course[]>([]);
-  const [filters, setFilters] = useState<PaymentFilters>({});
+  const [filters, setAllFilters] = useState<PaymentFilters>({});
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [turning, setTurning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([adminApi.listPayments(filters), adminApi.paymentSummary()])
+    Promise.all([adminApi.listPayments(filters, page), adminApi.paymentSummary()])
       .then(([list, totals]) => {
         if (cancelled) return;
-        setPayments(list);
+        setPayments(list.items);
+        setTotal(list.total);
         setSummary(totals);
         setError(null);
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Could not load payments.");
+      })
+      .finally(() => {
+        if (!cancelled) setTurning(false);
       });
     return () => {
       cancelled = true;
     };
-  }, [filters]);
+  }, [filters, page]);
+
+  /** New filters start again from the first page. */
+  function setFilters(change: (current: PaymentFilters) => PaymentFilters) {
+    setAllFilters(change);
+    setPage(0);
+  }
 
   useEffect(() => {
     adminApi.paymentSettings().then(setSettings).catch(() => undefined);
@@ -280,6 +293,17 @@ export function PaymentsAdmin() {
           </table>
         </div>
       ) : null}
+      <Pager
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={total}
+        label="Payments"
+        busy={turning}
+        onPage={(number) => {
+          setTurning(true);
+          setPage(number);
+        }}
+      />
     </div>
   );
 }

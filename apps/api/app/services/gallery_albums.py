@@ -1,6 +1,6 @@
 """Gallery albums: named sets of photos with a description and a date, such as "Day 1"."""
 
-from sqlalchemy import select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import GalleryAlbum, GalleryPhoto
@@ -17,8 +17,7 @@ ALBUM_ORDER = (
 ALBUM_PHOTO_ORDER = (GalleryPhoto.sort_order, GalleryPhoto.id)
 
 
-def _album_out(album: GalleryAlbum, photos: list[GalleryPhoto]) -> AlbumOut:
-    cover = next((p for p in photos if p.id == album.cover_photo_id), photos[0] if photos else None)
+def _album_out(album: GalleryAlbum, cover: GalleryPhoto | None, photo_count: int) -> AlbumOut:
     return AlbumOut(
         id=album.id,
         title=album.title,
@@ -27,28 +26,37 @@ def _album_out(album: GalleryAlbum, photos: list[GalleryPhoto]) -> AlbumOut:
         event_date=album.event_date,
         cover_photo_id=album.cover_photo_id,
         cover=photo_out(cover) if cover else None,
-        photo_count=len(photos),
+        photo_count=photo_count,
         is_published=album.is_published,
         sort_order=album.sort_order,
     )
 
 
-async def _album_photos(
-    session: AsyncSession, album_ids: list[int], published_only: bool
-) -> dict[int, list[GalleryPhoto]]:
-    by_album: dict[int, list[GalleryPhoto]] = {album_id: [] for album_id in album_ids}
-    if not album_ids:
-        return by_album
-    query = (
-        select(GalleryPhoto)
-        .where(GalleryPhoto.album_id.in_(album_ids))
-        .order_by(*ALBUM_PHOTO_ORDER)
-    )
+async def _covers_and_counts(
+    session: AsyncSession, published_only: bool
+) -> dict[int, tuple[GalleryPhoto, int]]:
+    """Each album's cover and how many photos it has, without reading all the photos. The
+    cover is the chosen photo, or the album's first one."""
+    chosen = GalleryPhoto.id == GalleryAlbum.cover_photo_id
+    ranked = select(
+        GalleryPhoto.id,
+        func.count().over(partition_by=GalleryPhoto.album_id).label("photos"),
+        func.row_number()
+        .over(
+            partition_by=GalleryPhoto.album_id,
+            order_by=(case((chosen, 0), else_=1), *ALBUM_PHOTO_ORDER),
+        )
+        .label("place"),
+    ).join(GalleryAlbum, GalleryAlbum.id == GalleryPhoto.album_id)
     if published_only:
-        query = query.where(GalleryPhoto.is_published.is_(True))
-    for photo in (await session.scalars(query)).unique():
-        by_album[photo.album_id].append(photo)
-    return by_album
+        ranked = ranked.where(GalleryPhoto.is_published.is_(True))
+    ranked = ranked.subquery()
+    rows = await session.execute(
+        select(GalleryPhoto, ranked.c.photos)
+        .join(ranked, ranked.c.id == GalleryPhoto.id)
+        .where(ranked.c.place == 1)
+    )
+    return {photo.album_id: (photo, count) for photo, count in rows}
 
 
 async def list_albums(session: AsyncSession, published_only: bool = False) -> list[AlbumOut]:
@@ -57,8 +65,8 @@ async def list_albums(session: AsyncSession, published_only: bool = False) -> li
     if published_only:
         query = query.where(GalleryAlbum.is_published.is_(True))
     albums = list(await session.scalars(query))
-    photos = await _album_photos(session, [a.id for a in albums], published_only)
-    result = [_album_out(album, photos[album.id]) for album in albums]
+    found = await _covers_and_counts(session, published_only)
+    result = [_album_out(album, *found.get(album.id, (None, 0))) for album in albums]
     if published_only:
         result = [album for album in result if album.photo_count > 0]
     return result
@@ -67,9 +75,16 @@ async def list_albums(session: AsyncSession, published_only: bool = False) -> li
 async def _detail(
     session: AsyncSession, album: GalleryAlbum, published_only: bool
 ) -> AlbumDetailOut:
-    photos = (await _album_photos(session, [album.id], published_only))[album.id]
+    query = (
+        select(GalleryPhoto).where(GalleryPhoto.album_id == album.id).order_by(*ALBUM_PHOTO_ORDER)
+    )
+    if published_only:
+        query = query.where(GalleryPhoto.is_published.is_(True))
+    photos = list((await session.scalars(query)).unique())
+    cover = next((p for p in photos if p.id == album.cover_photo_id), photos[0] if photos else None)
     return AlbumDetailOut(
-        **_album_out(album, photos).model_dump(), photos=[photo_out(p) for p in photos]
+        **_album_out(album, cover, len(photos)).model_dump(),
+        photos=[photo_out(p) for p in photos],
     )
 
 

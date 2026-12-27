@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { adminApi } from "@/lib/admin-api";
+import { adminApi, PAGE_SIZE, type Page } from "@/lib/admin-api";
 import type { Application } from "@/lib/api";
 
-import { DangerButton, SecondaryButton } from "./ui";
+import { DangerButton, Pager, SecondaryButton } from "./ui";
 
 const filters = [
   { label: "All", value: "" },
@@ -28,33 +28,54 @@ function sentOn(value: string) {
 
 export function ApplicationList() {
   const [kind, setKind] = useState("");
-  const [items, setItems] = useState<Application[] | null>(null);
+  const [page, setPage] = useState(0);
+  const [result, setResult] = useState<Page<Application> | null>(null);
+  const items = result?.items ?? null;
   const [error, setError] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const fetchItems = useCallback(
-    (filter: string) =>
+    (filter: string, number: number) =>
       adminApi
-        .listApplications(filter)
-        .then(setItems)
+        .listApplications(filter, number)
+        .then((loaded) => {
+          // Deleting the last entry of the last page leaves that page empty.
+          if (loaded.items.length === 0 && number > 0) setPage(number - 1);
+          else setResult(loaded);
+        })
         .catch((err) => setError(err instanceof Error ? err.message : "Could not load applications.")),
     [],
   );
 
   useEffect(() => {
-    fetchItems(kind);
-  }, [fetchItems, kind]);
+    fetchItems(kind, page);
+  }, [fetchItems, kind, page]);
 
   function choose(value: string) {
     setError(null);
-    setItems(null);
+    setResult(null);
+    if (value === kind && page === 0) fetchItems(value, 0);
     setKind(value);
+    setPage(0);
+  }
+
+  function turnTo(number: number) {
+    setResult(null);
+    setPage(number);
+    window.scrollTo({ top: 0 });
   }
 
   function replace(updated: Application) {
-    setItems((current) => current?.map((item) => (item.id === updated.id ? updated : item)) ?? null);
+    setResult(
+      (current) =>
+        current && {
+          ...current,
+          items: current.items.map((item) => (item.id === updated.id ? updated : item)),
+          unread: current.unread + (updated.is_read ? -1 : 1),
+        },
+    );
   }
 
   async function toggleRead(item: Application) {
@@ -72,7 +93,7 @@ export function ApplicationList() {
     setBusyId(item.id);
     try {
       await adminApi.deleteApplication(item.id);
-      setItems((current) => current?.filter((i) => i.id !== item.id) ?? null);
+      await fetchItems(kind, page);
       setNotice(`${item.name}'s ${item.kind === "contact" ? "message" : "application"} was deleted.`);
       setConfirmId(null);
     } catch (err) {
@@ -81,8 +102,6 @@ export function ApplicationList() {
       setBusyId(null);
     }
   }
-
-  const unread = items?.filter((item) => !item.is_read).length ?? 0;
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -107,9 +126,9 @@ export function ApplicationList() {
 
       <div aria-live="polite" className="mt-4">
         {notice ? <p className="rounded-lg bg-white px-4 py-3 text-sm text-ink ring-1 ring-navy-900/10">{notice}</p> : null}
-        {items && items.length > 0 ? (
+        {result && result.total > 0 ? (
           <p className="text-sm text-ink-muted">
-            {items.length} {items.length === 1 ? "entry" : "entries"}, {unread} unread
+            {result.total} {result.total === 1 ? "entry" : "entries"}, {result.unread} unread
           </p>
         ) : null}
       </div>
@@ -218,6 +237,7 @@ export function ApplicationList() {
           })}
         </ul>
       ) : null}
+      {result ? <Pager page={page} pageSize={PAGE_SIZE} total={result.total} label="Applications" onPage={turnTo} /> : null}
     </div>
   );
 }

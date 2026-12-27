@@ -142,6 +142,12 @@ PAGE_CACHE_SECONDS = 300
 # fill Redis. Keep in step with getGalleryPhotos() in apps/web.
 CACHED_PHOTO_LIMITS = frozenset({5, 16, GALLERY_PAGE_MAX})
 
+# Long admin lists can be asked for one page at a time, with ``limit`` and ``offset``. The
+# answer keeps its shape; how many there are in all is in these headers.
+LIST_PAGE_MAX = 200
+TOTAL_HEADER = "X-Total-Count"
+UNREAD_HEADER = "X-Unread-Count"
+
 # Database constraint names, so Alembic migrations get predictable names
 DB_NAMING_CONVENTION = {
     "ix": "ix_%(column_0_label)s",
