@@ -7,6 +7,7 @@ from sqlalchemy import text
 from app import redis_store
 from app.constants import READY_CHECK_SECONDS, READY_TIMEOUT_SECONDS
 from app.database import engine
+from app.services import error_rate
 
 router = APIRouter(tags=["system"])
 
@@ -37,3 +38,10 @@ async def ready() -> dict[str, str]:
         # Remembered for a moment, so nobody can keep the database busy with this.
         _ready_until = time.monotonic() + READY_CHECK_SECONDS
     return {"status": "ready", "redis": await redis_store.status()}
+
+
+@router.get("/health/errors")
+async def errors() -> dict[str, float | bool]:
+    """The share of this copy's answers in the last minutes that were server errors, and
+    whether there were enough answers to go by."""
+    return error_rate.report()

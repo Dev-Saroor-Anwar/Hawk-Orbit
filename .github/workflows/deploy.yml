@@ -1,0 +1,63 @@
+# Puts main live after all checks, and brings the old version back if the new one fails.
+# Setup: README > Deploying > New versions, and going back by itself.
+# It runs when someone starts it. Merges start it only if the repository variable
+# DEPLOY_ON_MERGE is "true".
+name: Deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One at a time, and never stopped halfway.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Checks
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || vars.DEPLOY_ON_MERGE == 'true')
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy, check, and roll back if needed
+    needs: checks
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL }}
+    # Two builds on Render, the 15 minutes of watching and a rollback.
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@9bbca1e9dc2902adb87e8780fe5c98796985a62d # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the website
+        # Before anything is deployed, so a failed build changes nothing.
+        run: pnpm --filter @hawk-orbit/web cf:build
+        env:
+          NEXT_PUBLIC_API_URL: /api
+          NEXT_PUBLIC_SITE_URL: ${{ vars.SITE_URL }}
+          API_ORIGIN: ${{ vars.API_URL }}
+      - name: Deploy, check, and roll back if needed
+        run: python3 scripts/deploy.py
+        env:
+          COMMIT: ${{ github.sha }}
+          API_URL: ${{ vars.API_URL }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

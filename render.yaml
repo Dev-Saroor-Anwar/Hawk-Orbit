@@ -16,7 +16,7 @@ services:
     # SCALE: a new version starts next to the old one and gets visitors once it is healthy;
     # the old one then gets this long to finish what it is doing.
     # maxShutdownDelaySeconds: 30
-    # preDeployCommand: uv run --no-dev alembic upgrade head   # and RUN_MIGRATIONS "false" below
+    # preDeployCommand: uv run --no-dev python -m app.migrate   # and RUN_MIGRATIONS "false" below
     # scaling:
     #   minInstances: 2
     #   maxInstances: 5

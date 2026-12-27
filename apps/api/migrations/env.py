@@ -1,7 +1,10 @@
 import asyncio
+import logging
 from logging.config import fileConfig
 
 from alembic import context
+from alembic.runtime.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import pool, text
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
@@ -57,12 +60,25 @@ def run_migrations_offline() -> None:
         context.run_migrations()
 
 
+def unknown_revision(connection: Connection) -> str | None:
+    """The database's revision, if this version of the app doesn't have it."""
+    known = {revision.revision for revision in ScriptDirectory.from_config(config).walk_revisions()}
+    current = MigrationContext.configure(connection).get_current_heads()
+    connection.rollback()
+    return next((revision for revision in current if revision not in known), None)
+
+
 def do_run_migrations(connection: Connection) -> None:
     if connection.dialect.name == "postgresql":
         # When several copies of the API start at once, one brings the database up to date
         # and the others wait for it. Released when the connection closes.
         connection.execute(text("SELECT pg_advisory_lock(:key)"), {"key": MIGRATION_LOCK})
         connection.commit()
+    if config.attributes.get("newer_database_is_fine") and (newer := unknown_revision(connection)):
+        logging.getLogger("alembic").warning(
+            "The database is at %s, from a newer version of the app. Leaving it as it is.", newer
+        )
+        return
     context.configure(connection=connection, target_metadata=target_metadata)
 
     with context.begin_transaction():

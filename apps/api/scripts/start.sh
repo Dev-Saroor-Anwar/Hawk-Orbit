@@ -4,9 +4,9 @@
 set -e
 cd "$(dirname "$0")/.."
 # Copies that start together take turns (migrations/env.py). Set RUN_MIGRATIONS=false when
-# the host runs "alembic upgrade head" itself, once before each deploy.
+# the host runs "python -m app.migrate" itself, once before each deploy.
 if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
-  uv run --no-dev alembic upgrade head
+  uv run --no-dev python -m app.migrate
 fi
 # The API works out the visitor's address itself (VisitorAddressMiddleware). Uvicorn would
 # believe any X-Forwarded-For header, which lets people dodge the traffic limits.

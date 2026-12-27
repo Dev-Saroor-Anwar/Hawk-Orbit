@@ -300,6 +300,41 @@ Try the Workers build locally with `pnpm --filter @hawk-orbit/web cf:preview`, w
 
 **Vercel** also works: import the repo with **root directory `apps/web`** and set `NEXT_PUBLIC_API_URL` to the API's address and `NEXT_PUBLIC_SITE_URL` to the website's address. To use the forwarding route there too, set `NEXT_PUBLIC_API_URL=/api` and `API_ORIGIN` as above.
 
+### New versions, and going back by itself
+
+`.github/workflows/deploy.yml` puts a new version live. It deploys nothing until you set it up and start it.
+
+1. All checks of CI run on the commit.
+2. The API is deployed on Render, and checked while the old website still uses it.
+3. The website is deployed on Cloudflare, and both are checked: do pages open, does the API reach the database, is a wrong password refused?
+4. Both are watched for 15 minutes. Three bad rounds in a row count as a failure. So do server errors on more than 5% of the API's answers, once it had at least 20 answers in 5 minutes (`/health/errors`).
+5. If anything fails, the old website comes back first, then the old API, and both are checked again. The run ends red, and GitHub emails whoever started it.
+
+Set it up once:
+
+1. Deploy the API and the website by hand first, as described above. In Render set **Auto-Deploy** to **Off** (`render.yaml` does), and in Cloudflare disconnect the Git repository from the Worker, so nothing else deploys.
+2. In GitHub, open **Settings** > **Environments**, create `production`, and allow only the `main` branch. Add yourself as a **required reviewer** if every deploy should wait for your click.
+3. Add these to that environment:
+
+   | Name | Kind | Value |
+   | --- | --- | --- |
+   | `RENDER_API_KEY` | Secret | Render > Account Settings > API Keys |
+   | `CLOUDFLARE_API_TOKEN` | Secret | Cloudflare > My Profile > API Tokens, template **Edit Cloudflare Workers** |
+   | `CLOUDFLARE_ACCOUNT_ID` | Variable | Cloudflare > Workers & Pages, on the right |
+   | `RENDER_SERVICE_ID` | Variable | Starts with `srv-`, in the address of the service's page |
+   | `API_URL` | Variable | The API's own address, such as `https://hawk-orbit-api.onrender.com` |
+   | `SITE_URL` | Variable | The website's address |
+
+4. Start it under **Actions** > **Deploy** > **Run workflow**. To deploy every merge to `main` instead, add the variable `DEPLOY_ON_MERGE` with the value `true` for the whole repository (**Settings** > **Secrets and variables** > **Actions** > **Variables**).
+
+Check a live site at any time, without changing anything: `python3 scripts/smoke.py --site https://… --api https://…`.
+
+**Database changes.** A rollback never takes the database back, so the version before has to work with the new database. Add columns and tables freely, with a `server_default` for required columns. To remove or rename something, use two deploys: first stop using it, then remove it in a later one. The tests refuse a migration that breaks this (`apps/api/tests/test_migrations.py`), and CI runs the version before on a database that the pull request migrated.
+
+**When a rollback fails**, the run says `SOMEONE HAS TO LOOK AT THIS NOW`. Go back by hand: Render > the service > **Events** > **Rollback** on the last good deploy, and Cloudflare > the Worker > **Deployments** > **Rollback**. Cancelling a run in the middle also leaves things as they are, without a rollback.
+
+**What it can't do.** Render's free plan keeps a build for 7 days, so going back to an older one means building it again, which takes a few minutes. Cloudflare can't go back past a version that changed the Worker's bindings or Durable Objects in `wrangler.jsonc`. Settings changed on Render or Cloudflare don't come back with a rollback.
+
 ### Wrong admin passwords
 
 After 5 wrong passwords in a row for an email, sign-in for that email is blocked for 15 minutes, even with the right password. Admins who are already signed in are not affected. The count is kept in Redis (see [Redis](#redis-traffic-limits-faster-pages-and-the-job-queue)). Without Redis it is kept in the API's memory, so restarting the API clears it.

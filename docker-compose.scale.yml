@@ -48,7 +48,7 @@ services:
 
   migrate:
     <<: *api
-    command: uv run --no-dev alembic upgrade head
+    command: uv run --no-dev python -m app.migrate
     depends_on:
       db: { condition: service_healthy }
 

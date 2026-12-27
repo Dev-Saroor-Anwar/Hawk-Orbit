@@ -16,7 +16,7 @@ from app.config import get_settings
 from app.dependencies import get_session
 from app.models import AdminUser, PageView
 from app.routes import health
-from app.services import auth, insights
+from app.services import auth, error_rate, insights
 from tests.conftest import ADMIN_EMAIL, ADMIN_PASSWORD
 from tests.test_courses import STUDENT, sign_up
 from tests.test_insights import BROWSER, view
@@ -258,3 +258,39 @@ def test_redis_sessions_expire(redis_server, admin_client: TestClient) -> None: 
 
     hours = get_settings().session_hours
     assert 0 < admin_client.portal.call(seconds_left) <= hours * 3600
+
+
+# Server errors
+
+
+def test_server_errors_are_counted_for_the_deploy(client: TestClient) -> None:
+    error_rate.reset()
+    assert client.get("/health/errors").json() == {
+        "server_errors_percent": 0.0,
+        "enough_traffic": False,
+    }
+    for _ in range(18):
+        client.get("/courses")
+    client.get("/auth/me")  # a 401 is the visitor's mistake, not ours
+
+    async def broken():
+        raise NoFreeConnection("QueuePool limit reached")
+        yield
+
+    client.app.dependency_overrides[get_session] = broken
+    client.get("/courses")
+    assert client.get("/health/errors").json() == {
+        "server_errors_percent": 5.0,
+        "enough_traffic": True,
+    }
+
+
+def test_old_server_errors_are_forgotten(monkeypatch: pytest.MonkeyPatch) -> None:
+    error_rate.reset()
+    now = 1000.0
+    monkeypatch.setattr(error_rate.time, "monotonic", lambda: now)
+    for _ in range(30):
+        error_rate.count(failed=True)
+    assert error_rate.report() == {"server_errors_percent": 100.0, "enough_traffic": True}
+    now += 301
+    assert error_rate.report() == {"server_errors_percent": 0.0, "enough_traffic": False}

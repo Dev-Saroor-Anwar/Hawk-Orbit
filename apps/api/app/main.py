@@ -15,6 +15,7 @@ from app.constants import TOTAL_HEADER, UNREAD_HEADER
 from app.database import SessionLocal, engine
 from app.middleware import (
     ClearCacheMiddleware,
+    ErrorCountMiddleware,
     TrafficLimitMiddleware,
     VisitorAddressMiddleware,
 )
@@ -58,6 +59,7 @@ app.add_middleware(
 )
 
 app.add_middleware(VisitorAddressMiddleware)
+app.add_middleware(ErrorCountMiddleware)
 
 app.include_router(api_router)
 
