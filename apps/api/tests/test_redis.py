@@ -16,7 +16,8 @@ from app.services import cache, rate_limit
 from app.services import courses as course_service
 from tests.conftest import ADMIN_EMAIL, ADMIN_PASSWORD
 from tests.test_applications import STUDENT as APPLICATION
-from tests.test_courses import create_course
+from tests.test_courses import add_lesson, create_course, sign_up
+from tests.test_payments import FakeRazorpay, paid_course, rzp, webhook  # noqa: F401
 
 ORIGIN = {"Origin": "http://localhost:3000"}
 
@@ -295,3 +296,121 @@ def test_a_dead_redis_is_not_asked_every_time(
     with pytest.raises(redis_store.RedisUnavailable):
         client.portal.call(redis_store.run, operation)
     assert calls == []
+
+
+# A student's own answers
+
+
+def join(client: TestClient, title: str) -> tuple[str, int]:
+    course = create_course(client, title, price_inr=0)
+    lesson = add_lesson(client, course["id"], "One")["lessons"][0]
+    assert client.post(f"/learn/courses/{course['slug']}/enroll").status_code == 200
+    return course["slug"], lesson["id"]
+
+
+def test_my_courses_are_kept_per_student(
+    redis_server: FakeServer, admin_client: TestClient, queries: SimpleNamespace
+) -> None:
+    asha = sign_up(admin_client, email="asha@example.com")
+    join(admin_client, "First")
+    fresh = admin_client.get("/learn/courses")
+    # The first read also made the student's edition, so the second one stores the answer.
+    admin_client.get("/learn/courses")
+    queries.count = 0
+    kept = admin_client.get("/learn/courses")
+    # Only the check of who is signed in.
+    assert queries.count == 1
+    assert kept.json() == fresh.json()
+    assert f"cache:student:{asha['id']}:my-courses" in keys(admin_client, redis_server)
+
+    # Someone else on the same computer gets their own, empty, list.
+    sign_up(admin_client, email="ravi@example.com")
+    assert admin_client.get("/learn/courses").json() == []
+    admin_client.post("/students/logout")
+    assert admin_client.get("/learn/courses").status_code == 401
+
+
+def test_a_students_changes_show_at_once(
+    redis_server: FakeServer, admin_client: TestClient
+) -> None:
+    sign_up(admin_client)
+    slug, lesson_id = join(admin_client, "First")
+    for _ in range(2):
+        before = admin_client.get("/learn/courses").json()
+    assert before[0]["progress"]["lessons_done"] == 0
+    admin_client.post(f"/learn/courses/{slug}/lessons/{lesson_id}/complete")
+    progress = admin_client.get("/learn/courses").json()[0]["progress"]
+    assert progress["lessons_done"] == 1 and progress["certificate"]
+    join(admin_client, "Second")
+    assert len(admin_client.get("/learn/courses").json()) == 2
+
+
+def test_one_students_change_leaves_others_cached(
+    redis_server: FakeServer, client: TestClient
+) -> None:
+    async def scenario() -> list[bool]:
+        await cache.clear()
+        for student in (1, 2):
+            await cache.forget_student(student)
+            edition, _ = await cache.read("x", student)
+            await redis_store.run(
+                lambda r, s=student, e=edition: r.set(f"cache:student:{s}:x", e + b"\nkept")
+            )
+        await cache.forget_student(1)
+        return [(await cache.read("x", student))[1] is not None for student in (1, 2)]
+
+    assert client.portal.call(scenario) == [False, True]
+
+
+def test_a_students_change_made_while_redis_is_down_is_not_hidden(
+    redis_server: FakeServer, admin_client: TestClient
+) -> None:
+    sign_up(admin_client)
+    slug, lesson_id = join(admin_client, "First")
+    for _ in range(2):
+        admin_client.get("/learn/courses")
+    redis_server.connected = False
+    admin_client.post(f"/learn/courses/{slug}/lessons/{lesson_id}/complete")
+    assert admin_client.get("/learn/courses").json()[0]["progress"]["lessons_done"] == 1
+    redis_server.connected = True
+    assert admin_client.get("/learn/courses").json()[0]["progress"]["lessons_done"] == 1
+
+
+def test_a_payment_shows_in_my_courses_at_once(
+    redis_server: FakeServer,
+    admin_client: TestClient,
+    paid_course: dict,  # noqa: F811
+    rzp: FakeRazorpay,  # noqa: F811
+) -> None:
+    sign_up(admin_client)
+    for _ in range(2):
+        assert admin_client.get("/learn/courses").json() == []
+    order = admin_client.post(f"/learn/courses/{paid_course['slug']}/checkout").json()["order_id"]
+    paid = webhook(
+        admin_client, "payment.captured", {"payment": {"entity": rzp.pay(order, "pay_1")}}
+    )
+    assert paid.status_code == 204
+    assert len(admin_client.get("/learn/courses").json()) == 1
+
+
+def test_visit_statistics_are_kept_and_need_an_admin(
+    redis_server: FakeServer, admin_client: TestClient, queries: SimpleNamespace
+) -> None:
+    first = admin_client.get("/admin/visits?days=7").json()
+    queries.count = 0
+    assert admin_client.get("/admin/visits?days=7").json() == first
+    assert queries.count == 1
+    admin_client.post("/auth/logout")
+    assert admin_client.get("/admin/visits?days=7").status_code == 401
+
+
+def test_each_kind_of_answer_expires(redis_server: FakeServer, admin_client: TestClient) -> None:
+    for path in ("/team", "/gallery/albums", "/courses", "/admin/visits"):
+        admin_client.get(path)
+
+    async def times() -> list[int]:
+        redis = FakeAsyncRedis(server=redis_server)
+        names = ("team", "albums", "courses", "admin:visits:30")
+        return [await redis.ttl(f"cache:{name}") for name in names]
+
+    assert admin_client.portal.call(times) == [3600, 1800, 300, 60]

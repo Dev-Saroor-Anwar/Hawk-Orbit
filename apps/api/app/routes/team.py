@@ -2,7 +2,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Form, Response, UploadFile, status
 
-from app.constants import DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH, POSITION_MAX_LENGTH
+from app.constants import (
+    DESCRIPTION_MAX_LENGTH,
+    NAME_MAX_LENGTH,
+    POSITION_MAX_LENGTH,
+    SITE_CACHE_SECONDS,
+)
 from app.dependencies import CurrentAdmin, SessionDep
 from app.schemas.team import TeamMemberInput, TeamMemberOut
 from app.services import cache
@@ -22,7 +27,7 @@ async def list_published_team(session: SessionDep) -> Response:
         members = await team_service.list_members(session, published_only=True)
         return [team_service.to_out(member) for member in members]
 
-    return await cache.respond("team", list[TeamMemberOut], load)
+    return await cache.respond("team", list[TeamMemberOut], load, seconds=SITE_CACHE_SECONDS)
 
 
 @admin_router.get("", response_model=list[TeamMemberOut])

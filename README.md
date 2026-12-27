@@ -152,7 +152,17 @@ If a key leaks, make a new one at the provider, put it in the host's settings, a
 Redis is optional. Set `REDIS_URL` to turn it on. It does two jobs:
 
 - **Traffic limits.** Wrong passwords, sign-ups, password resets, parents' codes, applications and contact messages are limited, as is the total number of requests from one IP address (`REQUESTS_PER_MINUTE`, 3000 by default). Redis keeps the counts when the API restarts and shares them between copies of the API. The limits for one address are generous, because a whole class can share one Wi-Fi. Emails and IP addresses are stored only as scrambled codes.
-- **Faster pages.** The answers for the public team, gallery, album, course and site image pages are kept for up to 5 minutes, so they don't need the database. Any change in the admin panel empties them at once. (The website keeps its own copy of these pages for about a minute, as before.) Accounts, payments, certificates and lecture progress are never kept in Redis.
+- **Faster pages.** Answers that are read often are kept, so they don't need the database:
+
+  | Answer | Kept for up to | Emptied by |
+  | --- | --- | --- |
+  | Team, site images | 1 hour | Any change in the admin panel |
+  | Gallery photos, categories and albums | 30 minutes | Any change in the admin panel |
+  | Courses and course categories | 5 minutes | Any change in the admin panel |
+  | A student's own course list, with progress | 1 minute | The student joining, paying or finishing a lesson, or any admin change |
+  | Visit statistics | 1 minute | Any change in the admin panel |
+
+  A student's answer is stored under that student's ID, and only read after checking who is signed in. Passwords, payments and video links are never kept. The website also keeps its own copy of public pages for about a minute, as before.
 
 If Redis stops, the site keeps working: limits are counted in memory and pages are read from the database until it is back. `/health` shows `"redis": "ok"`, `"down"` or `"off"`.
 

@@ -10,6 +10,7 @@ from app.constants import (
     CAPTION_MAX_LENGTH,
     CATEGORY_NAME_MAX_LENGTH,
     DESCRIPTION_MAX_LENGTH,
+    GALLERY_CACHE_SECONDS,
     GALLERY_PAGE_MAX,
     PROGRAMME_MAX_LENGTH,
 )
@@ -56,6 +57,7 @@ async def list_public_categories(session: SessionDep) -> Response:
         "gallery-categories",
         list[CategoryOut],
         lambda: gallery_service.list_categories(session, published_only=True),
+        seconds=GALLERY_CACHE_SECONDS,
     )
 
 
@@ -81,7 +83,7 @@ async def list_public_photos(
     if category is not None or offset or limit not in CACHED_PHOTO_LIMITS:
         return await load()
     name = f"photos:{'featured' if featured else 'all'}:{limit}"
-    return await cache.respond(name, list[PhotoOut], load)
+    return await cache.respond(name, list[PhotoOut], load, seconds=GALLERY_CACHE_SECONDS)
 
 
 @public_router.get("/albums", response_model=list[AlbumOut])
@@ -91,13 +93,17 @@ async def list_public_albums(session: SessionDep) -> Response:
         "albums",
         list[AlbumOut],
         lambda: album_service.list_albums(session, published_only=True),
+        seconds=GALLERY_CACHE_SECONDS,
     )
 
 
 @public_router.get("/albums/{slug}", response_model=AlbumDetailOut)
 async def get_public_album(slug: str, session: SessionDep) -> Response:
     return await cache.respond(
-        f"album:{slug}", AlbumDetailOut, lambda: album_service.public_album(session, slug)
+        f"album:{slug}",
+        AlbumDetailOut,
+        lambda: album_service.public_album(session, slug),
+        seconds=GALLERY_CACHE_SECONDS,
     )
 
 

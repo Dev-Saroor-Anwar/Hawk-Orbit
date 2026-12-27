@@ -41,7 +41,7 @@ from app.schemas.course import (
     PaymentSettingsOut,
     PaymentSummaryOut,
 )
-from app.services import razorpay
+from app.services import cache, razorpay
 from app.services.access import access_end, aware, can_renew, is_active, renew, undo_renewal
 from app.services.courses import get_course_by_slug, get_published_course_by_slug
 from app.services.mailer import send_email
@@ -198,6 +198,7 @@ async def _commit(session: AsyncSession) -> None:
 
 async def _mark_paid(session: AsyncSession, payment: Payment, payment_id: str, method: str | None):
     """Record the payment and enrol the student. Returns True the first time only."""
+    student_id = payment.student_id
     # The webhook and the browser can report one payment at the same moment. Only the
     # first to change the row counts, so a renewal is never added twice.
     result = await session.execute(
@@ -217,6 +218,7 @@ async def _mark_paid(session: AsyncSession, payment: Payment, payment_id: str, m
     if newly_paid:
         await _enroll(session, payment)
     await _commit(session)
+    await cache.forget_student(student_id)
     return newly_paid
 
 

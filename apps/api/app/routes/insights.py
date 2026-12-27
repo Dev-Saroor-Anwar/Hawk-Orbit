@@ -1,10 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request, status
+from fastapi import APIRouter, Query, Request, Response, status
 
-from app.constants import INSIGHTS_MAX_DAYS
+from app.constants import INSIGHTS_CACHE_SECONDS, INSIGHTS_MAX_DAYS
 from app.dependencies import CurrentAdmin, SessionDep
 from app.schemas.insights import PageViewIn, VisitInsights
+from app.services import cache
 from app.services import insights as insights_service
 
 public_router = APIRouter(prefix="/visits", tags=["visits"])
@@ -24,5 +25,10 @@ async def visit_insights(
     session: SessionDep,
     _: CurrentAdmin,
     days: Annotated[int, Query(ge=1, le=INSIGHTS_MAX_DAYS)] = 30,
-) -> VisitInsights:
-    return await insights_service.get_insights(session, days)
+) -> Response:
+    return await cache.respond(
+        f"admin:visits:{days}",
+        VisitInsights,
+        lambda: insights_service.get_insights(session, days),
+        seconds=INSIGHTS_CACHE_SECONDS,
+    )
