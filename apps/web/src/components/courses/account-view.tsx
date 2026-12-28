@@ -17,6 +17,7 @@ import { safeNext } from "@/lib/safe-next";
 import { studentApi } from "@/lib/student-api";
 
 import { accountError } from "./account-card";
+import { ConfirmReminder } from "./confirm-email";
 import { ParentCode } from "./parent-code";
 import { ForgotPassword } from "./password-reset";
 import type { CourseText } from "./types";
@@ -65,7 +66,7 @@ function AuthForms({
             parent_email: parentEmail,
             language: locale,
           })
-        : await studentApi.signIn(email.trim(), password);
+        : await studentApi.signIn(email.trim(), password, locale);
       if (!("parent_code_token" in result)) return onSignedIn(result);
       setPending(result);
     } catch (err) {
@@ -261,12 +262,15 @@ function Dashboard({ student, locale, t, onSignedOut }: { student: Student; loca
       <div className="flex flex-wrap items-end justify-between gap-4">
         <h1 className="font-display text-4xl font-extrabold text-navy-900">{fill(a.hello, { name: student.name })}</h1>
         <div className="flex items-center gap-4 text-sm">
-          <span className="text-ink-muted">{student.email}</span>
+          <Link href={localizePath(locale, "/account/profile")} className="inline-flex min-h-11 items-center font-semibold text-sky-600 hover:text-navy-900">
+            {t.profile.link}
+          </Link>
           <button type="button" onClick={signOut} className="min-h-11 font-semibold text-sky-600 hover:text-navy-900">
             {a.signOut}
           </button>
         </div>
       </div>
+      {student.confirm_email ? <ConfirmReminder locale={locale} t={t} email={student.email} /> : null}
       {error ? <RetryNotice message={error} label={outageText[locale].retry} onRetry={retry} /> : null}
 
       <section aria-labelledby="my-courses">

@@ -5,8 +5,8 @@ import type { Locale } from "@/i18n/config";
 import type { Checkout, Certificate, EnrollmentStatus, LearnCourse, MyCourse, ParentCodeNeeded, Payment, PaymentCheck, Student } from "./api";
 import { request } from "./admin-api";
 
-const json = (body: unknown): RequestInit => ({
-  method: "POST",
+const json = (body: unknown, method = "POST"): RequestInit => ({
+  method,
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify(body),
 });
@@ -25,8 +25,9 @@ export const studentApi = {
     parent_email: string | null;
     language: Locale;
   }) => request<Student | ParentCodeNeeded>("/students/signup", json(details)),
-  signIn: (email: string, password: string) =>
-    request<Student | ParentCodeNeeded>("/students/login", json({ email, password })),
+  /** The language is the one emails to the student are written in. */
+  signIn: (email: string, password: string, language: Locale) =>
+    request<Student | ParentCodeNeeded>("/students/login", json({ email, password, language })),
   enterParentCode: (token: string, code: string) => request<Student>("/students/parent-code", json({ token, code })),
   resendParentCode: (token: string, language: Locale) =>
     request<null>("/students/parent-code/resend", json({ token, language })),
@@ -34,6 +35,16 @@ export const studentApi = {
     request<null>("/students/forgot-password", json({ email, language })),
   resetPassword: (token: string, password: string) =>
     request<Student>("/students/reset-password", json({ token, password })),
+  rename: (name: string) => request<Student>("/students/me", json({ name }, "PATCH")),
+  changePassword: (current: string, password: string) =>
+    request<void>("/students/me/password", json({ current_password: current, new_password: password })),
+  /** Sends a link to the new address. The account keeps the old one until the link is opened. */
+  changeEmail: (email: string, password: string, language: Locale) =>
+    request<null>("/students/me/email", json({ email, password, language })),
+  /** Sends a link to the address the account has now. */
+  sendConfirmation: (language: Locale) => request<null>("/students/me/confirm-email", json({ language })),
+  confirmEmail: (token: string) => request<{ email: string }>("/students/confirm-email", json({ token })),
+  deleteAccount: (password: string) => request<void>("/students/me/delete", json({ password })),
   signOut: () => request<void>("/students/logout", { method: "POST" }),
 
   myCourses: () => request<MyCourse[]>("/learn/courses"),

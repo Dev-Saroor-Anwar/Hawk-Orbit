@@ -147,6 +147,21 @@ export function AccountSkeleton({ label }: { label: string }) {
   );
 }
 
+/** The page for a student's own details: a heading, then a card for each form. */
+export function ProfileSkeleton({ label }: { label: string }) {
+  return (
+    <Skeleton label={label} className="mx-auto grid max-w-2xl gap-6">
+      <div>
+        <Bone className="mt-3 h-5 w-24" />
+        <Bone className="mt-5 h-10 w-56" />
+        <Bone className="mt-2 h-6 w-80 max-w-full" />
+      </div>
+      <Bone className="h-72 w-full rounded-3xl" />
+      <Bone className="h-96 w-full rounded-3xl" />
+    </Skeleton>
+  );
+}
+
 export function ReceiptSkeleton({ label }: { label: string }) {
   return (
     <Skeleton label={label} className="grid gap-6">
