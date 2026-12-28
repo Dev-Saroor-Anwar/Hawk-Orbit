@@ -4,14 +4,93 @@ S3-compatible bucket such as Cloudflare R2 in production.
 Files are named by their path relative to the media root, e.g. ``gallery/3f2c….webp``.
 """
 
+import logging
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 
 from app.config import Settings, get_settings
 
+logger = logging.getLogger(__name__)
+
 # Every file name is a fresh random id, so browsers and CDNs may keep files forever.
 IMMUTABLE_CACHE = "public, max-age=31536000, immutable"
+
+
+class StorageError(Exception):
+    """The bucket refused or dropped a request. The message says what to check, and never
+    holds a key."""
+
+
+# Error codes that mean the key itself is wrong, or not allowed this bucket.
+KEY_REFUSED = {"AccessDenied", "403", "InvalidAccessKeyId", "SignatureDoesNotMatch", "Forbidden"}
+# Any key name is fine for the check: a key that works gets "not found" for it.
+ACCESS_CHECK_KEY = "hawk-orbit-access-check"
+
+
+def _code(error: Exception) -> str:
+    response = getattr(error, "response", None) or {}
+    return str(response.get("Error", {}).get("Code", "")) or type(error).__name__
+
+
+def _probe(client, bucket: str) -> str:
+    """Why a write failed without an answer. Backblaze closes the connection when it
+    refuses a key while the file is still being sent, which hides its reason; a request
+    without a body gets the real answer."""
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    try:
+        client.head_object(Bucket=bucket, Key=ACCESS_CHECK_KEY)
+    except ClientError as error:
+        code = _code(error)
+        return "" if code in ("404", "NoSuchKey", "NotFound") else code
+    except BotoCoreError:
+        return "unreachable"
+    return ""
+
+
+def _explain(code: str, bucket: str, key_settings: str) -> str:
+    if code in KEY_REFUSED:
+        return (
+            f"The file store refused the key for the bucket {bucket} ({code}). On the API's "
+            f"host, check that {key_settings} are the keyID and applicationKey of a key with "
+            f"Read and Write access to {bucket}."
+        )
+    if code == "NoSuchBucket":
+        return f"The file store has no bucket named {bucket}. Check the bucket name and endpoint."
+    if code in ("", "unreachable"):
+        return "The connection to the file store dropped. Please try again in a moment."
+    return f"The file store refused the request ({code}). Please try again."
+
+
+@contextmanager
+def explained(client, bucket: str, key_settings: str) -> Iterator[None]:
+    """Turns a bucket failure into a StorageError that names the setting to check.
+    "Not found" passes through, for the callers that expect it."""
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    try:
+        yield
+    except ClientError as error:
+        code = _code(error)
+        if code in ("404", "NoSuchKey", "NotFound"):
+            raise
+        logger.warning("The bucket %s refused a request: %s", bucket, code)
+        raise StorageError(_explain(code, bucket, key_settings)) from error
+    except BotoCoreError as error:
+        code = _probe(client, bucket)
+        logger.warning(
+            "A request to the bucket %s failed (%s); check said: %s",
+            bucket,
+            error,
+            code or "the key works",
+        )
+        raise StorageError(_explain(code, bucket, key_settings)) from error
+
+
+MEDIA_KEYS = "S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY"
 
 
 class Storage(Protocol):
@@ -68,23 +147,26 @@ class S3Storage:
         return f"{self.prefix}/{relative}" if self.prefix else relative
 
     def save(self, relative: str, data: bytes, content_type: str) -> None:
-        self.client.put_object(
-            Bucket=self.bucket,
-            Key=self._key(relative),
-            Body=data,
-            ContentType=content_type,
-            CacheControl=IMMUTABLE_CACHE,
-        )
+        with explained(self.client, self.bucket, MEDIA_KEYS):
+            self.client.put_object(
+                Bucket=self.bucket,
+                Key=self._key(relative),
+                Body=data,
+                ContentType=content_type,
+                CacheControl=IMMUTABLE_CACHE,
+            )
 
     def read(self, relative: str) -> bytes | None:
         try:
-            response = self.client.get_object(Bucket=self.bucket, Key=self._key(relative))
+            with explained(self.client, self.bucket, MEDIA_KEYS):
+                response = self.client.get_object(Bucket=self.bucket, Key=self._key(relative))
+                return response["Body"].read()
         except self.client.exceptions.NoSuchKey:
             return None
-        return response["Body"].read()
 
     def delete(self, relative: str) -> None:
-        self.client.delete_object(Bucket=self.bucket, Key=self._key(relative))
+        with explained(self.client, self.bucket, MEDIA_KEYS):
+            self.client.delete_object(Bucket=self.bucket, Key=self._key(relative))
 
     def url(self, relative: str) -> str:
         return f"{self.public_url}/{self._key(relative)}"

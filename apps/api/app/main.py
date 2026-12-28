@@ -32,6 +32,7 @@ from app.services import (  # noqa: F401  (job_handlers registers every kind of 
     retention,
 )
 from app.services.jobs import Runner
+from app.services.storage import StorageError
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -91,6 +92,12 @@ async def too_busy(_: Request, __: Exception) -> JSONResponse:
         status_code=503,
         headers={"Retry-After": "5"},
     )
+
+
+@app.exception_handler(StorageError)
+async def storage_failed(_: Request, error: StorageError) -> JSONResponse:
+    """The file store refused or dropped a request: say why, instead of a bare 500."""
+    return JSONResponse({"detail": str(error)}, status_code=503)
 
 
 @app.exception_handler(RequestValidationError)
