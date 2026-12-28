@@ -11,7 +11,7 @@ and the AWS command line, all on GitHub's runners. Settings come from the enviro
     BACKUP_PASSPHRASE     encrypts the backup; keep a copy somewhere safe, offline
     BACKUP_BUCKET         a private bucket, such as hawk-orbit-backups
     BACKUP_S3_ENDPOINT    such as https://s3.us-west-004.backblazeb2.com
-    BACKUP_S3_REGION      such as us-west-004
+    BACKUP_S3_REGION      such as us-west-004; read from a Backblaze endpoint when not set
     AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY   a key for that bucket only
 
 It never prints what is in the database, only table and row counts, because GitHub shows
@@ -91,15 +91,18 @@ def run(*args: str, stdin: bytes | None = None, quiet: bool = False) -> str:
     return "" if quiet else result.stdout.decode(errors="replace")
 
 
+def region_of(endpoint: str, region: str = "") -> str:
+    """us-west-004 from https://s3.us-west-004.backblazeb2.com, unless one is given."""
+    if region:
+        return region
+    match = re.match(r"https://s3\.([a-z0-9-]+)\.backblazeb2\.com", endpoint)
+    return match.group(1) if match else ""
+
+
 def s3(*args: str) -> str:
-    return run(
-        "aws",
-        "--endpoint-url",
-        os.environ["BACKUP_S3_ENDPOINT"],
-        "--region",
-        os.environ["BACKUP_S3_REGION"],
-        *args,
-    )
+    endpoint = os.environ["BACKUP_S3_ENDPOINT"]
+    region = region_of(endpoint, os.environ.get("BACKUP_S3_REGION", ""))
+    return run("aws", "--endpoint-url", endpoint, "--region", region, *args)
 
 
 def dump(url: str, target: Path) -> None:
@@ -183,11 +186,13 @@ def main() -> int:
         "BACKUP_PASSPHRASE",
         "BACKUP_BUCKET",
         "BACKUP_S3_ENDPOINT",
-        "BACKUP_S3_REGION",
     ):
         if not os.environ.get(name):
             print(f"Missing setting: {name}. See README > Backups.")
             return 1
+    if not region_of(os.environ["BACKUP_S3_ENDPOINT"], os.environ.get("BACKUP_S3_REGION", "")):
+        print("Missing setting: BACKUP_S3_REGION (needed for a non-Backblaze endpoint).")
+        return 1
     if len(os.environ["BACKUP_PASSPHRASE"]) < 20:
         print("BACKUP_PASSPHRASE is too short: use at least 20 characters.")
         return 1

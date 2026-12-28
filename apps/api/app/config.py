@@ -1,3 +1,4 @@
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -146,6 +147,23 @@ class Settings(BaseSettings):
         return url
 
     @model_validator(mode="after")
+    def fill_in_derived_settings(self) -> "Settings":
+        """Work out the settings that follow from others, so a host only needs the keys.
+        A value set by hand always wins."""
+        site = self.site_url.rstrip("/")
+        if site.startswith("https://") and self.cors_origins == ["http://localhost:3000"]:
+            self.cors_origins = [site]
+        if match := re.match(r"https://s3\.([a-z0-9-]+)\.backblazeb2\.com", self.s3_endpoint_url):
+            if self.s3_region == "auto":
+                self.s3_region = match.group(1)
+            # The website proxies both private buckets (see apps/web/storage-proxy.ts).
+            if site.startswith("https://"):
+                self.s3_public_url = self.s3_public_url or f"{site}/storage/media"
+                delivery = f"{site}/storage/lectures"
+                self.s3_private_delivery_url = self.s3_private_delivery_url or delivery
+        return self
+
+    @model_validator(mode="after")
     def check_production_settings(self) -> "Settings":
         problems = []
         if self.cookie_samesite == "none" and not self.cookie_secure:
@@ -178,6 +196,15 @@ class Settings(BaseSettings):
             problems.append("set SITE_URL to the website's https:// address in production")
         if any("localhost" in origin or origin == "*" for origin in self.cors_origins):
             problems.append("set CORS_ORIGINS to the website's address in production")
+        if "@localhost" in self.database_url:
+            problems.append("set DATABASE_URL to the Neon connection string in production")
+        if bool(self.razorpay_key_id) != bool(self.razorpay_key_secret):
+            problems.append("set both RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET, or neither")
+        if self.payments_enabled and not self.razorpay_webhook_secret:
+            problems.append(
+                "set RAZORPAY_WEBHOOK_SECRET to the secret of the Razorpay webhook, or payments "
+                "that close the tab before returning are never unlocked"
+            )
         return problems
 
     @property

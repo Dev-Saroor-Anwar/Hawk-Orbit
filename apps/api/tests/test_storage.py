@@ -94,6 +94,7 @@ PRODUCTION = {
     "cookie_secure": True,
     "site_url": "https://hawkorbit.org",
     "cors_origins": ["https://hawkorbit.org"],
+    "database_url": "postgresql+asyncpg://u:p@db.example.com/db",
 }
 B2 = {
     "media_storage": "s3",
@@ -114,8 +115,9 @@ B2 = {
         ({**PRODUCTION, "secret_key": "change-me-in-production"}, "SECRET_KEY"),
         ({**PRODUCTION, "cookie_secure": False}, "COOKIE_SECURE"),
         ({**PRODUCTION, "site_url": "http://localhost:3000"}, "SITE_URL"),
-        ({**PRODUCTION, "cors_origins": ["http://localhost:3000"]}, "CORS_ORIGINS"),
-        ({**B2, "s3_region": "auto"}, "S3_REGION"),
+        ({**PRODUCTION, "cors_origins": ["*"]}, "CORS_ORIGINS"),
+        # The region is read from the usual endpoint (see test_config), but not from this one.
+        ({**B2, "s3_endpoint_url": "https://b2.backblazeb2.com", "s3_region": "auto"}, "S3_REGION"),
     ],
 )
 def test_unsafe_production_settings_are_refused(values: dict, problem: str) -> None:

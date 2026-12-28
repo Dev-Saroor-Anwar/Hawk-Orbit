@@ -13,12 +13,23 @@ import { AwsClient } from "aws4fetch";
 
 export type StorageEnv = {
   STORAGE_ENDPOINT?: string; // such as https://s3.us-west-004.backblazeb2.com
-  STORAGE_REGION?: string; // such as us-west-004
-  MEDIA_BUCKET?: string;
+  STORAGE_REGION?: string; // read from a Backblaze endpoint when not set
+  MEDIA_BUCKET?: string; // hawk-orbit-media when not set
   MEDIA_READ_KEY_ID?: string;
   MEDIA_READ_KEY_SECRET?: string;
-  LECTURE_BUCKET?: string;
+  LECTURE_BUCKET?: string; // hawk-orbit-videos when not set
 };
+
+/** The bucket names in render.yaml, so only the endpoint and the key need setting. */
+const DEFAULT_MEDIA_BUCKET = "hawk-orbit-media";
+const DEFAULT_LECTURE_BUCKET = "hawk-orbit-videos";
+
+/** us-west-004 from https://s3.us-west-004.backblazeb2.com, "auto" for anything else. */
+function regionOf(env: StorageEnv): string {
+  if (env.STORAGE_REGION) return env.STORAGE_REGION;
+  const match = /^https:\/\/s3\.([a-z0-9-]+)\.backblazeb2\.com/.exec(env.STORAGE_ENDPOINT ?? "");
+  return match ? match[1] : "auto";
+}
 
 const MEDIA_PREFIX = "/storage/media/";
 const LECTURE_PREFIX = "/storage/lectures/";
@@ -45,7 +56,7 @@ function mediaClient(env: StorageEnv): AwsClient {
     accessKeyId: env.MEDIA_READ_KEY_ID ?? "",
     secretAccessKey: env.MEDIA_READ_KEY_SECRET ?? "",
     service: "s3",
-    region: env.STORAGE_REGION || "auto",
+    region: regionOf(env),
   });
   return client;
 }
@@ -109,10 +120,9 @@ export async function serveStorage(request: Request, env: StorageEnv): Promise<R
 
   if (isMedia) {
     const key = cleanKey(url.pathname.slice(MEDIA_PREFIX.length));
-    if (!key || !env.MEDIA_BUCKET || !env.MEDIA_READ_KEY_ID || !env.MEDIA_READ_KEY_SECRET) {
-      return notFound();
-    }
-    const target = `${endpoint}/${env.MEDIA_BUCKET}/${key.split("/").map(encodeURIComponent).join("/")}`;
+    if (!key || !env.MEDIA_READ_KEY_ID || !env.MEDIA_READ_KEY_SECRET) return notFound();
+    const mediaBucket = env.MEDIA_BUCKET || DEFAULT_MEDIA_BUCKET;
+    const target = `${endpoint}/${mediaBucket}/${key.split("/").map(encodeURIComponent).join("/")}`;
     const upstream = await mediaClient(env).fetch(target, {
       method: request.method,
       headers: passOn(request),
@@ -124,7 +134,7 @@ export async function serveStorage(request: Request, env: StorageEnv): Promise<R
   const rest = url.pathname.slice(LECTURE_PREFIX.length);
   const bucket = rest.split("/", 1)[0];
   const key = cleanKey(rest.slice(bucket.length + 1));
-  if (!env.LECTURE_BUCKET || bucket !== env.LECTURE_BUCKET || !key) return notFound();
+  if (bucket !== (env.LECTURE_BUCKET || DEFAULT_LECTURE_BUCKET) || !key) return notFound();
   if (!url.searchParams.get("X-Amz-Signature")) return notFound();
   const upstream = await fetch(`${endpoint}${url.pathname.slice(LECTURE_PREFIX.length - 1)}${url.search}`, {
     method: request.method,

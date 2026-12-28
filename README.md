@@ -259,8 +259,8 @@ B2 needs no card for private buckets and stores the first 10 GB free. Downloads 
 
 1. In B2, create two **private** buckets, for example `hawk-orbit-media` and `hawk-orbit-videos`. Note the S3 endpoint (`https://s3.<region>.backblazeb2.com`) and its region (`us-west-004`, for example).
 2. Create two application keys: one with **Read and Write** on both buckets, for the API, and one **Read Only** on `hawk-orbit-media`, for the website.
-3. On the API: `S3_ENDPOINT_URL` = the endpoint, `S3_REGION` = the region (not `auto`: B2 checks it), the read-and-write key as `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`, `S3_BUCKET` and `S3_PRIVATE_BUCKET` = the bucket names, `S3_PUBLIC_URL=https://<website>/storage/media` and `S3_PRIVATE_DELIVERY_URL=https://<website>/storage/lectures`.
-4. On the Worker, as runtime variables: `STORAGE_ENDPOINT`, `STORAGE_REGION`, `MEDIA_BUCKET`, `LECTURE_BUCKET`, `MEDIA_READ_KEY_ID`, and `MEDIA_READ_KEY_SECRET` as an encrypted secret.
+3. On the API: `S3_ENDPOINT_URL` = the endpoint, and the read-and-write key as `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. `render.yaml` already holds the bucket names (`S3_BUCKET`, `S3_PRIVATE_BUCKET`). From a Backblaze endpoint and `SITE_URL` the API works out `S3_REGION`, `S3_PUBLIC_URL=https://<website>/storage/media` and `S3_PRIVATE_DELIVERY_URL=https://<website>/storage/lectures`; set any of them to use another value.
+4. On the Worker, as runtime variables: `STORAGE_ENDPOINT`, `MEDIA_READ_KEY_ID`, and `MEDIA_READ_KEY_SECRET` as an encrypted secret. `STORAGE_REGION` is read from the endpoint, and `MEDIA_BUCKET` and `LECTURE_BUCKET` default to `hawk-orbit-media` and `hawk-orbit-videos`; set them only for other names.
 5. In B2 **Caps & Alerts**, set the daily caps for storage, downloads and transactions to $0, so nothing past the free allowance can be charged.
 
 The R2 setup above needs none of this: leave `S3_PRIVATE_DELIVERY_URL` and the Worker's storage variables empty.
@@ -276,7 +276,7 @@ The R2 setup above needs none of this: leave `S3_PRIVATE_DELIVERY_URL` and the W
    | `DATABASE_URL` | The database's connection URL, pasted as it is. `postgres://` and `postgresql://` are converted for the API. |
    | `REDIS_URL` | The connection URL of a Redis database added next to Postgres. Optional but recommended, see [Redis](#redis-traffic-limits-faster-pages-and-the-job-queue). |
    | `SECRET_KEY` | A long random value: `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
-   | `CORS_ORIGINS` | `["https://hawkorbit.org"]`, the website's address |
+   | `CORS_ORIGINS` | `["https://hawkorbit.org"]`, the website's address. When left out, `SITE_URL` is used. |
    | `COOKIE_SECURE` | `true` |
    | `COOKIE_SAMESITE` | `lax` if the website and API share a domain (`hawkorbit.org` and `api.hawkorbit.org`), otherwise `none` |
    | `MEDIA_STORAGE` | `s3` |
@@ -286,7 +286,7 @@ The R2 setup above needs none of this: leave `S3_PRIVATE_DELIVERY_URL` and the W
    | `SITE_URL` | `https://hawkorbit.org`, the website's address. Receipts and password reset links are built from it. |
    | `BREVO_API_KEY`, `MAIL_FROM`, `APPLICATIONS_EMAIL` | See [Application emails](#application-emails) |
 
-   The API refuses to start with unsafe settings, such as the default `SECRET_KEY` or a `SITE_URL` on localhost in production, and says which one to fix. Its own documentation at `/docs` is off in production.
+   The API refuses to start with unsafe settings, such as the default `SECRET_KEY`, a `SITE_URL` or `DATABASE_URL` on localhost, or Razorpay keys without the webhook secret, and names the setting to fix in the Render logs. Its own documentation at `/docs` is off in production.
 3. Create the first admin from the service's shell: `uv run python -m app.cli create-admin`.
 
 ### Free plan: Render and Neon
@@ -315,7 +315,7 @@ The API also runs on free plans: **Render**'s free web service (described in `re
    | `API_ORIGIN` | The API's address, such as `https://hawk-orbit-api.up.railway.app` |
    | `NEXT_PUBLIC_SITE_URL` | The website's address, such as `https://hawk-orbit.<your-subdomain>.workers.dev` |
 
-With `NEXT_PUBLIC_API_URL=/api`, the browser sends every API request to the website, and `app/api/[...path]/route.ts` forwards it to `API_ORIGIN`. Sign-in cookies then belong to the website's own address, so admins and students stay signed in even though the website and the API are on unrelated addresses. Use `COOKIE_SAMESITE=lax` on the API, and set `CORS_ORIGINS` and `SITE_URL` to the website's address.
+With `NEXT_PUBLIC_API_URL=/api`, the browser sends every API request to the website, and `app/api/[...path]/route.ts` forwards it to `API_ORIGIN`. Sign-in cookies then belong to the website's own address, so admins and students stay signed in even though the website and the API are on unrelated addresses. Use `COOKIE_SAMESITE=lax` on the API, and set `SITE_URL` to the website's address (`CORS_ORIGINS` follows it).
 
 Limits on the Workers Free plan: each request gets 10 ms of CPU time, which a busy page can go over (visitors then see error 1102; the $5 Workers Paid plan lifts it to 30 s), and a request body can be at most 100 MB, so set `MAX_VIDEO_UPLOAD_MB=100` on the API, or use YouTube, Vimeo or Drive links for longer videos.
 
@@ -366,7 +366,7 @@ Set it up once the site is live:
 
 1. In Backblaze, create a private bucket `hawk-orbit-backups` and an application key with **Read and Write** on that bucket only.
 2. Make a long passphrase (`python -c "import secrets; print(secrets.token_urlsafe(32))"`) and keep a copy offline, such as in a password manager. **Without it no backup can be restored.**
-3. In GitHub, in the `production` environment (see below), add the secrets `BACKUP_DATABASE_URL` (Neon's direct connection string), `BACKUP_PASSPHRASE`, `BACKUP_KEY_ID` and `BACKUP_KEY_SECRET`, and the variables `BACKUP_S3_ENDPOINT` (`https://s3.<region>.backblazeb2.com`) and `BACKUP_S3_REGION`. Don't add a required reviewer to that environment, or the nightly run waits for a click.
+3. In GitHub, in the `production` environment (see below), add the secrets `BACKUP_DATABASE_URL` (Neon's direct connection string), `BACKUP_PASSPHRASE`, `BACKUP_KEY_ID` and `BACKUP_KEY_SECRET`, and the variable `BACKUP_S3_ENDPOINT` (`https://s3.<region>.backblazeb2.com`; the region is read from it). Don't add a required reviewer to that environment, or the nightly run waits for a click.
 4. Add the repository variable `SITE_IS_LIVE` = `true` (**Settings** > **Secrets and variables** > **Actions** > **Variables**). It also turns on the hourly check below.
 5. Run it once by hand: **Actions** > **Backup** > **Run workflow**.
 

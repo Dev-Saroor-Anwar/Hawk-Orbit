@@ -30,28 +30,28 @@ services:
       - { key: TRUSTED_PROXY_HOPS, value: "3" }
       - { key: MEDIA_STORAGE, value: s3 }
       - { key: MAX_VIDEO_UPLOAD_MB, value: "100" }
+      - { key: S3_BUCKET, value: hawk-orbit-media }
+      - { key: S3_PRIVATE_BUCKET, value: hawk-orbit-videos }
+      # Worked out by the API, so not asked for: CORS_ORIGINS from SITE_URL, and for a
+      # Backblaze endpoint S3_REGION, S3_PUBLIC_URL and S3_PRIVATE_DELIVERY_URL.
+      # Set any of them here to use another value.
       # Render makes this one up.
       - { key: SECRET_KEY, generateValue: true }
       # Render asks for these when the service is created. None belong in this file.
       - { key: DATABASE_URL, sync: false }
       - { key: REDIS_URL, sync: false }
       - { key: API_PROXY_SECRET, sync: false }
-      - { key: CORS_ORIGINS, sync: false }
       - { key: SITE_URL, sync: false }
       - { key: S3_ENDPOINT_URL, sync: false }
-      - { key: S3_REGION, sync: false } # "auto" for Cloudflare R2, such as us-west-004 for Backblaze B2
       - { key: S3_ACCESS_KEY_ID, sync: false }
       - { key: S3_SECRET_ACCESS_KEY, sync: false }
-      - { key: S3_BUCKET, sync: false }
-      - { key: S3_PRIVATE_BUCKET, sync: false }
-      - { key: S3_PUBLIC_URL, sync: false }
-      - { key: S3_PRIVATE_DELIVERY_URL, sync: false } # only for Backblaze B2, see README
       - { key: BREVO_API_KEY, sync: false }
       - { key: MAIL_FROM, sync: false }
       - { key: APPLICATIONS_EMAIL, sync: false }
       - { key: RAZORPAY_KEY_ID, sync: false }
       - { key: RAZORPAY_KEY_SECRET, sync: false }
       - { key: RAZORPAY_WEBHOOK_SECRET, sync: false }
+      - { key: MONITOR_TOKEN, sync: false } # the same as the GitHub secret, see README > Alerts
 
   # SCALE: background jobs in processes of their own (paid plans only). Give the worker the
   # same variables as the API, for example with an environment group.
