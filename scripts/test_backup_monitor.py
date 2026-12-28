@@ -52,6 +52,18 @@ class DatabaseAddress(unittest.TestCase):
         )  # libpq takes both
 
 
+class Region(unittest.TestCase):
+    def test_read_from_a_backblaze_endpoint(self) -> None:
+        self.assertEqual(backup.region_of("https://s3.us-west-004.backblazeb2.com"), "us-west-004")
+
+    def test_a_given_region_wins(self) -> None:
+        endpoint = "https://s3.us-west-004.backblazeb2.com"
+        self.assertEqual(backup.region_of(endpoint, "eu-central-003"), "eu-central-003")
+
+    def test_unknown_for_other_hosts(self) -> None:
+        self.assertEqual(backup.region_of("https://acct.r2.cloudflarestorage.com"), "")
+
+
 class MonitorReport(unittest.TestCase):
     def test_a_quiet_report(self) -> None:
         self.assertEqual(

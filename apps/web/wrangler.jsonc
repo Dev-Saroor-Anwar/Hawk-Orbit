@@ -18,19 +18,17 @@
       "service": "hawk-orbit",
     },
   ],
-  // Cache for pages and API data ("use cache"), kept in its own R2 bucket.
-  "r2_buckets": [
-    {
-      "binding": "NEXT_INC_CACHE_R2_BUCKET",
-      "bucket_name": "hawk-orbit-cache",
-    },
-  ],
-  // Refreshes cached pages in the background when they expire.
   "durable_objects": {
     "bindings": [
+      // Refreshes cached pages in the background when they expire.
       {
         "name": "NEXT_CACHE_DO_QUEUE",
         "class_name": "DOQueueHandler",
+      },
+      // Keeps cached pages and API data (cache-store.ts). Free, with no card, unlike R2.
+      {
+        "name": "NEXT_INC_CACHE_DO",
+        "class_name": "CacheStore",
       },
     ],
   },
@@ -38,6 +36,10 @@
     {
       "tag": "v1",
       "new_sqlite_classes": ["DOQueueHandler"],
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["CacheStore"],
     },
   ],
   // Resizes the logo for next/image.
@@ -48,6 +50,10 @@
   // (see custom-worker.ts). Remove this once the API is on an always-on plan.
   "triggers": {
     "crons": ["*/10 * * * *"],
+  },
+  // The Backblaze account's S3 endpoint (not a secret). The read key is set in the dashboard.
+  "vars": {
+    "STORAGE_ENDPOINT": "https://s3.eu-central-003.backblazeb2.com",
   },
   "observability": {
     "enabled": true,

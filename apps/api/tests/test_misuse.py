@@ -108,6 +108,7 @@ def test_the_api_does_not_describe_itself_in_production() -> None:
         "COOKIE_SECURE": "true",
         "SITE_URL": "https://hawkorbit.org",
         "CORS_ORIGINS": '["https://hawkorbit.org"]',
+        "DATABASE_URL": "postgresql://hawk:hawk@db.example.com/hawk_orbit",
         "PATH": "",
     }
     run = subprocess.run(

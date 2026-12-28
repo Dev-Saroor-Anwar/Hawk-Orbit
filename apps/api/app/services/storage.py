@@ -90,7 +90,7 @@ class S3Storage:
         return f"{self.public_url}/{self._key(relative)}"
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=4)
 def _s3_client_for(endpoint: str, key_id: str, secret: str, region: str, path_style: bool):
     import boto3
     from botocore.config import Config
@@ -114,16 +114,15 @@ def _s3_client_for(endpoint: str, key_id: str, secret: str, region: str, path_st
     )
 
 
-def s3_client(settings: Settings, *, path_style: bool = False):
+def s3_client(settings: Settings, *, private: bool = False, path_style: bool = False):
     """The bucket client. Making one is slow, so it is kept; threads may share it.
+    ``private`` is for S3_PRIVATE_BUCKET, with its own key when one is set.
     ``path_style`` puts the bucket in the path rather than the host name."""
-    return _s3_client_for(
-        settings.s3_endpoint_url,
-        settings.s3_access_key_id,
-        settings.s3_secret_access_key,
-        settings.s3_region,
-        path_style,
-    )
+    key_id, secret = settings.s3_access_key_id, settings.s3_secret_access_key
+    if private and settings.s3_private_access_key_id:
+        key_id = settings.s3_private_access_key_id
+        secret = settings.s3_private_secret_access_key
+    return _s3_client_for(settings.s3_endpoint_url, key_id, secret, settings.s3_region, path_style)
 
 
 def build_storage(settings: Settings) -> Storage:

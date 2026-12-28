@@ -34,3 +34,5 @@ export default worker;
 
 // The cache refresh queue lives in the generated worker; Cloudflare needs it exported here.
 export { DOQueueHandler } from "./.open-next/worker.js";
+// The page cache (cache-store.ts).
+export { CacheStore } from "./cache-store";
