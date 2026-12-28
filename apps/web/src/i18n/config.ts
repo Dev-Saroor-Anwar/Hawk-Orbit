@@ -9,6 +9,9 @@ export type Locale = (typeof locales)[number];
 
 export const defaultLocale: Locale = "en";
 
+/** Holds the language a visitor chose from the menu, so the home page opens in it next time. */
+export const languageCookie = "ho_language";
+
 export const hasLocale = (value: string | undefined): value is Locale =>
   locales.includes(value as Locale);
 

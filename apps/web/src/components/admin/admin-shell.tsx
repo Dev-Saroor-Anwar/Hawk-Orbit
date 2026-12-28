@@ -102,7 +102,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   return (
     <AdminContext value={context}>
-      <div className="flex flex-1 flex-wrap">
+      <div className="flex flex-1 flex-wrap max-[815px]:content-start">
         <aside className="w-full border-b border-navy-900/10 bg-white md:w-64 md:border-r md:border-b-0">
           <div className="flex items-center justify-between gap-4 p-5 md:block">
             <Link href="/admin" aria-label="Admin home">

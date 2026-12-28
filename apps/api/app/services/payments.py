@@ -22,7 +22,7 @@ import hmac
 import io
 import json
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -45,6 +45,7 @@ from app.services import cache, jobs, private_files, razorpay
 from app.services.access import access_end, aware, can_renew, is_active, renew, undo_renewal
 from app.services.courses import get_course_by_slug, get_published_course_by_slug
 from app.services.mailer import send_email
+from app.services.student_emails import RECEIPT
 
 logger = logging.getLogger(__name__)
 
@@ -478,7 +479,7 @@ async def handle_webhook(session: AsyncSession, body: bytes, signature: str | No
 
 
 async def email_receipt(session: AsyncSession, payment_id: int, key: str) -> bool:
-    """Email the buyer a receipt."""
+    """Email the buyer a receipt, in the language they use the site in."""
     payment = await session.get(Payment, payment_id)
     if payment is None or payment.student_id is None:
         return True
@@ -490,33 +491,30 @@ async def email_receipt(session: AsyncSession, payment_id: int, key: str) -> boo
         if payment.course_id is not None
         else None
     )
-    site = get_settings().site_url.rstrip("/")
-    number = receipt_number(payment)
-    course = payment.course_title
-    thanks = (
-        f"Thank you for renewing {course}. Your payment was received and your access is back on."
-        if payment.kind == "renewal"
-        else f"Thank you for buying {course} from Hawk Orbit. Your payment was received "
-        f"and you can start learning straight away."
-    )
+    language = student.language
+    text = RECEIPT[language]
+    prefix = "" if language == "en" else f"/{language}"
     expires_at = enrollment.expires_at if enrollment else None
-    until = f"Access until: {expires_at:%d %B %Y}\n" if expires_at else ""
-    body = (
-        f"Hello {student.name},\n\n"
-        f"{thanks}\n\n"
-        f"Receipt: {number}\n"
-        f"Course: {course}\n"
-        f"Amount paid: Rs. {payment.amount_paise / 100:,.2f}\n"
-        f"Date: {payment.paid_at or utcnow():%d %B %Y}\n"
-        f"{until}\n"
-        f"Your courses: {site}/account\n"
-        f"Your receipt: {site}/account/receipts/{payment.id}\n\n"
-        f"If anything looks wrong, reply to this email.\n\nHawk Orbit"
+
+    def on(day: datetime) -> str:
+        # Python only knows the names of months in English.
+        return f"{day:%d %B %Y}" if language == "en" else f"{day:%d-%m-%Y}"
+
+    body = text["body"].format(
+        name=student.name,
+        thanks=text[payment.kind].format(course=payment.course_title),
+        number=receipt_number(payment),
+        course=payment.course_title,
+        amount=f"{payment.amount_paise / 100:,.2f}",
+        date=on(payment.paid_at or utcnow()),
+        until=text["until"].format(until=on(expires_at)) if expires_at else "",
+        site=get_settings().site_url.rstrip("/") + prefix,
+        id=payment.id,
     )
     return await asyncio.to_thread(
         send_email,
         to=student.email,
-        subject=f"Your Hawk Orbit receipt {number}",
+        subject=text["subject"].format(number=receipt_number(payment)),
         body=body,
         reply_to=get_settings().applications_email or None,
         idempotency_key=key,

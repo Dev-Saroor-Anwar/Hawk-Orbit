@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 
-import { localeInfo, locales, localizePath, splitLocale, type Locale } from "@/i18n/config";
+import { languageCookie, localeInfo, locales, localizePath, splitLocale, type Locale } from "@/i18n/config";
 
 type Props = { locale: Locale; label: string };
 
@@ -15,6 +15,11 @@ function GlobeIcon() {
       <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
     </svg>
   );
+}
+
+function remember(locale: Locale) {
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${languageCookie}=${locale}; Path=/; Max-Age=${365 * 24 * 3600}; SameSite=Lax${secure}`;
 }
 
 function LanguageLinks({ locale, path, onSwitch }: { locale: Locale; path: string; onSwitch: () => void }) {
@@ -28,7 +33,10 @@ function LanguageLinks({ locale, path, onSwitch }: { locale: Locale; path: strin
         hrefLang={localeInfo[other].htmlLang}
         lang={localeInfo[other].htmlLang}
         aria-current={other === locale ? "true" : undefined}
-        onClick={onSwitch}
+        onClick={() => {
+          remember(other);
+          onSwitch();
+        }}
         className="flex min-h-11 items-center justify-between gap-6 rounded-xl px-4 text-base font-medium text-ink transition-colors hover:bg-sky-50 hover:text-navy-900 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-500 aria-[current=true]:font-semibold aria-[current=true]:text-navy-900"
       >
         {localeInfo[other].label}

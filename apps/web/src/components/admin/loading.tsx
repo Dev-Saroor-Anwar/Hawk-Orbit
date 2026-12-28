@@ -215,7 +215,7 @@ export function OverviewSkeleton({ label }: { label: string }) {
 /** The whole admin panel, before it is known who is signed in. */
 export function ShellSkeleton() {
   return (
-    <div className="flex flex-1 flex-wrap">
+    <div className="flex flex-1 flex-wrap max-[815px]:content-start">
       <div className="w-full border-b border-navy-900/10 bg-white md:w-64 md:border-r md:border-b-0">
         <Skeleton label="Loading the admin panel…" className="p-5">
           <div className="flex items-center justify-between">

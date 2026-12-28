@@ -15,7 +15,7 @@ from app.database import SessionLocal, engine
 from app.services.auth import create_or_update_admin
 
 
-async def create_admin(email: str, name: str, password: str, role: str | None) -> None:
+async def create_admin(email: str, name: str, password: str, role: str | None = None) -> None:
     async with SessionLocal() as session:
         created = await create_or_update_admin(session, email, name, password, role)
     await engine.dispose()

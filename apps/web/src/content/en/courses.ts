@@ -191,7 +191,6 @@ export const courseText = {
     emailNow: "You sign in with {email}.",
     newEmail: "New email",
     currentPassword: "Your current password",
-    sendLink: "Send a link to the new email",
     linkSent: "We sent a link to {email}. Open it within 24 hours to confirm the address. Look in your spam folder if you don't see it.",
     emailTaken: "Another account already uses this email.",
     emailUnavailable: "We can't send emails right now. Please contact us and we'll change it for you.",

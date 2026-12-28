@@ -8,12 +8,14 @@ import { adminApi } from "@/lib/admin-api";
 import { formatMinutes, formatPrice, mediaUrl, type Course, type CourseCategory } from "@/lib/api";
 
 import { CardsSkeleton, LoadError } from "../loading";
-import { PrimaryButton } from "../ui";
+import { ListSearch, matches, PrimaryButton } from "../ui";
 import { CourseForm } from "./course-form";
 
 export function CoursesAdmin() {
   const router = useRouter();
   const [courses, setCourses] = useState<Course[] | null>(null);
+  const [search, setSearch] = useState("");
+  const visible = courses?.filter((course) => matches(search, course.title, course.instructor, course.category?.name)) ?? [];
   const [categories, setCategories] = useState<CourseCategory[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -87,7 +89,9 @@ export function CoursesAdmin() {
         />
       ) : null}
 
-      {courses === null && !loadError ? <CardsSkeleton label="Loading courses…" grid="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" picture="aspect-[16/9]" className="mt-8" /> : null}
+      {courses?.length === 0 ? null : <ListSearch label="Search by title, teacher or category" value={search} onChange={setSearch} className="mt-6" />}
+
+      {courses === null && !loadError ? <CardsSkeleton label="Loading courses…" grid="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" picture="aspect-[16/9]" className="mt-6" /> : null}
 
       {courses?.length === 0 && !creating ? (
         <div className="mt-8 rounded-2xl border border-dashed border-navy-900/20 bg-white p-10 text-center">
@@ -99,9 +103,11 @@ export function CoursesAdmin() {
         </div>
       ) : null}
 
-      {courses && courses.length > 0 ? (
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {courses.map((course) => (
+      {courses && courses.length > 0 && visible.length === 0 ? <p className="mt-6 text-ink-muted">No courses match your search.</p> : null}
+
+      {visible.length > 0 ? (
+        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {visible.map((course) => (
             <li key={course.id}>
               <Link
                 href={`/admin/courses/${course.id}`}

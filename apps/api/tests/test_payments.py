@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from app.config import get_settings
 from app.services import payments as payment_service
 from app.services import razorpay
-from tests.test_courses import add_lesson, create_course, sign_up
+from tests.test_courses import STUDENT, add_lesson, create_course, sign_up
 
 
 class FakeRazorpay:
@@ -186,6 +186,22 @@ def test_buying_a_course(
     assert payments[0]["status"] == "paid" and payments[0]["amount_inr"] == 499
     summary = admin_client.get("/admin/payments/summary").json()
     assert summary["received_inr"] == 499 and summary["paid_count"] == 1
+
+
+@pytest.mark.parametrize("language", ["en", "hi", "ta", "ml", "kn"])
+def test_receipt_in_the_students_language(
+    admin_client: TestClient, paid_course: dict, rzp: FakeRazorpay, emails: list, language: str
+) -> None:
+    sign_up(admin_client)
+    body = {"email": STUDENT["email"], "password": STUDENT["password"], "language": language}
+    assert admin_client.post("/students/login", json=body).status_code == 200
+    buy(admin_client, paid_course["slug"], rzp)
+    receipt = emails[0]
+    prefix = "" if language == "en" else f"/{language}"
+    assert f"{prefix}/account/receipts/1\n" in receipt["body"]
+    assert "HO-R-000001" in receipt["subject"] and "Rs. 499.00" in receipt["body"]
+    assert ("Hello" in receipt["body"]) == (language == "en")
+    assert "{" not in receipt["body"] + receipt["subject"]
 
 
 def test_wrong_amount_does_not_enrol(

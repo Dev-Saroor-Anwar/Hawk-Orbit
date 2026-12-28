@@ -7,6 +7,7 @@ import { adminApi } from "@/lib/admin-api";
 import { formatDate, mediaUrl, photoAlt, type GalleryPhoto } from "@/lib/api";
 
 import { CardsSkeleton, LoadError } from "../loading";
+import { ListSearch, matches } from "../ui";
 import { useCategories } from "./use-categories";
 
 const linkButton =
@@ -15,6 +16,7 @@ const linkButton =
 export function GalleryAdmin() {
   const { categories } = useCategories();
   const [filter, setFilter] = useState<number | "all" | "none">("all");
+  const [search, setSearch] = useState("");
   const [photos, setPhotos] = useState<GalleryPhoto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -35,8 +37,10 @@ export function GalleryAdmin() {
   }, [attempt]);
 
   const visible =
-    photos?.filter((photo) =>
-      filter === "all" ? true : filter === "none" ? photo.category === null : photo.category?.id === filter,
+    photos?.filter(
+      (photo) =>
+        (filter === "all" || (filter === "none" ? photo.category === null : photo.category?.id === filter)) &&
+        matches(search, photo.caption, photo.description, photo.album?.title, photo.category?.name),
     ) ?? [];
   const uncategorised = photos?.filter((photo) => photo.category === null).length ?? 0;
   const countFor = (id: number) => photos?.filter((photo) => photo.category?.id === id).length ?? 0;
@@ -78,7 +82,9 @@ export function GalleryAdmin() {
         />
       ) : null}
 
-      {photos === null && !error ? <CardsSkeleton label="Loading photos…" count={8} grid="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" picture="aspect-[4/3]" className="mt-23" /> : null}
+      {photos?.length === 0 ? null : <ListSearch label="Search by caption, album or category" value={search} onChange={setSearch} className="mt-6" />}
+
+      {photos === null && !error ? <CardsSkeleton label="Loading photos…" count={8} grid="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4" picture="aspect-[4/3]" className="mt-21" /> : null}
 
       {photos && photos.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-navy-900/20 bg-white p-10 text-center">
@@ -92,7 +98,7 @@ export function GalleryAdmin() {
 
       {photos && photos.length > 0 ? (
         <>
-          <div role="group" aria-label="Filter by category" className="mt-6 flex flex-wrap gap-2">
+          <div role="group" aria-label="Filter by category" className="mt-4 flex flex-wrap gap-2">
             {filters.map((item) => (
               <button
                 key={item.key}
@@ -107,7 +113,7 @@ export function GalleryAdmin() {
           </div>
 
           {visible.length === 0 ? (
-            <p className="mt-8 text-ink-muted">No photos in this category yet.</p>
+            <p className="mt-8 text-ink-muted">{search ? "No photos match your search." : "No photos in this category yet."}</p>
           ) : (
             <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
               {visible.map((photo) => (

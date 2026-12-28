@@ -205,7 +205,7 @@ export function ApplicationList() {
                     {sentOn(item.created_at)}
                     {item.emailed ? null : <span className="block text-right text-xs">Not emailed</span>}
                     <span className="block text-right text-xs">
-                      {item.is_kept ? "Taking part, so it stays" : item.delete_on ? `Deleted on ${formatTimestamp(item.delete_on)}` : null}
+                      {item.is_kept ? "Taking part, so it stays" : item.delete_on ? `Will be deleted on ${formatTimestamp(item.delete_on)}` : null}
                     </span>
                   </p>
                 </div>

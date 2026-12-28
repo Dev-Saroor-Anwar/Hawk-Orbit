@@ -148,7 +148,7 @@ function EmailSection({ locale, t, student }: Props) {
         </Field>
         <Password id="email-password" label={p.currentPassword} />
         {notes}
-        <Submit busy={busy} label={p.sendLink} busyLabel={t.account.sendingLink} />
+        <Submit busy={busy} label={t.account.sendLink} busyLabel={t.account.sendingLink} />
       </form>
     </Section>
   );

@@ -150,3 +150,121 @@ ACCOUNT_DELETED = {
 }
 
 NOTICES = {"email-changed": EMAIL_CHANGED, "account-deleted": ACCOUNT_DELETED}
+
+# After a payment. {until} is left out for courses without an end date.
+RECEIPT = {
+    "en": {
+        "subject": "Your Hawk Orbit receipt {number}",
+        "purchase": (
+            "Thank you for buying {course} from Hawk Orbit. Your payment was received and "
+            "you can start learning straight away."
+        ),
+        "renewal": (
+            "Thank you for renewing {course}. Your payment was received and your access is back on."
+        ),
+        "until": "Access until: {until}\n",
+        "body": (
+            "Hello {name},\n\n"
+            "{thanks}\n\n"
+            "Receipt: {number}\n"
+            "Course: {course}\n"
+            "Amount paid: Rs. {amount}\n"
+            "Date: {date}\n"
+            "{until}\n"
+            "Your courses: {site}/account\n"
+            "Your receipt: {site}/account/receipts/{id}\n\n"
+            "If anything looks wrong, reply to this email.\n\n"
+            "Hawk Orbit"
+        ),
+    },
+    "hi": {
+        "subject": "आपकी हॉक ऑर्बिट रसीद {number}",
+        "purchase": (
+            "हॉक ऑर्बिट से {course} खरीदने के लिए धन्यवाद। आपका भुगतान मिल गया है और आप अभी "
+            "से सीखना शुरू कर सकते हैं।"
+        ),
+        "renewal": (
+            "{course} रिन्यू करने के लिए धन्यवाद। आपका भुगतान मिल गया है और आपका एक्सेस फिर से चालू है।"
+        ),
+        "until": "एक्सेस इस तारीख तक: {until}\n",
+        "body": (
+            "नमस्ते {name},\n\n"
+            "{thanks}\n\n"
+            "रसीद: {number}\n"
+            "कोर्स: {course}\n"
+            "भुगतान की गई राशि: Rs. {amount}\n"
+            "तारीख: {date}\n"
+            "{until}\n"
+            "आपके कोर्स: {site}/account\n"
+            "आपकी रसीद: {site}/account/receipts/{id}\n\n"
+            "अगर कुछ गलत लगे, तो इस ईमेल का जवाब दें।\n\n"
+            "हॉक ऑर्बिट"
+        ),
+    },
+    "ta": {
+        "subject": "உங்கள் ஹாக் ஆர்பிட் ரசீது {number}",
+        "purchase": (
+            "ஹாக் ஆர்பிட்டில் {course} படிப்பை வாங்கியதற்கு நன்றி. உங்கள் கட்டணம் கிடைத்தது, இப்போதே கற்கத் தொடங்கலாம்."
+        ),
+        "renewal": (
+            "{course} படிப்பைப் புதுப்பித்ததற்கு நன்றி. உங்கள் கட்டணம் கிடைத்தது, உங்கள் அணுகல் மீண்டும் தொடங்கியது."
+        ),
+        "until": "அணுகல் முடியும் தேதி: {until}\n",
+        "body": (
+            "வணக்கம் {name},\n\n"
+            "{thanks}\n\n"
+            "ரசீது: {number}\n"
+            "படிப்பு: {course}\n"
+            "செலுத்திய தொகை: Rs. {amount}\n"
+            "தேதி: {date}\n"
+            "{until}\n"
+            "உங்கள் படிப்புகள்: {site}/account\n"
+            "உங்கள் ரசீது: {site}/account/receipts/{id}\n\n"
+            "ஏதாவது தவறாகத் தெரிந்தால், இந்த மின்னஞ்சலுக்குப் பதிலளியுங்கள்.\n\n"
+            "ஹாக் ஆர்பிட்"
+        ),
+    },
+    "ml": {
+        "subject": "നിങ്ങളുടെ ഹോക്ക് ഓർബിറ്റ് രസീത് {number}",
+        "purchase": (
+            "ഹോക്ക് ഓർബിറ്റിൽ നിന്ന് {course} വാങ്ങിയതിന് നന്ദി. നിങ്ങളുടെ പേയ്മെന്റ് "
+            "ലഭിച്ചു, ഇപ്പോൾ തന്നെ പഠിച്ചുതുടങ്ങാം."
+        ),
+        "renewal": ("{course} പുതുക്കിയതിന് നന്ദി. നിങ്ങളുടെ പേയ്മെന്റ് ലഭിച്ചു, ആക്സസ് വീണ്ടും തുടങ്ങി."),
+        "until": "ആക്സസ് അവസാനിക്കുന്ന തീയതി: {until}\n",
+        "body": (
+            "നമസ്കാരം {name},\n\n"
+            "{thanks}\n\n"
+            "രസീത്: {number}\n"
+            "കോഴ്സ്: {course}\n"
+            "അടച്ച തുക: Rs. {amount}\n"
+            "തീയതി: {date}\n"
+            "{until}\n"
+            "നിങ്ങളുടെ കോഴ്സുകൾ: {site}/account\n"
+            "നിങ്ങളുടെ രസീത്: {site}/account/receipts/{id}\n\n"
+            "എന്തെങ്കിലും തെറ്റായി തോന്നിയാൽ ഈ ഇമെയിലിന് മറുപടി നൽകുക.\n\n"
+            "ഹോക്ക് ഓർബിറ്റ്"
+        ),
+    },
+    "kn": {
+        "subject": "ನಿಮ್ಮ ಹಾಕ್ ಆರ್ಬಿಟ್ ರಸೀದಿ {number}",
+        "purchase": (
+            "ಹಾಕ್ ಆರ್ಬಿಟ್‌ನಿಂದ {course} ಖರೀದಿಸಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದಗಳು. ನಿಮ್ಮ ಪಾವತಿ ತಲುಪಿದೆ, ಈಗಲೇ ಕಲಿಯಲು ಆರಂಭಿಸಬಹುದು."
+        ),
+        "renewal": ("{course} ನವೀಕರಿಸಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದಗಳು. ನಿಮ್ಮ ಪಾವತಿ ತಲುಪಿದೆ, ನಿಮ್ಮ ಪ್ರವೇಶ ಮತ್ತೆ ಆರಂಭವಾಗಿದೆ."),
+        "until": "ಪ್ರವೇಶ ಮುಗಿಯುವ ದಿನಾಂಕ: {until}\n",
+        "body": (
+            "ನಮಸ್ಕಾರ {name},\n\n"
+            "{thanks}\n\n"
+            "ರಸೀದಿ: {number}\n"
+            "ಕೋರ್ಸ್: {course}\n"
+            "ಪಾವತಿಸಿದ ಮೊತ್ತ: Rs. {amount}\n"
+            "ದಿನಾಂಕ: {date}\n"
+            "{until}\n"
+            "ನಿಮ್ಮ ಕೋರ್ಸ್‌ಗಳು: {site}/account\n"
+            "ನಿಮ್ಮ ರಸೀದಿ: {site}/account/receipts/{id}\n\n"
+            "ಏನಾದರೂ ತಪ್ಪಾಗಿ ಕಂಡರೆ, ಈ ಇಮೇಲ್‌ಗೆ ಉತ್ತರಿಸಿ.\n\n"
+            "ಹಾಕ್ ಆರ್ಬಿಟ್"
+        ),
+    },
+}

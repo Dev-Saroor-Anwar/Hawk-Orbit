@@ -152,6 +152,26 @@ export function ConfirmButton({
   );
 }
 
+/** Narrows down a list that is already loaded, while typing. */
+export function ListSearch({ label, value, onChange, className = "" }: { label: string; value: string; onChange: (value: string) => void; className?: string }) {
+  return (
+    <input
+      type="search"
+      aria-label={label}
+      placeholder={label}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      className={`${inputClass} max-w-md ${className}`}
+    />
+  );
+}
+
+/** Whether every word of the search is somewhere in the texts. */
+export function matches(search: string, ...texts: (string | null | undefined)[]): boolean {
+  const all = texts.filter(Boolean).join(" ").toLowerCase();
+  return search.toLowerCase().split(/\s+/).every((word) => all.includes(word));
+}
+
 /** Previous and next buttons under a long list. Shows nothing when everything fits on one page. */
 export function Pager({
   page,

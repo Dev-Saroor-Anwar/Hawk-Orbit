@@ -198,15 +198,16 @@ export const privacySections: PolicySection[] = [
     title: "Cookies and similar technologies",
     paragraphs: [
       "Cookies are small text files that a website stores in your browser. Many websites use them to remember you between visits, measure their audience or show you advertising. Similar technologies include tracking pixels, local storage and device fingerprinting.",
-      "The public pages of this website do not set any advertising, analytics or tracking cookies. We do not use social media pixels, advertising networks or fingerprinting. The only cookies we set are the sign-in cookies described below, which signing in cannot work without, so we do not show a cookie banner.",
+      "The public pages of this website do not set any advertising, analytics or tracking cookies. We do not use social media pixels, advertising networks or fingerprinting. The only cookies we set are the sign-in and language cookies described below. They only do what you ask of them, so we do not show a cookie banner.",
     ],
     subsections: [
       {
-        title: "The sign-in cookies we use",
+        title: "The cookies we use",
         paragraphs: [
           "If you sign in to a student account, we set one strictly necessary cookie that keeps you signed in. It is removed when you sign out, or expires automatically after 30 days. If you do not sign in, you do not receive it.",
           "While you watch a lecture video that we host, your browser remembers which parts you have played, so you can stop and finish later. This stays on your device. It is removed when you finish the lecture or sign out.",
           "Members of our team who sign in to the private admin area receive a strictly necessary sign-in cookie. It keeps them signed in securely while they manage the website, and it is removed when they sign out or expires automatically after a set number of hours. Visitors and students never receive this cookie.",
+          "If you choose a language from the menu, we set one cookie that holds only that choice, so our home page opens in your language next time. It expires after a year.",
         ],
       },
       {
