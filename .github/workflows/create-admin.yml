@@ -1,0 +1,51 @@
+# Creates the first admin (an owner) in the live database, or gives an admin a new password
+# and turns two-step sign-in off for them: the way back in for a locked-out owner. Render's
+# free plan has no shell to run create-admin in, so it runs here. Setup: README > First admin.
+#
+# The workflow logs of this repository are public, so everything personal comes from secrets,
+# never from inputs, and the address is masked again in the form the command prints it.
+name: Create admin
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  create-admin:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/api
+    env:
+      DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+      ADMIN_NAME: ${{ secrets.ADMIN_NAME }}
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the secrets
+        run: |
+          for name in DATABASE_URL ADMIN_EMAIL ADMIN_NAME ADMIN_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing secret for $name. See README > First admin."
+              exit 1
+            fi
+          done
+          echo "::add-mask::$(printf '%s' "$ADMIN_EMAIL" | tr '[:upper:]' '[:lower:]')"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+      - run: uv sync --locked --no-dev
+      # The API does this on every start; here it means the tables exist even if it hasn't.
+      - name: Bring the database up to date
+        run: uv run --no-dev python -m app.migrate
+      - name: Create the admin
+        run: uv run --no-dev python -m app.cli create-admin --email "$ADMIN_EMAIL" --name "$ADMIN_NAME"

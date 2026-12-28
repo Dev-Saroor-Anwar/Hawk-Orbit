@@ -325,7 +325,7 @@ The R2 setup above needs none of this: leave `S3_PRIVATE_DELIVERY_URL` and the W
 The API also runs on free plans: **Render**'s free web service (described in `render.yaml`) with a **Neon** free Postgres database. Paste Neon's connection string as `DATABASE_URL`, as Neon shows it: `sslmode` and `channel_binding` are handled. Use the direct connection, not the pooled one.
 
 - Render's free service falls asleep after 15 minutes without a request and takes about a minute to wake. The Cloudflare Worker pings `API_ORIGIN/health` every 10 minutes (`triggers.crons` in `apps/web/wrangler.jsonc`, handled in `apps/web/custom-worker.ts`) to keep it awake. `/health` doesn't touch the database, so Neon can still sleep when nobody uses the site. Render gives each workspace 750 free hours a month, enough for one service that never sleeps.
-- Render's free plan has no shell. Migrations run on every start, and the first admin is created from your own computer against the Neon database: in `apps/api`, set `DATABASE_URL` to the Neon connection string and run `uv run python -m app.cli create-admin --email … --name …`. It asks for the password, or takes it from `ADMIN_PASSWORD` when that is set.
+- Render's free plan has no shell. Migrations run on every start, and the first admin is created with the **Create admin** workflow (see [First admin](#first-admin)), or from your own computer against the Neon database: in `apps/api`, run `DATABASE_URL=… uv run python -m app.cli create-admin --email … --name …`. It asks for the password, or takes it from `ADMIN_PASSWORD` when that is set.
 - Without `REDIS_URL` the API keeps its counters in memory. A free Upstash Redis (`rediss://…`) works too.
 
 ### 3. Website: Cloudflare Workers (or Vercel)
@@ -413,6 +413,15 @@ Photos and lecture videos: in Backblaze, set each bucket's **Lifecycle Settings*
 2. Set `SITE_IS_LIVE` as above.
 
 GitHub emails whoever last changed the schedule in the workflow file, and pauses scheduled workflows in a repository with no activity for 60 days. It warns by email first, and one click under **Actions** turns them back on.
+
+### First admin
+
+Render's free plan has no shell, so `.github/workflows/create-admin.yml` runs `create-admin` against the live database. Running it again for the same email gives that admin a new password and turns two-step sign-in off: the way back in for a locked-out owner.
+
+1. In GitHub, in the `production` environment, add the secrets `ADMIN_EMAIL`, `ADMIN_NAME` and `ADMIN_PASSWORD` (at least the length the sign-in page asks for). It also uses `BACKUP_DATABASE_URL` (see [Backups](#backups)).
+2. **Actions** > **Create admin** > **Run workflow** on `main`.
+3. Sign in at `/admin` and turn on two-step sign-in under **My account**.
+4. Delete `ADMIN_PASSWORD` from GitHub. Secrets are hidden in the public logs, so nothing personal shows there.
 
 ### Wrong admin passwords
 
