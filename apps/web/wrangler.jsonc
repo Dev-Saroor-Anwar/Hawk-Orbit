@@ -49,6 +49,10 @@
   "triggers": {
     "crons": ["*/10 * * * *"],
   },
+  // The Backblaze account's S3 endpoint (not a secret). The read key is set in the dashboard.
+  "vars": {
+    "STORAGE_ENDPOINT": "https://s3.eu-central-003.backblazeb2.com",
+  },
   "observability": {
     "enabled": true,
   },

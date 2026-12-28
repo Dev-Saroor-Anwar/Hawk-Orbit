@@ -49,7 +49,7 @@ jobs:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
           AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_KEY_SECRET }}
-          BACKUP_S3_ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT || 'https://s3.eu-central-003.backblazeb2.com' }}
           BACKUP_S3_REGION: ${{ vars.BACKUP_S3_REGION }}
           BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET || 'hawk-orbit-backups' }}
           # Not every S3-compatible host accepts the newer checksum headers.

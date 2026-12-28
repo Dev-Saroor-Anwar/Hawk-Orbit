@@ -264,8 +264,8 @@ B2 needs no card for private buckets and stores the first 10 GB free. Downloads 
    - `hawk-orbit-website`: **Read Only** on `hawk-orbit-media`, for the website.
 
    If the account holds nothing else, one API key with access to all buckets works too: leave `S3_PRIVATE_ACCESS_KEY_ID` out.
-3. On the API: `S3_ENDPOINT_URL` = the endpoint, the media key as `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`, and the videos key as `S3_PRIVATE_ACCESS_KEY_ID` and `S3_PRIVATE_SECRET_ACCESS_KEY`. `render.yaml` already holds the bucket names (`S3_BUCKET`, `S3_PRIVATE_BUCKET`). From a Backblaze endpoint and `SITE_URL` the API works out `S3_REGION`, `S3_PUBLIC_URL=https://<website>/storage/media` and `S3_PRIVATE_DELIVERY_URL=https://<website>/storage/lectures`; set any of them to use another value.
-4. On the Worker, as runtime variables: `STORAGE_ENDPOINT`, `MEDIA_READ_KEY_ID`, and `MEDIA_READ_KEY_SECRET` as an encrypted secret. `STORAGE_REGION` is read from the endpoint, and `MEDIA_BUCKET` and `LECTURE_BUCKET` default to `hawk-orbit-media` and `hawk-orbit-videos`; set them only for other names.
+3. On the API: `S3_ENDPOINT_URL` = the endpoint (`render.yaml` holds this project's), the media key as `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`, and the videos key as `S3_PRIVATE_ACCESS_KEY_ID` and `S3_PRIVATE_SECRET_ACCESS_KEY`. `render.yaml` already holds the bucket names (`S3_BUCKET`, `S3_PRIVATE_BUCKET`). From a Backblaze endpoint and `SITE_URL` the API works out `S3_REGION`, `S3_PUBLIC_URL=https://<website>/storage/media` and `S3_PRIVATE_DELIVERY_URL=https://<website>/storage/lectures`; set any of them to use another value.
+4. On the Worker, as runtime variables: `MEDIA_READ_KEY_ID`, and `MEDIA_READ_KEY_SECRET` as an encrypted secret. `STORAGE_REGION` is read from the endpoint, and `MEDIA_BUCKET` and `LECTURE_BUCKET` default to `hawk-orbit-media` and `hawk-orbit-videos`; set them only for other names. `STORAGE_ENDPOINT` is in `wrangler.jsonc`.
 5. In B2 **Caps & Alerts**, set the daily caps for storage, downloads and transactions to $0, so nothing past the free allowance can be charged.
 
 The R2 setup above needs none of this: leave `S3_PRIVATE_DELIVERY_URL` and the Worker's storage variables empty.
@@ -371,13 +371,13 @@ Set it up once the site is live:
 
 1. In Backblaze, create a private bucket `hawk-orbit-backups` and an application key with **Read and Write** on that bucket only.
 2. Make a long passphrase (`python -c "import secrets; print(secrets.token_urlsafe(32))"`) and keep a copy offline, such as in a password manager. **Without it no backup can be restored.**
-3. In GitHub, in the `production` environment (see below), add the secrets `BACKUP_DATABASE_URL` (Neon's direct connection string), `BACKUP_PASSPHRASE`, `BACKUP_KEY_ID` and `BACKUP_KEY_SECRET`, and the variable `BACKUP_S3_ENDPOINT` (`https://s3.<region>.backblazeb2.com`; the region is read from it). Don't add a required reviewer to that environment, or the nightly run waits for a click.
+3. In GitHub, in the `production` environment (see below), add the secrets `BACKUP_DATABASE_URL` (Neon's direct connection string), `BACKUP_PASSPHRASE`, `BACKUP_KEY_ID` and `BACKUP_KEY_SECRET`, and, only for another Backblaze account than the one in `backup.yml`, the variable `BACKUP_S3_ENDPOINT` (`https://s3.<region>.backblazeb2.com`; the region is read from it). Don't add a required reviewer to that environment, or the nightly run waits for a click.
 4. Add the repository variable `SITE_IS_LIVE` = `true` (**Settings** > **Secrets and variables** > **Actions** > **Variables**). It also turns on the hourly check below.
 5. Run it once by hand: **Actions** > **Backup** > **Run workflow**.
 
 To restore: download a backup from the bucket, then `gpg -d hawk-orbit-YYYY-MM-DD.dump.gpg > backup.dump` (it asks for the passphrase) and `pg_restore --no-owner --no-privileges --dbname "<empty database URL>" backup.dump`. Restore into a new Neon branch or database first, check it, and only then point the API at it.
 
-Photos and lecture videos: in Backblaze, set each bucket's **Lifecycle Settings** to **Keep prior versions for 30 days**. A deleted or replaced file can then be brought back for 30 days, and after that it stops counting toward the free storage. Keep your own copy of lecture videos, since this doesn't protect against losing the Backblaze account.
+Photos and lecture videos: in Backblaze, set each bucket's **Lifecycle Settings** to **Keep prior versions for 30 days**. A deleted or replaced file can then be brought back for 30 days, and after that it stops counting toward the free storage. Keep your own copy of lecture videos, since this doesn't protect against losing the Backblaze account. Set the backups bucket the same way, not to **Keep all versions**: B2 only hides a deleted file in that mode, so the old backups would keep filling the free storage.
 
 ### Alerts
 
