@@ -33,7 +33,7 @@ def local_path(relative: str) -> Path | None:
 def save(relative: str, source: BinaryIO, content_type: str) -> None:
     settings = get_settings()
     if settings.media_storage == "s3":
-        s3_client(settings).upload_fileobj(
+        s3_client(settings, private=True).upload_fileobj(
             source,
             settings.s3_private_bucket,
             relative,
@@ -49,7 +49,7 @@ def save(relative: str, source: BinaryIO, content_type: str) -> None:
 def read(relative: str) -> bytes | None:
     settings = get_settings()
     if settings.media_storage == "s3":
-        client = s3_client(settings)
+        client = s3_client(settings, private=True)
         try:
             response = client.get_object(Bucket=settings.s3_private_bucket, Key=relative)
         except client.exceptions.NoSuchKey:
@@ -64,7 +64,8 @@ def delete(relative: str | None) -> None:
         return
     settings = get_settings()
     if settings.media_storage == "s3":
-        s3_client(settings).delete_object(Bucket=settings.s3_private_bucket, Key=relative)
+        client = s3_client(settings, private=True)
+        client.delete_object(Bucket=settings.s3_private_bucket, Key=relative)
         return
     target = local_path(relative)
     if target is not None:

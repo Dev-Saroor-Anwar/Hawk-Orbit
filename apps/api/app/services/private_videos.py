@@ -108,7 +108,7 @@ def signed_bucket_url(
     if content_type:
         params["ResponseContentType"] = content_type
     delivery = settings.s3_private_delivery_url.rstrip("/")
-    url = s3_client(settings, path_style=bool(delivery)).generate_presigned_url(
+    url = s3_client(settings, private=True, path_style=bool(delivery)).generate_presigned_url(
         "get_object", Params=params, ExpiresIn=seconds
     )
     if not delivery:

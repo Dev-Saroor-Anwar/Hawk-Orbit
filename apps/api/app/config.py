@@ -72,6 +72,11 @@ class Settings(BaseSettings):
     private_media_dir: Path = API_ROOT / "private-uploads"
     max_video_upload_mb: int = 1024
     s3_private_bucket: str = ""
+    # Optional: a key of its own for S3_PRIVATE_BUCKET. Without it, S3_ACCESS_KEY_ID is used
+    # for both buckets. Backblaze's dashboard limits a key to one bucket or to all of them,
+    # so two keys keep the API away from other projects' buckets on the same account.
+    s3_private_access_key_id: str = ""
+    s3_private_secret_access_key: str = ""
     # Optional: where students' browsers fetch lecture videos instead of the bucket's own
     # address, such as https://<website>/storage/lectures. The website's Cloudflare Worker
     # passes the signed request on to the bucket, so a host that charges for downloads
@@ -178,6 +183,10 @@ class Settings(BaseSettings):
             problems += [f"MEDIA_STORAGE=s3 needs {name}" for name, v in required.items() if not v]
             if "backblazeb2.com" in self.s3_endpoint_url and self.s3_region == "auto":
                 problems.append("Backblaze B2 needs S3_REGION, such as us-west-004")
+            if bool(self.s3_private_access_key_id) != bool(self.s3_private_secret_access_key):
+                problems.append(
+                    "set both S3_PRIVATE_ACCESS_KEY_ID and S3_PRIVATE_SECRET_ACCESS_KEY, or neither"
+                )
         if self.is_production:
             problems += self._production_problems()
         if problems:

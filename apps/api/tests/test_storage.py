@@ -4,7 +4,13 @@ import pytest
 from pydantic import ValidationError
 
 from app.config import Settings
-from app.services.storage import IMMUTABLE_CACHE, LocalStorage, S3Storage, build_storage
+from app.services.storage import (
+    IMMUTABLE_CACHE,
+    LocalStorage,
+    S3Storage,
+    build_storage,
+    s3_client,
+)
 
 
 class NoSuchKey(Exception):
@@ -190,3 +196,22 @@ def test_signed_video_links_can_go_through_the_website(monkeypatch: pytest.Monke
     )
     assert "X-Amz-Signature=" in url
     assert "X-Amz-Expires=7200" in url
+
+
+def test_the_private_bucket_can_have_a_key_of_its_own() -> None:
+    base = {"s3_endpoint_url": "https://s3.us-west-004.backblazeb2.com"}
+    shared = Settings(_env_file=None, **base, s3_access_key_id="one", s3_secret_access_key="1")
+    assert s3_client(shared, private=True) is s3_client(shared)
+    own = Settings(
+        _env_file=None,
+        **base,
+        s3_access_key_id="one",
+        s3_secret_access_key="1",
+        s3_private_access_key_id="two",
+        s3_private_secret_access_key="2",
+    )
+    client = s3_client(own, private=True)
+    assert client._request_signer._credentials.access_key == "two"
+    assert s3_client(own)._request_signer._credentials.access_key == "one"
+    with pytest.raises(ValidationError, match="S3_PRIVATE_SECRET_ACCESS_KEY"):
+        Settings(_env_file=None, **B2, s3_private_access_key_id="two")

@@ -258,8 +258,13 @@ B2 needs no card for private buckets and stores the first 10 GB free. Downloads 
 - `/storage/lectures/<bucket>/<key>?X-Amz-…`: lecture videos. The API signs a link for a student whose access is current, pointing at the website, and the Worker passes it to B2 unchanged. Without a valid, unexpired signature B2 refuses it.
 
 1. In B2, create two **private** buckets, for example `hawk-orbit-media` and `hawk-orbit-videos`. Note the S3 endpoint (`https://s3.<region>.backblazeb2.com`) and its region (`us-west-004`, for example).
-2. Create two application keys: one with **Read and Write** on both buckets, for the API, and one **Read Only** on `hawk-orbit-media`, for the website.
-3. On the API: `S3_ENDPOINT_URL` = the endpoint, and the read-and-write key as `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. `render.yaml` already holds the bucket names (`S3_BUCKET`, `S3_PRIVATE_BUCKET`). From a Backblaze endpoint and `SITE_URL` the API works out `S3_REGION`, `S3_PUBLIC_URL=https://<website>/storage/media` and `S3_PRIVATE_DELIVERY_URL=https://<website>/storage/lectures`; set any of them to use another value.
+2. Create application keys. B2's dashboard limits a key to one bucket or to all of them, so give each bucket its own:
+   - `hawk-orbit-api-media`: **Read and Write** on `hawk-orbit-media`, for the API.
+   - `hawk-orbit-api-videos`: **Read and Write** on `hawk-orbit-videos`, for the API.
+   - `hawk-orbit-website`: **Read Only** on `hawk-orbit-media`, for the website.
+
+   If the account holds nothing else, one API key with access to all buckets works too: leave `S3_PRIVATE_ACCESS_KEY_ID` out.
+3. On the API: `S3_ENDPOINT_URL` = the endpoint, the media key as `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`, and the videos key as `S3_PRIVATE_ACCESS_KEY_ID` and `S3_PRIVATE_SECRET_ACCESS_KEY`. `render.yaml` already holds the bucket names (`S3_BUCKET`, `S3_PRIVATE_BUCKET`). From a Backblaze endpoint and `SITE_URL` the API works out `S3_REGION`, `S3_PUBLIC_URL=https://<website>/storage/media` and `S3_PRIVATE_DELIVERY_URL=https://<website>/storage/lectures`; set any of them to use another value.
 4. On the Worker, as runtime variables: `STORAGE_ENDPOINT`, `MEDIA_READ_KEY_ID`, and `MEDIA_READ_KEY_SECRET` as an encrypted secret. `STORAGE_REGION` is read from the endpoint, and `MEDIA_BUCKET` and `LECTURE_BUCKET` default to `hawk-orbit-media` and `hawk-orbit-videos`; set them only for other names.
 5. In B2 **Caps & Alerts**, set the daily caps for storage, downloads and transactions to $0, so nothing past the free allowance can be charged.
 
