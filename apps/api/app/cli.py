@@ -3,11 +3,14 @@
 Create the first admin account:
 
     uv run python -m app.cli create-admin --email you@example.com --name "Your Name"
+
+It asks for the password, or takes it from ADMIN_PASSWORD where nobody can type, such as a workflow.
 """
 
 import argparse
 import asyncio
 import getpass
+import os
 import sys
 
 from app.constants import ADMIN_ROLES, MIN_PASSWORD_LENGTH
@@ -34,10 +37,13 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.command == "create-admin":
-        password = getpass.getpass(f"Password (at least {MIN_PASSWORD_LENGTH} characters): ")
+        given = os.environ.get("ADMIN_PASSWORD")
+        password = given or getpass.getpass(
+            f"Password (at least {MIN_PASSWORD_LENGTH} characters): "
+        )
         if len(password) < MIN_PASSWORD_LENGTH:
             sys.exit(f"Password must be at least {MIN_PASSWORD_LENGTH} characters.")
-        if getpass.getpass("Repeat password: ") != password:
+        if not given and getpass.getpass("Repeat password: ") != password:
             sys.exit("Passwords do not match.")
         asyncio.run(create_admin(args.email, args.name, password, args.role))
 

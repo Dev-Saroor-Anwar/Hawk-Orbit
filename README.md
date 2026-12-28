@@ -325,7 +325,7 @@ The R2 setup above needs none of this: leave `S3_PRIVATE_DELIVERY_URL` and the W
 The API also runs on free plans: **Render**'s free web service (described in `render.yaml`) with a **Neon** free Postgres database. Paste Neon's connection string as `DATABASE_URL`, as Neon shows it: `sslmode` and `channel_binding` are handled. Use the direct connection, not the pooled one.
 
 - Render's free service falls asleep after 15 minutes without a request and takes about a minute to wake. The Cloudflare Worker pings `API_ORIGIN/health` every 10 minutes (`triggers.crons` in `apps/web/wrangler.jsonc`, handled in `apps/web/custom-worker.ts`) to keep it awake. `/health` doesn't touch the database, so Neon can still sleep when nobody uses the site. Render gives each workspace 750 free hours a month, enough for one service that never sleeps.
-- Render's free plan has no shell. Migrations run on every start, and the first admin is created from your own computer against the Neon database: in `apps/api`, set `DATABASE_URL` to the Neon connection string and run `uv run python -m app.cli create-admin --email … --name …`.
+- Render's free plan has no shell. Migrations run on every start, and the first admin is created from your own computer against the Neon database: in `apps/api`, set `DATABASE_URL` to the Neon connection string and run `uv run python -m app.cli create-admin --email … --name …`. It asks for the password, or takes it from `ADMIN_PASSWORD` when that is set.
 - Without `REDIS_URL` the API keeps its counters in memory. A free Upstash Redis (`rediss://…`) works too.
 
 ### 3. Website: Cloudflare Workers (or Vercel)
