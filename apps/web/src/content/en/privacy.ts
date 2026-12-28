@@ -7,7 +7,7 @@
  * whenever it changes.
  */
 
-export const privacyLastUpdated: string = "24 December 2026";
+export const privacyLastUpdated: string = "28 December 2026";
 export const privacyEffectiveFrom: string = "21 December 2026";
 
 export type PolicyBlock = {
@@ -244,7 +244,7 @@ export const privacySections: PolicySection[] = [
         ],
         points: [
           "Website hosting and database provider: runs the website and stores applications, messages, student accounts, course and payment records and page-view counts in a secure database.",
-          "File storage provider (Cloudflare R2): stores the photographs you see on the website and the lecture videos we upload. It does not receive form submissions or account details.",
+          "File storage provider (Backblaze B2): stores the photographs you see on the website and the lecture videos we upload. It does not receive form submissions or account details.",
           "Payment provider (Razorpay): takes course payments and makes refunds. We send it your name, your email address, the course and the amount. You give it your payment details directly.",
           "Email delivery provider (Brevo): when someone sends a form, it delivers a notification with the form's contents to our team's inbox. It also delivers receipts and password reset links to students, and codes to parents.",
           "Our team's email service: where those notifications are received and where we reply to you.",

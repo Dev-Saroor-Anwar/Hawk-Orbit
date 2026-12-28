@@ -306,7 +306,7 @@ The API also runs on free plans: **Render**'s free web service (described in `re
 
 **Cloudflare Workers** runs the site through `@opennextjs/cloudflare` (settings in `apps/web/wrangler.jsonc` and `apps/web/open-next.config.ts`).
 
-1. In Cloudflare, create an R2 bucket named `hawk-orbit-cache`. The site keeps its page and data cache there.
+1. Nothing to create for the cache: the site keeps its page and data cache in a Durable Object (`apps/web/cache-store.ts`), which deploying sets up. It is part of the free Workers plan and, unlike R2, needs no card.
 2. **Workers & Pages** > **Create** > **Import a repository**, pick this repo, and set:
    - Root directory: `apps/web`
    - Build command: `pnpm install --frozen-lockfile && pnpm exec opennextjs-cloudflare build`
