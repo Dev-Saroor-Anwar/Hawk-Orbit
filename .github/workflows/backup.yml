@@ -1,0 +1,57 @@
+# Backs up the live database every night: an encrypted copy in a private bucket, checked by
+# restoring it into an empty database first. Setup: README > Backups.
+# It does nothing until the repository variable SITE_IS_LIVE is "true".
+name: Backup
+
+on:
+  schedule:
+    - cron: "30 21 * * *" # 03:00 in India
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Back up the database
+    if: github.ref == 'refs/heads/main' && vars.SITE_IS_LIVE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The same environment as deploys: its secrets are only given to runs on main.
+    environment: production
+    services:
+      restore-test:
+        image: postgres:18
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust # an empty, throwaway database for the test restore
+          POSTGRES_DB: restore
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the PostgreSQL 18 tools
+        # pg_dump must be at least as new as the database. Neon runs 17 or 18.
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq postgresql-client-18 > /dev/null
+          echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
+      - name: Back up, test the restore, encrypt, upload, prune
+        run: python3 scripts/backup.py
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          RESTORE_DATABASE_URL: postgresql://postgres@localhost:5432/restore
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_KEY_SECRET }}
+          BACKUP_S3_ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT }}
+          BACKUP_S3_REGION: ${{ vars.BACKUP_S3_REGION }}
+          BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET || 'hawk-orbit-backups' }}
+          # Not every S3-compatible host accepts the newer checksum headers.
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required

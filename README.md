@@ -358,6 +358,31 @@ Check a live site at any time, without changing anything: `python3 scripts/smoke
 
 **What it can't do.** Render's free plan keeps a build for 7 days, so going back to an older one means building it again, which takes a few minutes. Cloudflare can't go back past a version that changed the Worker's bindings or Durable Objects in `wrangler.jsonc`. Settings changed on Render or Cloudflare don't come back with a rollback.
 
+### Backups
+
+`.github/workflows/backup.yml` backs up the database every night at 03:00 India time, for free on GitHub's runners. It dumps the database, restores the dump into an empty throwaway database to prove it works, encrypts it with a passphrase (GPG, AES-256), and uploads it to a private bucket. It keeps the last 30 days and the first backup of each of the last 12 months. The logs show only table and row counts, because a public repository's logs are public.
+
+Set it up once the site is live:
+
+1. In Backblaze, create a private bucket `hawk-orbit-backups` and an application key with **Read and Write** on that bucket only.
+2. Make a long passphrase (`python -c "import secrets; print(secrets.token_urlsafe(32))"`) and keep a copy offline, such as in a password manager. **Without it no backup can be restored.**
+3. In GitHub, in the `production` environment (see below), add the secrets `BACKUP_DATABASE_URL` (Neon's direct connection string), `BACKUP_PASSPHRASE`, `BACKUP_KEY_ID` and `BACKUP_KEY_SECRET`, and the variables `BACKUP_S3_ENDPOINT` (`https://s3.<region>.backblazeb2.com`) and `BACKUP_S3_REGION`. Don't add a required reviewer to that environment, or the nightly run waits for a click.
+4. Add the repository variable `SITE_IS_LIVE` = `true` (**Settings** > **Secrets and variables** > **Actions** > **Variables**). It also turns on the hourly check below.
+5. Run it once by hand: **Actions** > **Backup** > **Run workflow**.
+
+To restore: download a backup from the bucket, then `gpg -d hawk-orbit-YYYY-MM-DD.dump.gpg > backup.dump` (it asks for the passphrase) and `pg_restore --no-owner --no-privileges --dbname "<empty database URL>" backup.dump`. Restore into a new Neon branch or database first, check it, and only then point the API at it.
+
+Photos and lecture videos: in Backblaze, set each bucket's **Lifecycle Settings** to **Keep prior versions for 30 days**. A deleted or replaced file can then be brought back for 30 days, and after that it stops counting toward the free storage. Keep your own copy of lecture videos, since this doesn't protect against losing the Backblaze account.
+
+### Alerts
+
+`.github/workflows/monitor.yml` checks the live site every hour (GitHub may start it some minutes late), and a failed run makes GitHub email you. It fails when the website or the API doesn't answer or can't reach the database, when more than 5% of the API's answers are errors, when a background job gave up, or when a payment had to be recovered. For that last one, the API asks Razorpay about recent unpaid orders (`POST /internal/check`, which only answers with `MONITOR_TOKEN`) and records any payment it finds, which enrols the student and sends the receipt. The alert then says to check the Razorpay webhook.
+
+1. Make a long random value and set it as `MONITOR_TOKEN` on the API and as the secret `MONITOR_TOKEN` in the `production` environment in GitHub. That environment also needs the variables `SITE_URL` and `API_URL`.
+2. Set `SITE_IS_LIVE` as above.
+
+GitHub emails whoever last changed the schedule in the workflow file, and pauses scheduled workflows in a repository with no activity for 60 days. It warns by email first, and one click under **Actions** turns them back on.
+
 ### Wrong admin passwords
 
 After 5 wrong passwords in a row for an email, sign-in for that email is blocked for 15 minutes, even with the right password. Admins who are already signed in are not affected. The count is kept in Redis (see [Redis](#redis-traffic-limits-faster-pages-and-the-job-queue)). Without Redis it is kept in the API's memory, so restarting the API clears it.

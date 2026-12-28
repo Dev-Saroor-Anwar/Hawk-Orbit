@@ -1,0 +1,33 @@
+# Checks the live site every hour, and recovers payments the site wasn't told about.
+# A failed run makes GitHub email you. Setup: README > Alerts.
+# It does nothing until the repository variable SITE_IS_LIVE is "true".
+name: Monitor
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the live site
+    if: github.ref == 'refs/heads/main' && vars.SITE_IS_LIVE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/monitor.py
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          API_URL: ${{ vars.API_URL }}
+          MONITOR_TOKEN: ${{ secrets.MONITOR_TOKEN }}
