@@ -105,8 +105,8 @@ Enrolled students watch lectures at `/courses/<course>/learn` and mark each one 
 Each lecture plays either a video file uploaded in the admin panel or a link (YouTube, Vimeo, Google Drive, or a direct `.mp4`/`.webm` link). Uploaded files (MP4, MOV or WebM, up to `MAX_VIDEO_UPLOAD_MB`, 1024 by default) are private:
 
 - Locally they are saved in `apps/api/private-uploads/`, which the API never serves as public files.
-- The learn page gives each student whose access is current a link with a token that stops working after 6 hours. Students whose access has ended, and visitors, get no link. Free preview lectures have a public link, like before.
-- In production, with `MEDIA_STORAGE=s3`, uploads go to `S3_PRIVATE_BUCKET`: a second bucket (for example in Cloudflare R2) with public access turned **off**, using the same `S3_*` keys. Students are sent to a signed link that expires. Without that bucket, the admin panel asks for links instead of files.
+- The learn page gives each student whose access is current a link with a token. It stops working after 6 hours, or as soon as their access ends or is refunded. Students whose access has ended, and visitors, get no link. Free preview lectures have a public link, like before.
+- In production, with `MEDIA_STORAGE=s3`, uploads go to `S3_PRIVATE_BUCKET`: a second bucket (for example in Cloudflare R2) with public access turned **off**, using the same `S3_*` keys. Students are sent on to a signed link to the file, which expires after 2 hours, or when their access ends if that is sooner. Without that bucket, the admin panel asks for links instead of files.
 - If the API sits behind a proxy or host with a request size limit, raise it to fit your largest video.
 
 A student who has access can still save what plays in their browser with screen recording or download tools. Stopping that needs DRM, which this doesn't do.
@@ -129,6 +129,8 @@ An email code shows that someone with that inbox agreed. It doesn't prove who th
 
 The Refund & Cancellation Policy promises a full refund within 7 days of buying a course, even if the student has started watching, sent within 5 working days of agreeing to it. Renewals can't be refunded, except when something went wrong (charged twice, time never added) or the law requires it. Refunds are made by hand from Payments in the admin panel; the site doesn't check these rules for you. Refunding a renewal takes away only the time it added.
 
+A refund made in the Razorpay dashboard reaches the site through the webhook. A part of the price shows as such in Payments and leaves the student's access alone; once all of it is returned, their access ends. To let them keep it, refund from the admin panel and untick the box.
+
 ### Payments
 
 Paid courses are bought with **Razorpay**, following its recommended flow:
@@ -149,6 +151,12 @@ Set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `apps/api/.env` (test keys st
 - CI scans every commit for keys (`.gitleaks.toml`) and builds the website with made-up secrets to prove that none reach the browser.
 
 If a key leaks, make a new one at the provider, put it in the host's settings, and delete the old one. Removing it from Git isn't enough, because this repo is public.
+
+## Protection against misuse
+
+- **Large requests.** The API refuses bodies over 1 MB with a 413, before reading them. Only a signed-in admin may send more, up to `MAX_UPLOAD_MB` or `MAX_VIDEO_UPLOAD_MB`. Photos may have up to 25 megapixels, or 50 as a JPEG.
+- **Wrong admin passwords.** Five in a row block one address from that email for 15 minutes. The admin can still sign in from elsewhere, until 50 wrong ones have come from all addresses together.
+- **Headers.** `apps/web/next.config.ts` sends a Content-Security-Policy and other protective headers. To embed videos or load scripts from a new site, add it there.
 
 ## Redis: traffic limits, faster pages and the job queue
 
@@ -272,13 +280,13 @@ The R2 setup above needs none of this: leave `S3_PRIVATE_DELIVERY_URL` and the W
    | `COOKIE_SECURE` | `true` |
    | `COOKIE_SAMESITE` | `lax` if the website and API share a domain (`hawkorbit.org` and `api.hawkorbit.org`), otherwise `none` |
    | `MEDIA_STORAGE` | `s3` |
-   | `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_PUBLIC_URL` | From step 1 |
+   | `S3_ENDPOINT_URL`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_BUCKET`, `S3_PUBLIC_URL` | From step 1 |
    | `API_PROXY_SECRET` | A long random value, when the website forwards API requests. Set the same value on the website |
    | `TRUSTED_PROXY_HOPS` | How many proxies the host puts in front of the API: `3` on Render |
    | `SITE_URL` | `https://hawkorbit.org`, the website's address. Receipts and password reset links are built from it. |
    | `BREVO_API_KEY`, `MAIL_FROM`, `APPLICATIONS_EMAIL` | See [Application emails](#application-emails) |
 
-   The API refuses to start with unsafe settings, such as the default `SECRET_KEY` in production, and says which one to fix.
+   The API refuses to start with unsafe settings, such as the default `SECRET_KEY` or a `SITE_URL` on localhost in production, and says which one to fix. Its own documentation at `/docs` is off in production.
 3. Create the first admin from the service's shell: `uv run python -m app.cli create-admin`.
 
 ### Free plan: Render and Neon

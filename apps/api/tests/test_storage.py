@@ -88,17 +88,43 @@ def test_hosted_database_urls_use_asyncpg(given: str, expected: str) -> None:
     assert Settings(_env_file=None, database_url=given).database_url == expected
 
 
+PRODUCTION = {
+    "environment": "production",
+    "secret_key": "a-long-random-value",
+    "cookie_secure": True,
+    "site_url": "https://hawkorbit.org",
+    "cors_origins": ["https://hawkorbit.org"],
+}
+B2 = {
+    "media_storage": "s3",
+    "s3_endpoint_url": "https://s3.us-west-004.backblazeb2.com",
+    "s3_region": "us-west-004",
+    "s3_bucket": "media",
+    "s3_access_key_id": "id",
+    "s3_secret_access_key": "secret",
+    "s3_public_url": "https://hawkorbit.org/storage/media",
+}
+
+
 @pytest.mark.parametrize(
     ("values", "problem"),
     [
         ({"cookie_samesite": "none"}, "COOKIE_SECURE=true"),
         ({"media_storage": "s3", "s3_bucket": "media"}, "S3_PUBLIC_URL"),
-        ({"environment": "production", "secret_key": "change-me-in-production"}, "SECRET_KEY"),
+        ({**PRODUCTION, "secret_key": "change-me-in-production"}, "SECRET_KEY"),
+        ({**PRODUCTION, "cookie_secure": False}, "COOKIE_SECURE"),
+        ({**PRODUCTION, "site_url": "http://localhost:3000"}, "SITE_URL"),
+        ({**PRODUCTION, "cors_origins": ["http://localhost:3000"]}, "CORS_ORIGINS"),
+        ({**B2, "s3_region": "auto"}, "S3_REGION"),
     ],
 )
 def test_unsafe_production_settings_are_refused(values: dict, problem: str) -> None:
     with pytest.raises(ValidationError, match=problem):
         Settings(_env_file=None, **values)
+
+
+def test_safe_production_settings_are_accepted() -> None:
+    assert Settings(_env_file=None, **PRODUCTION, **B2).is_production
 
 
 def test_uploads_go_to_the_bucket(admin_client, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -161,4 +187,4 @@ def test_signed_video_links_can_go_through_the_website(monkeypatch: pytest.Monke
         "https://site.example.org/storage/lectures/hawk-orbit-videos/videos/a.mp4?"
     )
     assert "X-Amz-Signature=" in url
-    assert "X-Amz-Expires=21600" in url
+    assert "X-Amz-Expires=7200" in url

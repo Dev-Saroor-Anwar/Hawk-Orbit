@@ -1,8 +1,9 @@
 """Lecture videos uploaded in the admin panel.
 
 They are kept apart from public media, see ``private_files.py``. A student whose access is
-current gets a link that carries a signed token, valid for a few hours; the API checks it
-and streams the file, or sends the browser on to a short-lived signed bucket URL.
+current gets a link that carries a signed token, valid for a few hours; the API checks it,
+and the student's access, and streams the file, or sends the browser on to a short-lived
+signed bucket URL.
 """
 
 import asyncio
@@ -13,9 +14,14 @@ from urllib.parse import urlsplit
 from fastapi import HTTPException, UploadFile, status
 
 from app.config import get_settings
-from app.constants import LESSON_VIDEO_FOLDER, VIDEO_LINK_HOURS, VIDEO_TOKEN_TYPE
+from app.constants import (
+    LESSON_VIDEO_FOLDER,
+    VIDEO_FILE_LINK_HOURS,
+    VIDEO_LINK_HOURS,
+    VIDEO_TOKEN_TYPE,
+)
 from app.services import private_files
-from app.services.auth import create_token, read_token
+from app.services.auth import create_token, read_sign_in
 from app.services.storage import s3_client
 
 # What the first bytes of each accepted kind of file look like.
@@ -66,9 +72,15 @@ async def save_video(upload: UploadFile) -> tuple[str, str, int]:
 # Playing
 
 
-def stream_path(lesson_id: int) -> str:
-    """A link that plays a lesson's uploaded video for the next few hours."""
-    token = create_token(lesson_id, VIDEO_TOKEN_TYPE, timedelta(hours=VIDEO_LINK_HOURS))
+def stream_path(lesson_id: int, student_id: int | None = None) -> str:
+    """A link that plays a lesson's uploaded video for the next few hours, for as long as
+    this student may watch. Without a student, it is for the admin panel."""
+    token = create_token(
+        lesson_id,
+        VIDEO_TOKEN_TYPE,
+        timedelta(hours=VIDEO_LINK_HOURS),
+        session_id=str(student_id) if student_id is not None else None,
+    )
     return f"/videos/{token}"
 
 
@@ -77,11 +89,17 @@ def preview_path(lesson_id: int) -> str:
     return f"/courses/lessons/{lesson_id}/video"
 
 
-def read_stream_token(token: str) -> int | None:
-    return read_token(token, VIDEO_TOKEN_TYPE)
+def read_stream_token(token: str) -> tuple[int, int | None] | None:
+    """The lesson a link plays, and the student it was made for."""
+    link = read_sign_in(token, VIDEO_TOKEN_TYPE)
+    if link is None:
+        return None
+    return link.person_id, int(link.session_id) if link.session_id else None
 
 
-def signed_bucket_url(relative: str, content_type: str | None) -> str:
+def signed_bucket_url(
+    relative: str, content_type: str | None, seconds: int = VIDEO_FILE_LINK_HOURS * 3600
+) -> str:
     """A short-lived signed link to a video in the private bucket. With
     S3_PRIVATE_DELIVERY_URL set, the link points at the website instead, which passes the
     request on to the bucket unchanged, so the signature still holds."""
@@ -91,7 +109,7 @@ def signed_bucket_url(relative: str, content_type: str | None) -> str:
         params["ResponseContentType"] = content_type
     delivery = settings.s3_private_delivery_url.rstrip("/")
     url = s3_client(settings, path_style=bool(delivery)).generate_presigned_url(
-        "get_object", Params=params, ExpiresIn=VIDEO_LINK_HOURS * 3600
+        "get_object", Params=params, ExpiresIn=seconds
     )
     if not delivery:
         return url

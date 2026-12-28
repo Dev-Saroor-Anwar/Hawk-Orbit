@@ -47,7 +47,7 @@ def guess(client: TestClient, password: str, email: str = ADMIN_EMAIL, **headers
 def test_five_wrong_passwords_block_sign_in(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # A different address each time, and different capitals, make no difference.
+    # A made-up address each time, and different capitals, make no difference.
     for n in range(5):
         email = ADMIN_EMAIL.upper() if n % 2 else ADMIN_EMAIL
         assert guess(client, f"wrong-{n}", email, **{"X-Forwarded-For": f"10.0.0.{n}"}) == 401

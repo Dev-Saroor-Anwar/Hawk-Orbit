@@ -296,6 +296,8 @@ class PaymentOut(BaseModel):
     created_at: datetime
     paid_at: datetime | None
     refunded_at: datetime | None
+    # Less than amount_inr while the payment is only partly refunded.
+    refunded_inr: float = 0
 
 
 class PaymentSettingsOut(BaseModel):

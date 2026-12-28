@@ -4,7 +4,7 @@ visitors browse them."""
 import asyncio
 
 from fastapi import HTTPException, UploadFile, status
-from sqlalchemy import exists, func, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -175,23 +175,27 @@ def course_out(course: Course) -> CourseOut:
     )
 
 
-def lesson_video(lesson: Lesson, preview: bool = False) -> Video | None:
+def lesson_video(
+    lesson: Lesson, preview: bool = False, student_id: int | None = None
+) -> Video | None:
     """How to play a lesson. An uploaded file gets a link with a token that runs out
     after a few hours, or, on the public page, the lasting link for preview lessons."""
     if lesson.video_path:
-        path = preview_path(lesson.id) if preview else stream_path(lesson.id)
+        path = preview_path(lesson.id) if preview else stream_path(lesson.id, student_id)
         return Video(provider="upload", embed_url=path)
     return parse_video_url(lesson.video_url)
 
 
-def lesson_out(lesson: Lesson, with_video: bool, preview: bool = False) -> LessonOut:
+def lesson_out(
+    lesson: Lesson, with_video: bool, preview: bool = False, student_id: int | None = None
+) -> LessonOut:
     return LessonOut(
         id=lesson.id,
         title=lesson.title,
         description=lesson.description,
         duration_minutes=lesson.duration_minutes,
         is_preview=lesson.is_preview,
-        video=lesson_video(lesson, preview) if with_video else None,
+        video=lesson_video(lesson, preview, student_id) if with_video else None,
     )
 
 
@@ -286,6 +290,25 @@ def _has_file(upload: UploadFile | None) -> bool:
     return upload is not None and bool(upload.filename)
 
 
+async def _address_in_use(session: AsyncSession, course: Course) -> bool:
+    """Whether people may have links to the course. Its address then stays, whatever its
+    new title, so links and payments under way keep working."""
+    if course.id is None:
+        return False
+    if course.is_published:
+        return True
+    return bool(
+        await session.scalar(
+            select(
+                or_(
+                    exists().where(Enrollment.course_id == course.id),
+                    exists().where(Payment.course_id == course.id),
+                )
+            )
+        )
+    )
+
+
 async def _apply_course(session: AsyncSession, course: Course, data: CourseInput) -> None:
     title = data.title.strip()
     if not title:
@@ -298,7 +321,7 @@ async def _apply_course(session: AsyncSession, course: Course, data: CourseInput
         raise invalid("Enter how many months a purchase lasts, or 0 for no time limit.")
     if not 0 <= data.renewal_price_inr <= COURSE_PRICE_MAX_INR:
         raise invalid("Enter a renewal price of 0 or more.")
-    if title != course.title:
+    if title != course.title and not await _address_in_use(session, course):
         course.slug = await _unique_slug(session, Course, title, "course", exclude_id=course.id)
     course.title = title
     course.category_id = data.category_id

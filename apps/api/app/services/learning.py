@@ -509,7 +509,8 @@ async def learn_course(session: AsyncSession, student: Student, slug: str) -> Le
         description=course.description,
         lessons=[
             LearnLessonOut(
-                **lesson_out(lesson, access.active).model_dump(), is_done=lesson.id in done
+                **lesson_out(lesson, access.active, student_id=student.id).model_dump(),
+                is_done=lesson.id in done,
             )
             for lesson in course.lessons
             if lesson.is_published
@@ -561,6 +562,10 @@ async def complete_lesson(
     )
     if lesson is None:
         raise not_found("Lesson")
+    # One at a time for each student, so a double click counts once.
+    await session.execute(
+        select(Student.id).where(Student.id == student.id).with_for_update(key_share=True)
+    )
     exists = await session.scalar(
         select(LessonProgress.id).where(
             LessonProgress.student_id == student.id, LessonProgress.lesson_id == lesson.id
@@ -568,8 +573,9 @@ async def complete_lesson(
     )
     if exists is None:
         session.add(LessonProgress(student_id=student.id, lesson_id=lesson.id))
-        await session.commit()
+        await session.flush()
     await _issue_certificate_if_complete(session, student, course, enrollment)
+    await session.commit()
     await cache.forget_student(student.id)
     return await learn_course(session, student, slug)
 

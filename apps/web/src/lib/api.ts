@@ -250,6 +250,8 @@ export type Payment = {
   created_at: string;
   paid_at: string | null;
   refunded_at: string | null;
+  /** Less than amount_inr while the payment is only partly refunded. */
+  refunded_inr: number;
 };
 
 export type PaymentSettings = { mode: "off" | "test" | "live"; webhook_configured: boolean; key_id_hint: string | null };

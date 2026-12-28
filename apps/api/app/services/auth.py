@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import get_settings
 from app.constants import (
     ADMIN_LOGIN_ADDRESS_LIMIT,
+    ADMIN_LOGIN_EMAIL_MAX_FAILURES,
     ADMIN_LOGIN_LOCK_SECONDS,
     ADMIN_LOGIN_MAX_FAILURES,
     ADMIN_TOKEN_TYPE,
@@ -211,15 +212,18 @@ async def check_address(visitor: str) -> None:
     )
 
 
-async def _claim_attempt(email: str) -> None:
+async def _claim_attempt(email: str, visitor: str) -> None:
     """Count this sign-in as wrong until it proves right, or refuse it if the email is
     blocked. Counting first means guesses sent all at once can't slip past the limit.
 
-    Counted by email and not by IP address, because an attacker can change or fake their
-    address. Emails without an account are counted too, so the answer never shows which
-    ones exist."""
-    wait = await rate_limit.claim_failure(
-        _failure_key(email), ADMIN_LOGIN_MAX_FAILURES, ADMIN_LOGIN_LOCK_SECONDS
+    Counted for each address, so a stranger's guesses don't block the admin, and with a
+    higher limit for the email from all addresses, against guessing from many. Emails
+    without an account are counted too, so the answer never shows which ones exist."""
+    here, everywhere = _failure_keys(email, visitor)
+    wait = await rate_limit.claim_failure(here, ADMIN_LOGIN_MAX_FAILURES, ADMIN_LOGIN_LOCK_SECONDS)
+    # Refused tries don't count for the email, or one address could block it after all.
+    wait = wait or await rate_limit.claim_failure(
+        everywhere, ADMIN_LOGIN_EMAIL_MAX_FAILURES, ADMIN_LOGIN_LOCK_SECONDS
     )
     if wait:
         minutes = (wait + 59) // 60
@@ -231,8 +235,9 @@ async def _claim_attempt(email: str) -> None:
         )
 
 
-def _failure_key(email: str) -> str:
-    return f"admin sign-in {email.lower()}"
+def _failure_keys(email: str, visitor: str) -> tuple[str, str]:
+    everywhere = f"admin sign-in {email.lower()}"
+    return f"{everywhere} from {visitor}", everywhere
 
 
 async def get_admin_by_email(session: AsyncSession, email: str) -> AdminUser | None:
@@ -241,10 +246,12 @@ async def get_admin_by_email(session: AsyncSession, email: str) -> AdminUser | N
     )
 
 
-async def authenticate(session: AsyncSession, email: str, password: str) -> AdminUser | None:
+async def authenticate(
+    session: AsyncSession, email: str, password: str, visitor: str
+) -> AdminUser | None:
     """Return the active admin with this email and password, or None. Answers 429 after
     too many wrong passwords in a row, even for the right one, until the block ends."""
-    await _claim_attempt(email)
+    await _claim_attempt(email, visitor)
     admin = await get_admin_by_email(session, email)
     # Others can use the database connection while the password is checked.
     await session.commit()
@@ -253,7 +260,8 @@ async def authenticate(session: AsyncSession, email: str, password: str) -> Admi
         return None
     if not admin.is_active or not await verify_password_async(password, admin.password_hash):
         return None
-    await rate_limit.clear_failures(_failure_key(email))
+    for key in _failure_keys(email, visitor):
+        await rate_limit.clear_failures(key)
     return admin
 
 

@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.config import get_settings
 from app.database import utcnow
+from app.routes import videos
 from app.services import access
 from app.services import payments as payment_service
 from app.services.auth import create_token
@@ -404,6 +405,45 @@ def test_expired_students_get_no_video_links(
     assert (
         admin_client.get(f"/learn/courses/{course['slug']}").json()["lessons"][0]["video"] is None
     )
+
+
+def test_a_video_link_stops_when_access_ends(
+    admin_client: TestClient,
+    rzp: FakeRazorpay,
+    emails: list,
+    monkeypatch,
+) -> None:
+    course = create_course(admin_client, "Recorded", price_inr=499)
+    upload_lesson(admin_client, course["id"], "Lecture one")
+    sign_up(admin_client)
+    buy(admin_client, rzp, course["slug"], "pay_1")
+    learn = admin_client.get(f"/learn/courses/{course['slug']}").json()
+    link = learn["lessons"][0]["video"]["embed_url"]
+    assert admin_client.get(link).status_code == 200
+
+    with monkeypatch.context() as later:
+        travel(later, 125)
+        assert admin_client.get(link).status_code == 403
+
+    # In a bucket, the link to the file itself never outlasts the access.
+    settings = get_settings()
+    asked = []
+    with monkeypatch.context() as bucket:
+        bucket.setattr(settings, "media_storage", "s3")
+        bucket.setattr(
+            videos.private_videos,
+            "signed_bucket_url",
+            lambda path, kind, seconds: asked.append(seconds) or "https://bucket.example/a",
+        )
+        assert admin_client.get(link, follow_redirects=False).status_code == 307
+        ends = access.aware(datetime.fromisoformat(learn["access"]["expires_at"]))
+        bucket.setattr(videos, "utcnow", lambda: ends - timedelta(minutes=10))
+        assert admin_client.get(link, follow_redirects=False).status_code == 307
+    assert asked == [7200, 600]
+
+    payment = admin_client.get("/admin/payments").json()[0]
+    admin_client.post(f"/admin/payments/{payment['id']}/refund", json={})
+    assert admin_client.get(link).status_code == 403
 
 
 def test_video_files_are_checked_replaced_and_removed(

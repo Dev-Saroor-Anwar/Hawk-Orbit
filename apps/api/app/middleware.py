@@ -4,13 +4,14 @@ limit, and emptying the page cache after changes in the admin panel."""
 import hmac
 import logging
 
+from fastapi import HTTPException, status
 from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers
 from starlette.requests import HTTPConnection
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import get_settings
-from app.constants import STUDENT_TOKEN_TYPE
+from app.constants import BODY_MAX_BYTES, STUDENT_TOKEN_TYPE
 from app.services import cache, error_rate, rate_limit
 from app.services.auth import read_session_token, read_token
 
@@ -135,6 +136,53 @@ class TrafficLimitMiddleware:
                 await response(scope, receive, send)
                 return
         await self.app(scope, receive, send)
+
+
+class BodyLimitMiddleware:
+    """Refuses bodies that are too large before they fill the memory or the disk. FastAPI
+    reads the whole body before a route can check who sent it, so this is the only place."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    @staticmethod
+    def _limit(scope: Scope) -> int:
+        if scope["path"].startswith("/admin/"):
+            admin = HTTPConnection(scope).cookies.get(get_settings().session_cookie_name)
+            if admin and read_session_token(admin) is not None:
+                settings = get_settings()
+                largest = settings.max_upload_mb
+                if scope["path"].startswith("/admin/courses/"):
+                    largest = max(largest, settings.max_video_upload_mb)
+                # Uploads come with a few other fields.
+                return largest * 1024 * 1024 + BODY_MAX_BYTES
+        return BODY_MAX_BYTES
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] in READ_METHODS:
+            await self.app(scope, receive, send)
+            return
+        limit = self._limit(scope)
+        detail = "That is too large to send."
+        declared = Headers(scope=scope).get("content-length", "")
+        if declared.isdecimal() and int(declared) > limit:
+            response = JSONResponse(
+                {"detail": detail}, status_code=status.HTTP_413_CONTENT_TOO_LARGE
+            )
+            await response(scope, receive, send)
+            return
+        received = 0
+
+        async def counted() -> Message:
+            # The website passes bodies on in pieces, without saying how long they are.
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > limit:
+                raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, detail)
+            return message
+
+        await self.app(scope, counted, send)
 
 
 class ClearCacheMiddleware:
