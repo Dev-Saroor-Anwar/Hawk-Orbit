@@ -190,16 +190,41 @@ export function VisitsSkeleton({ label }: { label: string }) {
   );
 }
 
+/** The first page: what needs attention, the numbers and two short lists. */
+export function OverviewSkeleton({ label }: { label: string }) {
+  return (
+    <Skeleton label={label} className="grid gap-8">
+      <Bone className="h-32 w-full rounded-2xl" />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {repeat(4, (index) => (
+          <div key={index} className={`grid gap-2 p-5 ${card}`}>
+            <Bone className="h-5 w-24" />
+            <Bone className="h-9 w-20" />
+            <Bone className="h-4 w-36" />
+          </div>
+        ))}
+      </div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <Bone className="h-72 w-full rounded-2xl" />
+        <Bone className="h-72 w-full rounded-2xl" />
+      </div>
+    </Skeleton>
+  );
+}
+
 /** The whole admin panel, before it is known who is signed in. */
 export function ShellSkeleton() {
   return (
     <div className="flex flex-1 flex-wrap">
       <div className="w-full border-b border-navy-900/10 bg-white md:w-64 md:border-r md:border-b-0">
-        <Skeleton label="Loading the admin panel…" className="grid gap-5 p-5">
-          <Bone className="h-9 w-20" />
-          <div className="flex flex-wrap gap-2 md:grid md:gap-3">
-            {repeat(9, (index) => (
-              <Bone key={index} className="h-8 w-28 md:w-full" />
+        <Skeleton label="Loading the admin panel…" className="p-5">
+          <div className="flex items-center justify-between">
+            <Bone className="h-9 w-20" />
+            <Bone className="h-11 w-24 rounded-full md:hidden" />
+          </div>
+          <div className="mt-10 grid gap-4 max-md:hidden">
+            {repeat(11, (index) => (
+              <Bone key={index} className="h-7 w-full" />
             ))}
           </div>
         </Skeleton>

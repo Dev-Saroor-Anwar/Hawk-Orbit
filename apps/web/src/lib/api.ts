@@ -140,6 +140,9 @@ export type Application = {
   /** Whether it was emailed to the team. False when email isn't set up or sending failed. */
   emailed: boolean;
   created_at: string;
+  /** Someone who is taking part, so the entry stays. Otherwise it deletes itself on delete_on. */
+  is_kept: boolean;
+  delete_on: string | null;
 };
 
 export type VisitInsights = {
@@ -236,6 +239,10 @@ export type PaymentStatus = "created" | "paid" | "failed" | "refunded";
 export type Payment = {
   id: number;
   receipt_number: string;
+  /** Null once the student's account was deleted. */
+  student_id: number | null;
+  /** Paid after the account was deleted, so nobody got the course. */
+  paid_without_account: boolean;
   student_name: string;
   student_email: string;
   course_title: string;
@@ -260,7 +267,13 @@ export type PaymentSummary = { received_inr: number; refunded_inr: number; paid_
 
 export type PaymentCheck = { enrolled: boolean; status: "none" | "pending" | "paid" | "failed"; failure_reason: string | null };
 
-export type Student = { id: number; name: string; email: string };
+export type Student = {
+  id: number;
+  name: string;
+  email: string;
+  /** The student hasn't opened the link that shows this email address is theirs. */
+  confirm_email: boolean;
+};
 
 /** A sign-up or sign-in by a student under 18 that waits for the code sent to their parent. */
 export type ParentCodeNeeded = { parent_email: string; parent_code_token: string };
@@ -349,4 +362,86 @@ export type Job = {
   photo_id: number | null;
   created_at: string;
   finished_at: string | null;
+};
+
+// Admin accounts, students and the overview
+
+/** Owners may do everything. Managers don't see admin accounts. Editors see only the website's content. */
+export type AdminRole = "owner" | "manager" | "editor";
+
+export type Admin = { id: number; email: string; name: string; role: AdminRole; two_step_enabled: boolean };
+
+export type AdminAccount = Admin & { is_active: boolean; created_at: string; last_sign_in_at: string | null };
+
+/** A one-time token that lets an admin choose a password, and how many hours it works. */
+export type AdminPasswordLink = { admin: AdminAccount; token: string; hours: number };
+
+export type Activity = {
+  id: number;
+  created_at: string;
+  admin_id: number | null;
+  admin_name: string;
+  action: string;
+  label: string;
+  detail: string;
+};
+
+/** "waiting" is a student under 18 whose parent hasn't confirmed yet. */
+export type StudentStatus = "active" | "blocked" | "waiting";
+
+export type AdminStudent = {
+  id: number;
+  name: string;
+  email: string;
+  email_confirmed: boolean;
+  status: StudentStatus;
+  joined_at: string;
+  course_count: number;
+  certificate_count: number;
+};
+
+export type AdminStudentDetail = Omit<AdminStudent, "course_count" | "certificate_count"> & {
+  parent_email: string | null;
+  parent_confirmed_at: string | null;
+  language: string;
+  courses: {
+    course_id: number;
+    title: string;
+    enrolled_at: string;
+    expires_at: string | null;
+    active: boolean;
+    lessons_done: number;
+    lesson_count: number;
+  }[];
+  certificates: { code: string; student_name: string; course_title: string; issued_at: string }[];
+  payments: Payment[];
+  /** Applications and messages sent with the same email address. */
+  application_count: number;
+};
+
+/** A count over the last 30 days, and over the 30 days before those. */
+export type Change = { now: number; before: number };
+
+export type Overview = {
+  visitors: Change;
+  published_courses: number;
+  hidden_courses: number;
+  photo_count: number;
+  failed_jobs: number;
+  two_step_enabled: boolean;
+  /** Null for editors. */
+  people: {
+    received_inr: Change;
+    new_students: Change;
+    courses_joined: Change;
+    student_count: number;
+    unread_applications: number;
+    applications_ending: number;
+    access_ending: number;
+    payments_without_account: number;
+    payments_mode: PaymentSettings["mode"];
+    email_ready: boolean;
+    recent_payments: Payment[];
+    recent_students: { id: number; name: string; joined_at: string }[];
+  } | null;
 };

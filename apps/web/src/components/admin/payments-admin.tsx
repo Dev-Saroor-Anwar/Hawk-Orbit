@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { adminApi, PAGE_SIZE, type PaymentFilters } from "@/lib/admin-api";
@@ -87,7 +88,7 @@ function RefundControls({ payment, onDone }: { payment: Payment; onDone: (update
       <p className="text-sm font-semibold text-ink">
         Refund {formatPrice(left)} to {payment.student_name}? This can&rsquo;t be undone.
       </p>
-      <label className="flex items-center gap-2 text-sm text-ink">
+      <label hidden={payment.student_id === null} className="flex items-center gap-2 text-sm text-ink">
         <input type="checkbox" checked={removeAccess} onChange={(event) => setRemoveAccess(event.target.checked)} className="size-4 accent-navy-900" />
         {payment.kind === "renewal" ? "Also end the renewed access now" : "Also remove their access to the course"}
       </label>
@@ -264,10 +265,17 @@ export function PaymentsAdmin() {
                     <span className="block font-mono text-xs">{payment.receipt_number}</span>
                   </td>
                   <td className="px-4 py-3">
-                    <p className="font-medium text-ink">{payment.student_name}</p>
-                    <a href={`mailto:${payment.student_email}`} className="text-sky-600 hover:text-navy-900">
+                    {payment.student_id ? (
+                      <Link href={`/admin/students/${payment.student_id}`} className="font-medium text-ink hover:underline">
+                        {payment.student_name}
+                      </Link>
+                    ) : (
+                      <p className="font-medium text-ink">{payment.student_name}</p>
+                    )}
+                    <a href={`mailto:${payment.student_email}`} className="block text-sky-600 hover:text-navy-900">
                       {payment.student_email}
                     </a>
+                    {payment.student_id ? null : <p className="mt-1 text-xs text-ink-muted">Account deleted</p>}
                   </td>
                   <td className="px-4 py-3 text-ink">
                     {payment.course_title}
@@ -277,6 +285,9 @@ export function PaymentsAdmin() {
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${statusStyle[payment.status]}`}>{statusLabel[payment.status]}</span>
                     {payment.status === "failed" && payment.failure_reason ? <p className="mt-2 max-w-48 text-xs text-ink-muted">{payment.failure_reason}</p> : null}
+                    {payment.paid_without_account ? (
+                      <p className="mt-2 max-w-48 text-xs font-semibold text-red-800">Paid after deleting the account, so nobody got the course. Refund it.</p>
+                    ) : null}
                     {payment.status === "refunded" && payment.refunded_at ? (
                       <p className="mt-2 text-xs text-ink-muted">on {formatTimestamp(payment.refunded_at)}</p>
                     ) : null}

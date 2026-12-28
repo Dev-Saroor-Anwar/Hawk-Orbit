@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { adminApi, PAGE_SIZE, type Page } from "@/lib/admin-api";
-import type { Application } from "@/lib/api";
+import { formatTimestamp, type Application } from "@/lib/api";
 
 import { ApplicationsSkeleton, LoadError } from "./loading";
-import { DangerButton, Pager, SecondaryButton } from "./ui";
+import { DangerButton, Field, inputClass, Pager, SecondaryButton } from "./ui";
 
 const filters = [
   { label: "All", value: "" },
@@ -29,6 +30,9 @@ function sentOn(value: string) {
 
 export function ApplicationList() {
   const [kind, setKind] = useState("");
+  // A student's page links here with their email as the search.
+  const linked = useSearchParams().get("q") ?? "";
+  const [q, setQ] = useState(linked);
   const [page, setPage] = useState(0);
   const [result, setResult] = useState<Page<Application> | null>(null);
   const items = result?.items ?? null;
@@ -38,9 +42,9 @@ export function ApplicationList() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const fetchItems = useCallback(
-    (filter: string, number: number) =>
+    (filter: string, search: string, number: number) =>
       adminApi
-        .listApplications(filter, number)
+        .listApplications({ kind: filter, q: search }, number)
         .then((loaded) => {
           // Deleting the last entry of the last page leaves that page empty.
           if (loaded.items.length === 0 && number > 0) setPage(number - 1);
@@ -51,15 +55,21 @@ export function ApplicationList() {
   );
 
   useEffect(() => {
-    fetchItems(kind, page);
-  }, [fetchItems, kind, page]);
+    fetchItems(kind, q, page);
+  }, [fetchItems, kind, q, page]);
 
-  function choose(value: string) {
+  function choose(value: string, search = q) {
     setError(null);
     setResult(null);
-    if (value === kind && page === 0) fetchItems(value, 0);
+    if (value === kind && search === q && page === 0) fetchItems(value, search, 0);
     setKind(value);
+    setQ(search);
     setPage(0);
+  }
+
+  function search(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    choose(kind, String(new FormData(event.currentTarget).get("q") ?? "").trim());
   }
 
   function turnTo(number: number) {
@@ -68,21 +78,21 @@ export function ApplicationList() {
     window.scrollTo({ top: 0 });
   }
 
-  function replace(updated: Application) {
+  function replace(updated: Application, was: Application) {
     setResult(
       (current) =>
         current && {
           ...current,
           items: current.items.map((item) => (item.id === updated.id ? updated : item)),
-          unread: current.unread + (updated.is_read ? -1 : 1),
+          unread: current.unread + Number(was.is_read) - Number(updated.is_read),
         },
     );
   }
 
-  async function toggleRead(item: Application) {
+  async function update(item: Application, changes: { is_read?: boolean; is_kept?: boolean }) {
     setBusyId(item.id);
     try {
-      replace(await adminApi.setApplicationRead(item.id, !item.is_read));
+      replace(await adminApi.updateApplication(item.id, changes), item);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update this application.");
     } finally {
@@ -94,7 +104,7 @@ export function ApplicationList() {
     setBusyId(item.id);
     try {
       await adminApi.deleteApplication(item.id);
-      await fetchItems(kind, page);
+      await fetchItems(kind, q, page);
       setNotice(`${item.name}'s ${item.kind === "contact" ? "message" : "application"} was deleted.`);
       setConfirmId(null);
     } catch (err) {
@@ -108,10 +118,19 @@ export function ApplicationList() {
     <div className="mx-auto max-w-5xl">
       <h1 className="font-display text-3xl font-extrabold text-navy-900">Applications and messages</h1>
       <p className="mt-1 text-ink-muted">
-        Applications from the Get Involved page and messages from the Contact page. New ones are also emailed to the team when email is set up.
+        Applications from the Get Involved page and messages from the Contact page. New ones are also emailed to the team when email is set up. Each one is deleted after 12 months, as the privacy policy promises, unless you mark the person as taking part.
       </p>
 
-      <div role="group" aria-label="Show applications from" className="mt-6 flex flex-wrap gap-2">
+      <form key={q} onSubmit={search} role="search" className="mt-6 flex max-w-xl items-end gap-2">
+        <div className="flex-1">
+          <Field label="Search" htmlFor="application-search">
+            <input id="application-search" name="q" type="search" defaultValue={q} placeholder="Name, email or words in the message" className={inputClass} />
+          </Field>
+        </div>
+        <SecondaryButton type="submit">Search</SecondaryButton>
+      </form>
+
+      <div role="group" aria-label="Show applications from" className="mt-4 flex flex-wrap gap-2">
         {filters.map((filter) => (
           <button
             key={filter.value}
@@ -142,8 +161,10 @@ export function ApplicationList() {
 
       {items?.length === 0 ? (
         <div className="mt-6 rounded-2xl border border-dashed border-navy-900/20 bg-white p-10 text-center">
-          <h2 className="font-display text-xl font-extrabold text-navy-900">Nothing here yet</h2>
-          <p className="mt-2 text-ink-muted">When someone applies or sends a message from the website, it will show up here.</p>
+          <h2 className="font-display text-xl font-extrabold text-navy-900">{q ? "No entries match" : "Nothing here yet"}</h2>
+          <p className="mt-2 text-ink-muted">
+            {q ? "Try fewer letters of the name or email, or choose All above." : "When someone applies or sends a message from the website, it will show up here."}
+          </p>
         </div>
       ) : null}
 
@@ -183,6 +204,9 @@ export function ApplicationList() {
                   <p className="text-sm text-ink-muted">
                     {sentOn(item.created_at)}
                     {item.emailed ? null : <span className="block text-right text-xs">Not emailed</span>}
+                    <span className="block text-right text-xs">
+                      {item.is_kept ? "Taking part, so it stays" : item.delete_on ? `Deleted on ${formatTimestamp(item.delete_on)}` : null}
+                    </span>
                   </p>
                 </div>
 
@@ -219,9 +243,14 @@ export function ApplicationList() {
                       >
                         Reply by email
                       </a>
-                      <SecondaryButton type="button" onClick={() => toggleRead(item)} disabled={busy}>
+                      <SecondaryButton type="button" onClick={() => update(item, { is_read: !item.is_read })} disabled={busy}>
                         {item.is_read ? "Mark as unread" : "Mark as read"}
                       </SecondaryButton>
+                      {item.kind !== "contact" || item.is_kept ? (
+                        <SecondaryButton type="button" onClick={() => update(item, { is_kept: !item.is_kept })} disabled={busy}>
+                          {item.is_kept ? "No longer taking part" : "Mark as taking part"}
+                        </SecondaryButton>
+                      ) : null}
                       <SecondaryButton type="button" onClick={() => setConfirmId(item.id)} aria-label={`Delete ${item.name}'s ${item.kind === "contact" ? "message" : "application"}`}>
                         Delete
                       </SecondaryButton>
