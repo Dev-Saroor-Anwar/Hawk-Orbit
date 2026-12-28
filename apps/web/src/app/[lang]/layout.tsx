@@ -36,6 +36,8 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     twitter: { card: "summary_large_image" },
     formatDetection: { telephone: false, email: false, address: false },
+    // Proves to Google Search Console that this site is ours. Not a secret.
+    verification: { google: "tQH-JmPlQGDgcqYqTKxDyWSxwKbnxWFClPY9iAzvsyU" },
   };
 }
 
