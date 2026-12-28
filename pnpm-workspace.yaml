@@ -6,3 +6,7 @@ onlyBuiltDependencies:
   - sharp
   - unrs-resolver
   - workerd
+
+# Pinned to an older version by @node-minify/terser, which only the Cloudflare build uses.
+overrides:
+  terser: ^5.51.4

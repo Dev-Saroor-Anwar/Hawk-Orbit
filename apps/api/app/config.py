@@ -155,11 +155,27 @@ class Settings(BaseSettings):
                 "S3_PUBLIC_URL": self.s3_public_url,
             }
             problems += [f"MEDIA_STORAGE=s3 needs {name}" for name, v in required.items() if not v]
-        if self.is_production and self.secret_key == "change-me-in-production":
-            problems.append("set SECRET_KEY to a long random value in production")
+            if "backblazeb2.com" in self.s3_endpoint_url and self.s3_region == "auto":
+                problems.append("Backblaze B2 needs S3_REGION, such as us-west-004")
+        if self.is_production:
+            problems += self._production_problems()
         if problems:
             raise ValueError("; ".join(problems))
         return self
+
+    def _production_problems(self) -> list[str]:
+        """Settings still at their values for development. The site would seem to work, but
+        be unsafe or send people to the wrong address."""
+        problems = []
+        if self.secret_key == "change-me-in-production":
+            problems.append("set SECRET_KEY to a long random value in production")
+        if not self.cookie_secure:
+            problems.append("set COOKIE_SECURE=true in production")
+        if not self.site_url.startswith("https://"):
+            problems.append("set SITE_URL to the website's https:// address in production")
+        if any("localhost" in origin or origin == "*" for origin in self.cors_origins):
+            problems.append("set CORS_ORIGINS to the website's address in production")
+        return problems
 
     @property
     def private_storage_enabled(self) -> bool:

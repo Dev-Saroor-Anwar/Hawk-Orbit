@@ -14,7 +14,9 @@ from app.constants import (
     ALLOWED_IMAGE_FORMATS,
     CROP_MIN_SIZE,
     DEFAULT_IMAGE_MAX_SIZE,
+    IMAGE_MAX_PIXELS,
     IMAGE_WEBP_QUALITY,
+    JPEG_MAX_PIXELS,
 )
 from app.services.storage import get_storage
 
@@ -39,25 +41,35 @@ async def read_upload(upload: UploadFile) -> bytes:
 
 def check_image(data: bytes) -> None:
     """Refuse what isn't a JPG, PNG or WebP image, by its first bytes. This is quick; only
-    ``read_image`` finds a damaged file."""
+    ``read_image`` finds a damaged file. Refuses ones too large to open as well."""
     try:
         with Image.open(io.BytesIO(data)) as image:
             image_format = image.format
+            pixels = image.width * image.height
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise _bad_request("Upload a JPG, PNG or WebP image.") from None
     if image_format not in ALLOWED_IMAGE_FORMATS:
         raise _bad_request("Upload a JPG, PNG or WebP image.")
+    most = JPEG_MAX_PIXELS if image_format == "JPEG" else IMAGE_MAX_PIXELS
+    if pixels > most:
+        raise _bad_request(
+            f"Photo has too many pixels. The most is {most // 1_000_000} megapixels. "
+            "Make it smaller and try again."
+        )
 
 
 def read_image(data: bytes) -> Image.Image:
     check_image(data)
     try:
         image = Image.open(io.BytesIO(data))
+        if image.width * image.height > IMAGE_MAX_PIXELS:
+            image.draft("RGB", (image.width // 2, image.height // 2))
         image.load()
     except (UnidentifiedImageError, OSError):
         raise _bad_request("Upload a JPG, PNG or WebP image.") from None
 
-    image = ImageOps.exif_transpose(image)
+    # In place, because a copy of a large photo takes a lot of memory.
+    ImageOps.exif_transpose(image, in_place=True)
     if image.mode not in ("RGB", "RGBA"):
         image = image.convert("RGB")
     return image
@@ -144,8 +156,9 @@ def rotate_and_crop(image: Image.Image, rotate: int = 0, crop: Crop | None = Non
 
 def write_webp(image: Image.Image, folder: str, max_size: int) -> tuple[str, int, int]:
     """Save a resized WebP copy of ``image``. Returns its relative path, width and height."""
-    copy = image.copy()
-    copy.thumbnail((max_size, max_size))
+    # Not Image.thumbnail, which would need a copy at full size first.
+    larger = max(image.size) > max_size
+    copy = ImageOps.contain(image, (max_size, max_size)) if larger else image
     relative = f"{folder.strip('/')}/{uuid.uuid4().hex}.webp"
     buffer = io.BytesIO()
     copy.save(buffer, "WEBP", quality=IMAGE_WEBP_QUALITY, method=4)

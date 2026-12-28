@@ -1,7 +1,10 @@
 """The few Razorpay API calls the site makes. Each returns plain dicts, so tests can
 swap them out. They raise RazorpayError when Razorpay can't be reached or refuses."""
 
+import asyncio
 import logging
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import httpx
@@ -13,11 +16,20 @@ logger = logging.getLogger(__name__)
 API_BASE = "https://api.razorpay.com/v1"
 TIMEOUT_SECONDS = 20
 
+# Threads of their own, so a slow Razorpay can't hold up emails and photos.
+_threads = ThreadPoolExecutor(8, thread_name_prefix="razorpay")
+
 
 class RazorpayError(Exception):
     def __init__(self, message: str, status_code: int | None = None) -> None:
         super().__init__(message)
         self.status_code = status_code
+
+
+async def in_thread[T](call: Callable[..., T], *args: Any) -> T:
+    """Make one of the calls below without holding up other requests. It can take many
+    seconds, so give the database connection back first (``session.commit()``)."""
+    return await asyncio.get_running_loop().run_in_executor(_threads, call, *args)
 
 
 def _call(method: str, path: str, payload: dict | None = None) -> Any:
@@ -67,8 +79,11 @@ def capture_payment(payment_id: str, amount_paise: int) -> dict:
     )
 
 
-def refund_payment(payment_id: str, amount_paise: int) -> dict:
-    """Refund a payment in full. Returns the refund, whose ``id`` starts with ``rfnd_``."""
+def refund_payment(payment_id: str, amount_paise: int, notes: dict[str, str]) -> dict:
+    """Refund this much of a payment. Returns the refund, whose ``id`` starts with
+    ``rfnd_``. Razorpay repeats the notes when it reports the refund."""
     return _call(
-        "POST", f"/payments/{payment_id}/refund", {"amount": amount_paise, "speed": "normal"}
+        "POST",
+        f"/payments/{payment_id}/refund",
+        {"amount": amount_paise, "speed": "normal", "notes": notes},
     )

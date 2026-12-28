@@ -334,3 +334,21 @@ def test_course_cover_image(admin_client: TestClient) -> None:
         f"/admin/courses/{created['id']}", data={"title": "Renamed", "remove_cover": "true"}
     ).json()
     assert removed["cover_url"] is None and not media_file(cover).exists()
+
+
+def test_renaming_a_course_keeps_its_address(admin_client: TestClient) -> None:
+    def rename(course: dict, title: str, published: str) -> str:
+        data = {"title": title, "is_published": published}
+        response = admin_client.put(f"/admin/courses/{course['id']}", data=data)
+        assert response.status_code == 200, response.text
+        return response.json()["slug"]
+
+    draft = create_course(admin_client, "Frist title", is_published="false")
+    assert rename(draft, "First title", "false") == "first-title"
+    assert rename(draft, "First title", "true") == "first-title"
+    assert rename(draft, "Another title", "true") == "first-title"
+    # Hidden again, but a student already has the link.
+    sign_up(admin_client)
+    assert admin_client.post("/learn/courses/first-title/enroll").status_code == 200
+    rename(draft, "Another title", "false")
+    assert rename(draft, "Third title", "false") == "first-title"

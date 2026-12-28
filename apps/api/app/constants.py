@@ -3,8 +3,11 @@
 # Admin sessions
 JWT_ALGORITHM = "HS256"
 MIN_PASSWORD_LENGTH = 10
-# After this many wrong passwords in a row, sign-in for that email stops for a while.
+# After this many wrong passwords in a row, one address can't sign in to that email for a
+# while. Others still can, so a stranger's guesses don't lock an admin out.
 ADMIN_LOGIN_MAX_FAILURES = 5
+# But an email that is guessed from many addresses is blocked for all of them.
+ADMIN_LOGIN_EMAIL_MAX_FAILURES = 50
 ADMIN_LOGIN_LOCK_SECONDS = 15 * 60
 # And one address may try this often in that time, whichever emails it tries.
 ADMIN_LOGIN_ADDRESS_LIMIT = 30
@@ -16,10 +19,18 @@ POSITION_MAX_LENGTH = 120
 DESCRIPTION_MAX_LENGTH = 2000
 FILE_PATH_MAX_LENGTH = 255
 
+# Request bodies. Forms and JSON are small; only signed-in admins send files.
+BODY_MAX_BYTES = 1024 * 1024
+
 # Uploaded images
 ALLOWED_IMAGE_FORMATS = frozenset({"JPEG", "PNG", "WEBP"})
 DEFAULT_IMAGE_MAX_SIZE = 1200
 IMAGE_WEBP_QUALITY = 82
+# Opening a picture takes about 4 bytes for each pixel, whatever the size of the file, and
+# a small server has 512 MB in all. A JPEG with more than IMAGE_MAX_PIXELS is read at a half
+# or a quarter of its size, which is still more than the site shows.
+IMAGE_MAX_PIXELS = 25_000_000
+JPEG_MAX_PIXELS = 50_500_000
 
 # Team members
 TEAM_PHOTO_FOLDER = "team"
@@ -205,6 +216,8 @@ LESSON_VIDEO_FOLDER = "videos"
 LESSON_VIDEO_NAME_MAX_LENGTH = 255
 VIDEO_TOKEN_TYPE = "video"
 VIDEO_LINK_HOURS = 6
+# The link to the file itself, which the bucket checks and can't be taken back.
+VIDEO_FILE_LINK_HOURS = 2
 
 # Paid courses: how long one purchase lasts and what renewing costs, unless the course
 # says otherwise. A course with 0 months never expires.

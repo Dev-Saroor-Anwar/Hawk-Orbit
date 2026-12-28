@@ -31,7 +31,7 @@ const team = [{ id: 1, name: "A. Teacher", position: "Mentor", description: "Tea
 const payment = {
   id: 1, receipt_number: "HO-0001", student_name: "Test Student", student_email: "student@example.com", course_title: course.title,
   course_slug: course.slug, kind: "purchase", amount_inr: 499, status: "paid", method: "upi", failure_reason: null,
-  razorpay_order_id: "order_x", razorpay_payment_id: "pay_x", created_at: when, paid_at: when, refunded_at: null,
+  razorpay_order_id: "order_x", razorpay_payment_id: "pay_x", created_at: when, paid_at: when, refunded_at: null, refunded_inr: 0,
 };
 const insights = {
   days: 30, total_views: 120, total_visitors: 40, views_today: 4, visitors_today: 2, all_time_views: 900,

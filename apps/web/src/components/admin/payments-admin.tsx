@@ -60,13 +60,15 @@ function RefundControls({ payment, onDone }: { payment: Payment; onDone: (update
   const [removeAccess, setRemoveAccess] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Some of it may have been returned already, in the Razorpay dashboard.
+  const left = payment.amount_inr - payment.refunded_inr;
 
   async function refund() {
     setBusy(true);
     setError(null);
     try {
       const updated = await adminApi.refundPayment(payment.id, removeAccess);
-      onDone(updated, `Refunded ${formatPrice(payment.amount_inr)} to ${payment.student_name}.`);
+      onDone(updated, `Refunded ${formatPrice(left)} to ${payment.student_name}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not refund.");
       setBusy(false);
@@ -83,7 +85,7 @@ function RefundControls({ payment, onDone }: { payment: Payment; onDone: (update
   return (
     <div className="grid gap-2 rounded-xl bg-red-50 p-3 text-left">
       <p className="text-sm font-semibold text-ink">
-        Refund {formatPrice(payment.amount_inr)} to {payment.student_name}? This can&rsquo;t be undone.
+        Refund {formatPrice(left)} to {payment.student_name}? This can&rsquo;t be undone.
       </p>
       <label className="flex items-center gap-2 text-sm text-ink">
         <input type="checkbox" checked={removeAccess} onChange={(event) => setRemoveAccess(event.target.checked)} className="size-4 accent-navy-900" />
@@ -91,7 +93,7 @@ function RefundControls({ payment, onDone }: { payment: Payment; onDone: (update
       </label>
       <div className="flex flex-wrap gap-2">
         <DangerButton type="button" onClick={refund} disabled={busy}>
-          {busy ? "Refunding…" : "Refund in full"}
+          {busy ? "Refunding…" : payment.refunded_inr > 0 ? "Refund the rest" : "Refund in full"}
         </DangerButton>
         <SecondaryButton type="button" onClick={() => setOpen(false)}>
           Cancel
@@ -277,6 +279,9 @@ export function PaymentsAdmin() {
                     {payment.status === "failed" && payment.failure_reason ? <p className="mt-2 max-w-48 text-xs text-ink-muted">{payment.failure_reason}</p> : null}
                     {payment.status === "refunded" && payment.refunded_at ? (
                       <p className="mt-2 text-xs text-ink-muted">on {formatTimestamp(payment.refunded_at)}</p>
+                    ) : null}
+                    {payment.status === "paid" && payment.refunded_inr > 0 ? (
+                      <p className="mt-2 text-xs text-ink-muted">{formatPrice(payment.refunded_inr)} refunded</p>
                     ) : null}
                   </td>
                   <td className="px-4 py-3 font-mono text-xs text-ink-muted">

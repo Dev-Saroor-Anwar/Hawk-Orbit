@@ -28,7 +28,7 @@ async def login(
     body: LoginRequest, visitor: VisitorAddress, response: Response, session: SessionDep
 ) -> AdminUser:
     await auth_service.check_address(visitor)
-    admin = await auth_service.authenticate(session, body.email, body.password)
+    admin = await auth_service.authenticate(session, body.email, body.password, visitor)
     if admin is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Wrong email or password"

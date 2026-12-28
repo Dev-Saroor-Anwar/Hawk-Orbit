@@ -61,8 +61,9 @@ def receipt_number(payment: Payment) -> str:
     return f"HO-R-{payment.id:06d}"
 
 
-def _signature(secret: str, message: bytes) -> str:
-    return hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
+def _signed(secret: str, message: bytes, signature: str) -> bool:
+    expected = hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected.encode(), signature.encode())
 
 
 def _unavailable() -> HTTPException:
@@ -78,10 +79,11 @@ def _require_enabled() -> None:
 
 
 async def _enrollment(session: AsyncSession, student_id: int, course_id: int):
+    """The student's place in the course, as it is now, even if it was read before."""
     return await session.scalar(
-        select(Enrollment).where(
-            Enrollment.student_id == student_id, Enrollment.course_id == course_id
-        )
+        select(Enrollment)
+        .where(Enrollment.student_id == student_id, Enrollment.course_id == course_id)
+        .execution_options(populate_existing=True)
     )
 
 
@@ -106,6 +108,23 @@ async def _open_payment(
     )
 
 
+async def _what_to_sell(session: AsyncSession, student: Student, course: Course) -> tuple[str, int]:
+    """Whether the student needs a purchase or a renewal, and its price in paise."""
+    enrollment = await _enrollment(session, student.id, course.id)
+    if enrollment is None:
+        return "purchase", course.price_inr * 100
+    if can_renew(course, enrollment) and course.renewal_price_inr > 0:
+        return "renewal", course.renewal_price_inr * 100
+    raise HTTPException(status.HTTP_409_CONFLICT, "You're already enrolled in this course.")
+
+
+async def _lock_student(session: AsyncSession, student_id: int) -> None:
+    """Until the transaction ends, others who do the same for this student wait."""
+    await session.execute(
+        select(Student.id).where(Student.id == student_id).with_for_update(key_share=True)
+    )
+
+
 async def start_checkout(session: AsyncSession, student: Student, slug: str) -> CheckoutOut:
     """Create a Razorpay order for a paid course, or reuse the student's open one so a
     second click never leads to paying twice. A student whose access has ended (or ends
@@ -115,36 +134,35 @@ async def start_checkout(session: AsyncSession, student: Student, slug: str) -> 
     course = await get_published_course_by_slug(session, slug)
     if course.price_inr <= 0:
         raise HTTPException(status.HTTP_409_CONFLICT, "This course is free. Join it directly.")
-    enrollment = await _enrollment(session, student.id, course.id)
-    if enrollment is None:
-        kind, amount = "purchase", course.price_inr * 100
-    elif can_renew(course, enrollment) and course.renewal_price_inr > 0:
-        kind, amount = "renewal", course.renewal_price_inr * 100
-    else:
-        raise HTTPException(status.HTTP_409_CONFLICT, "You're already enrolled in this course.")
-
+    kind, amount = await _what_to_sell(session, student, course)
     payment = await _open_payment(session, student, course, amount, kind)
     if payment is None:
         # Razorpay can take seconds. Others can use the database connection meanwhile.
         await session.commit()
         try:
-            order_id = await asyncio.to_thread(
+            order_id = await razorpay.in_thread(
                 razorpay.create_order,
                 amount,
-                receipt=f"hawk-orbit-{kind[0]}{course.id}-s{student.id}",
-                notes={"site": "hawk-orbit", "course": course.title[:200], "kind": kind},
+                f"hawk-orbit-{kind[0]}{course.id}-s{student.id}",
+                {"site": "hawk-orbit", "course": course.title[:200], "kind": kind},
             )
         except razorpay.RazorpayError:
             raise _unavailable() from None
-        payment = Payment(
-            student_id=student.id,
-            course_id=course.id,
-            course_title=course.title,
-            amount_paise=amount,
-            kind=kind,
-            razorpay_order_id=order_id,
-        )
-        session.add(payment)
+        # Meanwhile a second tab may have made an order too, or paid. Both must get the same
+        # order, because Razorpay takes one payment for each. Ours is then never used.
+        await _lock_student(session, student.id)
+        await _what_to_sell(session, student, course)
+        payment = await _open_payment(session, student, course, amount, kind)
+        if payment is None:
+            payment = Payment(
+                student_id=student.id,
+                course_id=course.id,
+                course_title=course.title,
+                amount_paise=amount,
+                kind=kind,
+                razorpay_order_id=order_id,
+            )
+            session.add(payment)
         await session.commit()
     return CheckoutOut(
         key_id=settings.razorpay_key_id,
@@ -189,6 +207,11 @@ async def _enroll(session: AsyncSession, payment: Payment) -> None:
         )
     elif payment.kind == "renewal" or not is_active(enrollment, course=course):
         renew(course, enrollment)
+    else:
+        logger.error(
+            "Payment %s bought a course the student could already watch. Consider a refund.",
+            payment.id,
+        )
 
 
 async def _commit(session: AsyncSession) -> None:
@@ -202,6 +225,7 @@ async def _commit(session: AsyncSession) -> None:
 async def _mark_paid(session: AsyncSession, payment: Payment, payment_id: str, method: str | None):
     """Record the payment and enrol the student. Returns True the first time only."""
     student_id = payment.student_id
+    await _lock_student(session, student_id)
     # The webhook and the browser can report one payment at the same moment. Only the
     # first to change the row counts, so a renewal is never added twice.
     result = await session.execute(
@@ -228,6 +252,30 @@ async def _mark_paid(session: AsyncSession, payment: Payment, payment_id: str, m
     return newly_paid
 
 
+async def _mark_failed(session: AsyncSession, payment: Payment, reason: str | None) -> None:
+    """Note a failed attempt, unless the payment was paid after we last read it."""
+    await session.execute(
+        update(Payment)
+        .where(Payment.id == payment.id, Payment.status.in_(("created", "failed")))
+        .values(status="failed", failure_reason=(reason or "")[:FAILURE_REASON_MAX_LENGTH] or None)
+        .execution_options(synchronize_session=False)
+    )
+    await session.commit()
+
+
+async def _capture(session: AsyncSession, payment: Payment, payment_id: str) -> dict[str, Any]:
+    # Others can use the database connection while Razorpay answers.
+    await session.commit()
+    try:
+        return await razorpay.in_thread(razorpay.capture_payment, payment_id, payment.amount_paise)
+    except razorpay.RazorpayError:
+        # The webhook and the browser can both try this. The second is refused.
+        try:
+            return await razorpay.in_thread(razorpay.fetch_payment, payment_id)
+        except razorpay.RazorpayError:
+            return {}
+
+
 async def _apply(session: AsyncSession, payment: Payment, entity: dict[str, Any]) -> bool:
     """Bring our record in line with a Razorpay payment entity. Returns True if this
     made the payment paid. Captures authorised payments, for accounts set to capture
@@ -239,20 +287,13 @@ async def _apply(session: AsyncSession, payment: Payment, entity: dict[str, Any]
         logger.error("Payment %s has the wrong amount; not enrolling.", entity.get("id"))
         return False
     if state == "authorized":
-        try:
-            entity = await asyncio.to_thread(
-                razorpay.capture_payment, entity["id"], payment.amount_paise
-            )
-            state = entity.get("status")
-        except razorpay.RazorpayError:
-            return False
+        entity = await _capture(session, payment, entity["id"])
+        state = entity.get("status")
     if state == "captured":
         return await _mark_paid(session, payment, entity["id"], entity.get("method"))
-    if state == "failed" and payment.status in ("created", "failed"):
-        payment.status = "failed"
+    if state == "failed":
         reason = entity.get("error_description") or "The payment didn't go through."
-        payment.failure_reason = reason[:FAILURE_REASON_MAX_LENGTH]
-        await _commit(session)
+        await _mark_failed(session, payment, reason)
     return False
 
 
@@ -271,6 +312,8 @@ async def confirm_payment(
     if payment is None or payment.student_id != student.id or payment.course_id != course.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Payment not found.")
     await verify_and_record(session, payment, data)
+    # The webhook may have recorded it in the meantime.
+    await session.refresh(payment)
     if payment.status != "paid":
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -285,7 +328,7 @@ async def verify_and_record(
     can't be reached, a valid signature is enough: only Razorpay can make one."""
     secret = get_settings().razorpay_key_secret
     message = f"{data.razorpay_order_id}|{data.razorpay_payment_id}".encode()
-    if not hmac.compare_digest(_signature(secret, message), data.razorpay_signature):
+    if not _signed(secret, message, data.razorpay_signature):
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             "We couldn't confirm this payment. If money was taken, contact us and "
@@ -294,7 +337,7 @@ async def verify_and_record(
     # Others can use the database connection while Razorpay answers.
     await session.commit()
     try:
-        entity = await asyncio.to_thread(razorpay.fetch_payment, data.razorpay_payment_id)
+        entity = await razorpay.in_thread(razorpay.fetch_payment, data.razorpay_payment_id)
     except razorpay.RazorpayError:
         return await _mark_paid(session, payment, data.razorpay_payment_id, None)
     return await _apply(session, payment, entity)
@@ -309,7 +352,7 @@ async def _order_attempts(payments: list[Payment]) -> list[list[dict[str, Any]]]
     async def ask(order_id: str) -> list[dict[str, Any]]:
         async with turns:
             try:
-                return await asyncio.to_thread(razorpay.order_payments, order_id)
+                return await razorpay.in_thread(razorpay.order_payments, order_id)
             except razorpay.RazorpayError:
                 return []
 
@@ -325,20 +368,22 @@ async def check_open_orders(
     paid, for receipts."""
     course = await get_published_course_by_slug(session, slug)
     active = is_active(await _enrollment(session, student.id, course.id), course=course)
-    payments = list(
-        await session.scalars(
-            select(Payment)
-            .where(
-                Payment.student_id == student.id,
-                Payment.course_id == course.id,
-                Payment.created_at >= utcnow() - timedelta(days=CHECK_ORDER_DAYS),
-            )
-            .order_by(Payment.created_at.desc(), Payment.id.desc())
+    query = (
+        select(Payment)
+        .where(
+            Payment.student_id == student.id,
+            Payment.course_id == course.id,
+            Payment.created_at >= utcnow() - timedelta(days=CHECK_ORDER_DAYS),
         )
+        .order_by(Payment.created_at.desc(), Payment.id.desc())
+        .execution_options(populate_existing=True)
     )
+    payments = list(await session.scalars(query))
     newly_paid = False
-    if get_settings().payments_enabled:
-        unpaid = [payment for payment in payments if payment.status in ("created", "failed")]
+    unpaid = [payment for payment in payments if payment.status in ("created", "failed")]
+    if unpaid and get_settings().payments_enabled:
+        # Others can use the database connection while Razorpay answers.
+        await session.commit()
         for payment, attempts in zip(unpaid, await _order_attempts(unpaid), strict=True):
             # A captured attempt wins over failed ones.
             attempts.sort(key=lambda a: a.get("status") not in ("captured", "authorized"))
@@ -346,6 +391,9 @@ async def check_open_orders(
                 if await _apply(session, payment, attempt):
                     newly_paid = True
                     break
+        # Razorpay took a while, and the webhook may have changed them.
+        payments = list(await session.scalars(query))
+        active = is_active(await _enrollment(session, student.id, course.id), course=course)
     if newly_paid:
         return PaymentCheckOut(enrolled=True, status="paid")
     # Nothing new, so say where the student's latest order stands. It may be paid already:
@@ -377,12 +425,8 @@ async def handle_callback(session: AsyncSession, form: dict[str, str]) -> bool:
             failed = await _payment_for_order(session, metadata.get("order_id", ""))
         except (ValueError, AttributeError):
             failed = None
-        if failed is not None and failed.status in ("created", "failed"):
-            failed.status = "failed"
-            failed.failure_reason = (form.get("error[description]") or "")[
-                :FAILURE_REASON_MAX_LENGTH
-            ] or None
-            await _commit(session)
+        if failed is not None:
+            await _mark_failed(session, failed, form.get("error[description]"))
         return False
     data = PaymentConfirmation(
         razorpay_order_id=order_id,
@@ -393,6 +437,7 @@ async def handle_callback(session: AsyncSession, form: dict[str, str]) -> bool:
         await verify_and_record(session, payment, data)
     except HTTPException:
         return False
+    await session.refresh(payment)
     return payment.status == "paid"
 
 
@@ -402,7 +447,7 @@ async def handle_webhook(session: AsyncSession, body: bytes, signature: str | No
     secret = get_settings().razorpay_webhook_secret
     if not secret:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Webhook not set up.")
-    if not signature or not hmac.compare_digest(_signature(secret, body), signature):
+    if not signature or not _signed(secret, body, signature):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Bad signature.")
     try:
         event = json.loads(body)
@@ -412,16 +457,8 @@ async def handle_webhook(session: AsyncSession, body: bytes, signature: str | No
         return
 
     if name.startswith("refund."):
-        refund = (payload.get("refund") or {}).get("entity") or {}
-        if name == "refund.processed" and refund.get("payment_id"):
-            payment = await session.scalar(
-                select(Payment).where(Payment.razorpay_payment_id == refund["payment_id"])
-            )
-            if payment is not None and payment.status == "paid":
-                payment.status = "refunded"
-                payment.razorpay_refund_id = refund.get("id")
-                payment.refunded_at = utcnow()
-                await _commit(session)
+        if name == "refund.processed":
+            await _refund_reported(session, payload)
         return
 
     if name not in ("payment.captured", "payment.authorized", "payment.failed", "order.paid"):
@@ -482,6 +519,11 @@ async def email_receipt(session: AsyncSession, payment_id: int, key: str) -> boo
 # Listing
 
 
+def _returned(payment: Payment) -> int:
+    # A version before partial refunds existed marks a payment refunded without the amount.
+    return payment.amount_paise if payment.status == "refunded" else payment.refunded_paise
+
+
 def payment_out(payment: Payment, student: Student, course_slug: str | None) -> PaymentOut:
     return PaymentOut(
         id=payment.id,
@@ -500,6 +542,7 @@ def payment_out(payment: Payment, student: Student, course_slug: str | None) -> 
         created_at=payment.created_at,
         paid_at=payment.paid_at,
         refunded_at=payment.refunded_at,
+        refunded_inr=_returned(payment) / 100,
     )
 
 
@@ -555,6 +598,11 @@ async def list_payments(
     return [payment_out(payment, student, slug) for payment, student, slug in rows]
 
 
+def _csv_text(value: str) -> str:
+    """Keeps a spreadsheet from running what someone typed as their name as a formula."""
+    return f"'{value}" if value.startswith(("=", "+", "-", "@", "\t", "\r")) else value
+
+
 async def payments_csv(session: AsyncSession, **filters) -> str:
     buffer = io.StringIO()
     writer = csv.writer(buffer)
@@ -572,6 +620,7 @@ async def payments_csv(session: AsyncSession, **filters) -> str:
             "Razorpay payment",
             "Razorpay order",
             "Refunded on",
+            "Refunded (INR)",
         ]
     )
     for p in await list_payments(session, **filters):
@@ -581,14 +630,15 @@ async def payments_csv(session: AsyncSession, **filters) -> str:
                 (p.paid_at or p.created_at).strftime("%Y-%m-%d %H:%M"),
                 p.status,
                 p.kind,
-                p.student_name,
-                p.student_email,
-                p.course_title,
+                _csv_text(p.student_name),
+                _csv_text(p.student_email),
+                _csv_text(p.course_title),
                 f"{p.amount_inr:.2f}",
                 p.method or "",
                 p.razorpay_payment_id or "",
                 p.razorpay_order_id,
                 p.refunded_at.strftime("%Y-%m-%d") if p.refunded_at else "",
+                f"{p.refunded_inr:.2f}" if p.refunded_inr else "",
             ]
         )
     return buffer.getvalue()
@@ -612,18 +662,24 @@ async def export_later(
 
 async def payment_summary(session: AsyncSession) -> PaymentSummaryOut:
     rows = dict(
-        (state, (count, total))
-        for state, count, total in await session.execute(
-            select(Payment.status, func.count(), func.coalesce(func.sum(Payment.amount_paise), 0))
+        (state, (count, total, returned))
+        for state, count, total, returned in await session.execute(
+            select(
+                Payment.status,
+                func.count(),
+                func.coalesce(func.sum(Payment.amount_paise), 0),
+                func.coalesce(func.sum(Payment.refunded_paise), 0),
+            )
             .where(Payment.status.in_(("paid", "refunded")))
             .group_by(Payment.status)
         )
     )
-    paid_count, paid_total = rows.get("paid", (0, 0))
-    refunded_count, refunded_total = rows.get("refunded", (0, 0))
+    # Some of a payment that is still paid can have been returned.
+    paid_count, paid_total, returned = rows.get("paid", (0, 0, 0))
+    refunded_count, refunded_total, _ = rows.get("refunded", (0, 0, 0))
     return PaymentSummaryOut(
-        received_inr=paid_total / 100,
-        refunded_inr=refunded_total / 100,
+        received_inr=(paid_total - returned) / 100,
+        refunded_inr=(refunded_total + returned) / 100,
         paid_count=paid_count,
         refunded_count=refunded_count,
     )
@@ -668,41 +724,108 @@ async def student_receipt(session: AsyncSession, student: Student, payment_id: i
 # Refunds
 
 
+async def _take_access(session: AsyncSession, payment: Payment) -> None:
+    """Take back what a refunded payment bought."""
+    if payment.course_id is None:
+        return
+    if payment.kind != "renewal":
+        await session.execute(
+            delete(Enrollment).where(
+                Enrollment.student_id == payment.student_id,
+                Enrollment.course_id == payment.course_id,
+            )
+        )
+        return
+    # They keep their place in the course and any time bought before, but lose the time
+    # this renewal added.
+    enrollment = await session.scalar(
+        select(Enrollment)
+        .where(
+            Enrollment.student_id == payment.student_id,
+            Enrollment.course_id == payment.course_id,
+        )
+        .with_for_update(of=Enrollment)
+        .execution_options(populate_existing=True)
+    )
+    course = await session.get(Course, payment.course_id)
+    if enrollment is not None and course is not None:
+        undo_renewal(course, enrollment)
+
+
+async def _record_refund(
+    session: AsyncSession,
+    payment: Payment,
+    returned: int,
+    refund_id: str | None,
+    remove_access: bool,
+) -> None:
+    """Note that ``returned`` paise of the payment went back in all. Once that is
+    everything, the payment is refunded. The admin panel and the webhook both report a
+    refund, in either order, so only the first to come changes anything."""
+    # Read afresh and locked, so the two can't both take access away.
+    await session.refresh(payment, with_for_update=True)
+    returned = min(returned, payment.amount_paise)
+    if payment.status == "paid" and returned > payment.refunded_paise:
+        payment.refunded_paise = returned
+        payment.razorpay_refund_id = refund_id
+        payment.refunded_at = utcnow()
+        if returned == payment.amount_paise:
+            payment.status = "refunded"
+            if remove_access:
+                await _take_access(session, payment)
+    await session.commit()
+    await cache.forget_student(payment.student_id)
+
+
+async def _refund_reported(session: AsyncSession, payload: dict[str, Any]) -> None:
+    """A refund from Razorpay's webhook, made here or in the Razorpay dashboard. A full
+    one ends the student's access, unless the admin chose here to let them keep it."""
+    entity = (payload.get("refund") or {}).get("entity") or {}
+    if not entity.get("payment_id"):
+        return
+    payment = await session.scalar(
+        select(Payment).where(Payment.razorpay_payment_id == entity["payment_id"])
+    )
+    if payment is None:
+        return
+    # All refunds of the payment together, so one reported twice counts once.
+    paid = (payload.get("payment") or {}).get("entity") or {}
+    if "amount_refunded" not in paid:
+        await session.commit()
+        try:
+            paid = await razorpay.in_thread(razorpay.fetch_payment, entity["payment_id"])
+        except razorpay.RazorpayError:
+            # Razorpay sends the message again later.
+            raise _unavailable() from None
+    notes = entity.get("notes")
+    keep = isinstance(notes, dict) and notes.get("access") == "keep"
+    await _record_refund(
+        session, payment, paid.get("amount_refunded") or 0, entity.get("id"), not keep
+    )
+
+
 async def refund(session: AsyncSession, payment_id: int, remove_access: bool) -> PaymentOut:
-    """Refund a paid course in full through Razorpay, and optionally take the student
-    out of the course. Certificates already issued stay valid."""
+    """Refund a paid course through Razorpay, all that hasn't been returned yet, and
+    optionally take the student out of the course. Certificates already issued stay valid."""
     _require_enabled()
     payment = await session.get(Payment, payment_id)
     if payment is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Payment not found.")
     if payment.status != "paid" or not payment.razorpay_payment_id:
         raise HTTPException(status.HTTP_409_CONFLICT, "Only paid payments can be refunded.")
+    # Others can use the database connection while Razorpay answers.
+    await session.commit()
     try:
-        result = await asyncio.to_thread(
-            razorpay.refund_payment, payment.razorpay_payment_id, payment.amount_paise
+        result = await razorpay.in_thread(
+            razorpay.refund_payment,
+            payment.razorpay_payment_id,
+            payment.amount_paise - payment.refunded_paise,
+            {"access": "remove" if remove_access else "keep"},
         )
     except razorpay.RazorpayError as error:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY, f"Razorpay didn't make the refund: {error}"
         ) from None
-    payment.status = "refunded"
-    payment.razorpay_refund_id = result.get("id")
-    payment.refunded_at = utcnow()
-    if remove_access and payment.course_id is not None:
-        if payment.kind == "renewal":
-            # They keep their place in the course and any time bought before, but lose
-            # the time this renewal added.
-            enrollment = await _enrollment(session, payment.student_id, payment.course_id)
-            course = await session.get(Course, payment.course_id)
-            if enrollment is not None and course is not None:
-                undo_renewal(course, enrollment)
-        else:
-            await session.execute(
-                delete(Enrollment).where(
-                    Enrollment.student_id == payment.student_id,
-                    Enrollment.course_id == payment.course_id,
-                )
-            )
-    await session.commit()
+    await _record_refund(session, payment, payment.amount_paise, result.get("id"), remove_access)
     row = (await session.execute(_payments_query().where(Payment.id == payment.id))).first()
     return payment_out(*row)

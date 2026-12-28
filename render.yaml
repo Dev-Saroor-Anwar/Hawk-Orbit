@@ -39,11 +39,13 @@ services:
       - { key: CORS_ORIGINS, sync: false }
       - { key: SITE_URL, sync: false }
       - { key: S3_ENDPOINT_URL, sync: false }
+      - { key: S3_REGION, sync: false } # "auto" for Cloudflare R2, such as us-west-004 for Backblaze B2
       - { key: S3_ACCESS_KEY_ID, sync: false }
       - { key: S3_SECRET_ACCESS_KEY, sync: false }
       - { key: S3_BUCKET, sync: false }
       - { key: S3_PRIVATE_BUCKET, sync: false }
       - { key: S3_PUBLIC_URL, sync: false }
+      - { key: S3_PRIVATE_DELIVERY_URL, sync: false } # only for Backblaze B2, see README
       - { key: BREVO_API_KEY, sync: false }
       - { key: MAIL_FROM, sync: false }
       - { key: APPLICATIONS_EMAIL, sync: false }

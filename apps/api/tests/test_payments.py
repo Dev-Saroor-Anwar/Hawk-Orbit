@@ -56,7 +56,7 @@ class FakeRazorpay:
         self.payments[payment_id]["status"] = "captured"
         return self.payments[payment_id]
 
-    def refund_payment(self, payment_id: str, amount_paise: int) -> dict:
+    def refund_payment(self, payment_id: str, amount_paise: int, notes: dict) -> dict:
         self._check()
         self.refunds.append((payment_id, amount_paise))
         return {"id": f"rfnd_{len(self.refunds)}", "payment_id": payment_id}
@@ -281,7 +281,10 @@ def test_webhook(
     assert admin_client.get(f"/learn/courses/{paid_course['slug']}").status_code == 200
     assert len(emails) == 1
 
-    refund = {"refund": {"entity": {"id": "rfnd_1", "payment_id": "pay_9"}}}
+    refund = {
+        "refund": {"entity": {"id": "rfnd_1", "payment_id": "pay_9", "notes": []}},
+        "payment": {"entity": {**entity, "amount_refunded": 49900}},
+    }
     assert webhook(admin_client, "refund.processed", refund).status_code == 204
     assert admin_client.get("/admin/payments").json()[0]["status"] == "refunded"
 
@@ -418,3 +421,106 @@ def test_receipts_are_private(
     sign_up(admin_client, email="other@example.com")
     assert admin_client.get(f"/learn/payments/{payment_id}").status_code == 404
     assert admin_client.get("/learn/payments").json() == []
+
+
+def buy(client: TestClient, slug: str, rzp: FakeRazorpay, payment_id: str = "pay_1") -> str:
+    """Pay for the course or renewal. Returns the order's id."""
+    order_id = client.post(f"/learn/courses/{slug}/checkout").json()["order_id"]
+    rzp.pay(order_id, payment_id)
+    done = client.post(f"/learn/courses/{slug}/payment", json=confirmation(order_id, payment_id))
+    assert done.status_code == 200, done.text
+    return order_id
+
+
+def dashboard_refund(client: TestClient, amount: int, total: int, **refund) -> None:
+    payload = {
+        "refund": {"entity": {"id": "rfnd_d", "payment_id": "pay_1", "amount": amount, **refund}},
+        "payment": {"entity": {"id": "pay_1", "amount": 49900, "amount_refunded": total}},
+    }
+    assert webhook(client, "refund.processed", payload).status_code == 204
+
+
+def test_part_of_a_payment_refunded_in_the_dashboard(
+    admin_client: TestClient, paid_course: dict, rzp: FakeRazorpay, emails: list
+) -> None:
+    slug = paid_course["slug"]
+    sign_up(admin_client)
+    buy(admin_client, slug, rzp)
+    for _ in range(2):  # Razorpay can report it twice.
+        dashboard_refund(admin_client, 1000, 1000)
+    payment = admin_client.get("/admin/payments").json()[0]
+    assert (payment["status"], payment["refunded_inr"]) == ("paid", 10)
+    summary = admin_client.get("/admin/payments/summary").json()
+    assert (summary["received_inr"], summary["refunded_inr"]) == (489, 10)
+    assert admin_client.get(f"/learn/courses/{slug}").status_code == 200
+
+    # The rest can still be refunded here.
+    rest = admin_client.post(f"/admin/payments/{payment['id']}/refund", json={}).json()
+    assert (rest["status"], rest["refunded_inr"]) == ("refunded", 499)
+    assert rzp.refunds == [("pay_1", 48900)]
+    summary = admin_client.get("/admin/payments/summary").json()
+    assert (summary["received_inr"], summary["refunded_inr"]) == (0, 499)
+
+
+def test_full_refund_in_the_dashboard_ends_access(
+    admin_client: TestClient, paid_course: dict, rzp: FakeRazorpay, emails: list
+) -> None:
+    sign_up(admin_client)
+    buy(admin_client, paid_course["slug"], rzp)
+    dashboard_refund(admin_client, 49900, 49900, notes=[])
+    assert admin_client.get("/admin/payments").json()[0]["status"] == "refunded"
+    assert admin_client.get(f"/learn/courses/{paid_course['slug']}").status_code == 403
+
+
+def test_webhook_respects_the_choice_to_keep_access(
+    admin_client: TestClient, paid_course: dict, rzp: FakeRazorpay, emails: list
+) -> None:
+    # Razorpay's message can arrive before its answer to the admin's request.
+    sign_up(admin_client)
+    buy(admin_client, paid_course["slug"], rzp)
+    dashboard_refund(admin_client, 49900, 49900, notes={"access": "keep"})
+    assert admin_client.get("/admin/payments").json()[0]["status"] == "refunded"
+    assert admin_client.get(f"/learn/courses/{paid_course['slug']}").status_code == 200
+
+
+def test_capture_refused_because_the_webhook_did_it_first(
+    admin_client: TestClient,
+    paid_course: dict,
+    rzp: FakeRazorpay,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    slug = paid_course["slug"]
+    sign_up(admin_client)
+    order_id = admin_client.post(f"/learn/courses/{slug}/checkout").json()["order_id"]
+    rzp.pay(order_id, "pay_1", state="authorized")
+
+    def refuse(payment_id: str, amount_paise: int) -> dict:
+        rzp.payments[payment_id]["status"] = "captured"
+        raise razorpay.RazorpayError("This payment has already been captured", 400)
+
+    monkeypatch.setattr(razorpay, "capture_payment", refuse)
+    done = admin_client.post(f"/learn/courses/{slug}/payment", json=confirmation(order_id, "pay_1"))
+    assert done.status_code == 200
+
+
+def test_odd_signatures_are_refused(
+    admin_client: TestClient, paid_course: dict, rzp: FakeRazorpay
+) -> None:
+    slug = paid_course["slug"]
+    sign_up(admin_client)
+    order_id = admin_client.post(f"/learn/courses/{slug}/checkout").json()["order_id"]
+    body = confirmation(order_id, "pay_1") | {"razorpay_signature": "é"}
+    assert admin_client.post(f"/learn/courses/{slug}/payment", json=body).status_code == 400
+    odd = admin_client.post(
+        "/payments/razorpay/webhook", content="{}", headers={"X-Razorpay-Signature": b"\xe9"}
+    )
+    assert odd.status_code == 400
+
+
+def test_names_cannot_be_formulas_in_the_csv(
+    admin_client: TestClient, paid_course: dict, rzp: FakeRazorpay
+) -> None:
+    sign_up(admin_client, name='=HYPERLINK("http://evil.example")')
+    admin_client.post(f"/learn/courses/{paid_course['slug']}/checkout")
+    text = admin_client.get("/admin/payments/export.csv").text
+    assert "'=HYPERLINK" in text and ",=HYPERLINK" not in text and ',"=HYPERLINK' not in text

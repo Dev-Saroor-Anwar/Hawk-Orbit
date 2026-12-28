@@ -77,7 +77,9 @@ export function ReceiptView({ id, locale, t, site }: { id: number; locale: Local
       r.status,
       payment.status === "refunded" && payment.refunded_at
         ? fill(r.refundedOn, { date: formatTimestamp(payment.refunded_at, t.dateLocale) })
-        : r.paid,
+        : payment.refunded_inr > 0
+          ? `${r.paid} · ${t.account.refunded}: ${formatPrice(payment.refunded_inr)}`
+          : r.paid,
     ],
   ];
 

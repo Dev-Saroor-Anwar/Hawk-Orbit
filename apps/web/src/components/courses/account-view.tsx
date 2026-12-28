@@ -13,6 +13,7 @@ import { outageText } from "@/content/outage";
 import { localizePath, type Locale } from "@/i18n/config";
 import { ApiError, isOutage } from "@/lib/admin-api";
 import { formatPrice, formatTimestamp, mediaUrl, type Certificate, type MyCourse, type ParentCodeNeeded, type Payment, type Student } from "@/lib/api";
+import { safeNext } from "@/lib/safe-next";
 import { studentApi } from "@/lib/student-api";
 
 import { accountError } from "./account-card";
@@ -20,11 +21,6 @@ import { ParentCode } from "./parent-code";
 import { ForgotPassword } from "./password-reset";
 import type { CourseText } from "./types";
 import { forgetWatched } from "./watch-record";
-
-/** Only paths on this site, so the sign-in page can't send people elsewhere. */
-function safeNext(value: string | null): string | null {
-  return value && value.startsWith("/") && !value.startsWith("//") ? value : null;
-}
 
 function AuthForms({
   locale,
@@ -408,7 +404,6 @@ function Dashboard({ student, locale, t, onSignedOut }: { student: Student; loca
 export function AccountView({ locale, t }: { locale: Locale; t: CourseText }) {
   const router = useRouter();
   const params = useSearchParams();
-  const next = safeNext(params.get("next"));
   const [student, setStudent] = useState<Student | null | undefined>(undefined);
   const [down, setDown] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -441,6 +436,7 @@ export function AccountView({ locale, t }: { locale: Locale; t: CourseText }) {
         t={t}
         startWithForgot={params.has("forgot")}
         onSignedIn={(signedIn) => {
+          const next = safeNext(params.get("next"), window.location.origin);
           if (next) router.push(localizePath(locale, next));
           else setStudent(signedIn);
         }}

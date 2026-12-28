@@ -144,10 +144,13 @@ class Payment(TimestampMixin, Base):
     razorpay_payment_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # created: checkout opened. paid: money received and the student enrolled.
     # failed: the last attempt failed (the student can try again on the same order).
-    # refunded: money returned from the admin panel or the Razorpay dashboard.
+    # refunded: all of it returned, from the admin panel or the Razorpay dashboard.
     status: Mapped[str] = mapped_column(String(20), default="created", index=True)
     method: Mapped[str | None] = mapped_column(String(30), nullable=True)
     failure_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Money returned so far. A refund made in the Razorpay dashboard can be a part of the
+    # price; the payment then stays paid.
+    refunded_paise: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     razorpay_refund_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     refunded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
