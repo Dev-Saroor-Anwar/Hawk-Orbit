@@ -132,6 +132,19 @@ class Settings(BaseSettings):
     # (Instagram, Facebook) back here, and receipt and password reset emails link to it.
     site_url: str = "http://localhost:3000"
 
+    @field_validator("redis_url")
+    @classmethod
+    def check_redis_url(cls, url: str) -> str:
+        """Name a wrongly pasted REDIS_URL at start-up, instead of failing deep inside Redis."""
+        url = url.strip().strip("'\"")
+        if url and not url.startswith(("redis://", "rediss://", "unix://")):
+            raise ValueError(
+                "REDIS_URL must start with rediss:// (or redis://). From Upstash, copy the "
+                "address on the TCP tab, not the REST https:// address or a redis-cli command. "
+                "Or leave REDIS_URL empty to run without Redis."
+            )
+        return url
+
     @field_validator("database_url")
     @classmethod
     def use_asyncpg(cls, url: str) -> str:

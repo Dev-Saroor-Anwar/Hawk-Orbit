@@ -215,3 +215,65 @@ def test_the_private_bucket_can_have_a_key_of_its_own() -> None:
     assert s3_client(own)._request_signer._credentials.access_key == "one"
     with pytest.raises(ValidationError, match="S3_PRIVATE_SECRET_ACCESS_KEY"):
         Settings(_env_file=None, **B2, s3_private_access_key_id="two")
+
+
+class RefusingS3Client(FakeS3Client):
+    """Backblaze with a wrong key: it closes the connection while a file is being sent,
+    and answers 403 to a request without a body."""
+
+    def put_object(self, **_: object) -> None:
+        from botocore.exceptions import ConnectionClosedError
+
+        raise ConnectionClosedError(endpoint_url="https://s3.example.org/media/a.webp")
+
+    def head_object(self, *, Bucket: str, Key: str) -> dict:  # noqa: N803
+        from botocore.exceptions import ClientError
+
+        raise ClientError({"Error": {"Code": "403", "Message": "Forbidden"}}, "HeadObject")
+
+
+class DroppingS3Client(RefusingS3Client):
+    """A connection that dropped, with a key that works."""
+
+    def head_object(self, *, Bucket: str, Key: str) -> dict:  # noqa: N803
+        from botocore.exceptions import ClientError
+
+        raise ClientError({"Error": {"Code": "404", "Message": "Not Found"}}, "HeadObject")
+
+
+def test_a_refused_key_is_named() -> None:
+    from app.services.storage import StorageError
+
+    storage = S3Storage(RefusingS3Client(), "hawk-orbit-media", "https://media.example.org")
+    with pytest.raises(StorageError, match="S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY") as caught:
+        storage.save("site/a.webp", b"image", "image/webp")
+    assert "hawk-orbit-media" in str(caught.value)
+
+
+def test_a_dropped_connection_says_try_again() -> None:
+    from app.services.storage import StorageError
+
+    storage = S3Storage(DroppingS3Client(), "hawk-orbit-media", "https://media.example.org")
+    with pytest.raises(StorageError, match="dropped"):
+        storage.save("site/a.webp", b"image", "image/webp")
+
+
+def test_a_refused_upload_answers_with_the_reason(admin_client, monkeypatch) -> None:
+    from app.services import media
+    from tests.test_team import make_png
+
+    monkeypatch.setattr(
+        media,
+        "get_storage",
+        lambda: S3Storage(RefusingS3Client(), "hawk-orbit-media", "https://media.example.org"),
+    )
+    response = admin_client.post(
+        "/admin/team", data={"name": "Ravi"}, files={"photo": ("r.png", make_png(), "image/png")}
+    )
+    assert response.status_code == 503
+    assert "S3_ACCESS_KEY_ID" in response.json()["detail"]
+
+
+def test_missing_files_are_still_none() -> None:
+    storage = S3Storage(FakeS3Client(), "media", "https://media.example.org")
+    assert storage.read("nothing.webp") is None

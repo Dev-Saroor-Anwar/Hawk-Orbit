@@ -9,7 +9,13 @@ from typing import BinaryIO
 from fastapi import HTTPException, status
 
 from app.config import get_settings
-from app.services.storage import s3_client
+from app.services.storage import MEDIA_KEYS, explained, s3_client
+
+
+def _key_settings() -> str:
+    if get_settings().s3_private_access_key_id:
+        return "S3_PRIVATE_ACCESS_KEY_ID and S3_PRIVATE_SECRET_ACCESS_KEY"
+    return MEDIA_KEYS
 
 
 def require() -> None:
@@ -33,12 +39,14 @@ def local_path(relative: str) -> Path | None:
 def save(relative: str, source: BinaryIO, content_type: str) -> None:
     settings = get_settings()
     if settings.media_storage == "s3":
-        s3_client(settings, private=True).upload_fileobj(
-            source,
-            settings.s3_private_bucket,
-            relative,
-            ExtraArgs={"ContentType": content_type},
-        )
+        client = s3_client(settings, private=True)
+        with explained(client, settings.s3_private_bucket, _key_settings()):
+            client.upload_fileobj(
+                source,
+                settings.s3_private_bucket,
+                relative,
+                ExtraArgs={"ContentType": content_type},
+            )
         return
     target = _root() / relative
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -51,10 +59,11 @@ def read(relative: str) -> bytes | None:
     if settings.media_storage == "s3":
         client = s3_client(settings, private=True)
         try:
-            response = client.get_object(Bucket=settings.s3_private_bucket, Key=relative)
+            with explained(client, settings.s3_private_bucket, _key_settings()):
+                response = client.get_object(Bucket=settings.s3_private_bucket, Key=relative)
+                return response["Body"].read()
         except client.exceptions.NoSuchKey:
             return None
-        return response["Body"].read()
     target = local_path(relative)
     return target.read_bytes() if target is not None else None
 
@@ -65,7 +74,8 @@ def delete(relative: str | None) -> None:
     settings = get_settings()
     if settings.media_storage == "s3":
         client = s3_client(settings, private=True)
-        client.delete_object(Bucket=settings.s3_private_bucket, Key=relative)
+        with explained(client, settings.s3_private_bucket, _key_settings()):
+            client.delete_object(Bucket=settings.s3_private_bucket, Key=relative)
         return
     target = local_path(relative)
     if target is not None:
