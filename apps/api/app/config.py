@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     # forwards the browser's requests, so it tells the API each visitor's address; this
     # proves that it really is the website speaking.
     api_proxy_secret: str = ""
+    # A long random value for the hourly check in .github/workflows/monitor.yml. With it
+    # set, POST /internal/check answers whoever sends it; without it, that address is off.
+    monitor_token: str = ""
     # For requests that don't come through the website: how many proxies the host puts in
     # front of the API. Each adds the address it heard from to the end of X-Forwarded-For,
     # and anything before those was typed in by the sender. 0 ignores the header.
