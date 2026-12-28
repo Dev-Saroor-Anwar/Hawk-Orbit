@@ -18,6 +18,7 @@ from app.services import (
     parent_codes,
     payments,
     private_files,
+    students,
 )
 from app.services.file_cleanup import delete_later
 from app.services.jobs import JobError, Run, handles
@@ -48,6 +49,18 @@ async def _parent_code_email(session: AsyncSession, run: Run) -> None:
 @handles("password-reset-email", "Password reset email")
 async def _password_reset_email(session: AsyncSession, run: Run) -> None:
     if not await learning.email_reset_link(session, run.payload, run.uuid):
+        raise JobError(NOT_SENT)
+
+
+@handles("confirm-email", "Email to confirm an address")
+async def _confirm_email(session: AsyncSession, run: Run) -> None:
+    if not await students.email_confirmation(session, run.payload, run.uuid):
+        raise JobError(NOT_SENT)
+
+
+@handles("student-notice", "Email about a change to a student's account")
+async def _student_notice(session: AsyncSession, run: Run) -> None:
+    if not await students.email_notice(run.payload, run.uuid):
         raise JobError(NOT_SENT)
 
 

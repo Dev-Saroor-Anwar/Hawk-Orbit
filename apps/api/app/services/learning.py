@@ -99,7 +99,12 @@ async def check_reset_limit(visitor: str) -> None:
 
 
 def student_out(student: Student) -> StudentOut:
-    return StudentOut(id=student.id, name=student.name, email=student.email)
+    return StudentOut(
+        id=student.id,
+        name=student.name,
+        email=student.email,
+        confirm_email=student.email_confirmed_at is None and get_settings().can_send_email,
+    )
 
 
 async def start_session(student: Student) -> str:
@@ -199,6 +204,7 @@ async def sign_up(session: AsyncSession, data: StudentSignup) -> Student:
         email=email,
         password_hash=password_hash,
         parent_email=parent_email,
+        language=data.language,
     )
     session.add(student)
     try:
@@ -227,7 +233,9 @@ async def student_awaiting_parent(session: AsyncSession, token: str) -> Student:
     return student
 
 
-async def sign_in(session: AsyncSession, email: str, password: str) -> Student | None:
+async def sign_in(
+    session: AsyncSession, email: str, password: str, language: str | None = None
+) -> Student | None:
     await _delete_unconfirmed(session)
     student = await _student_by_email(session, email)
     # Others can use the database connection while the password is checked.
@@ -237,6 +245,10 @@ async def sign_in(session: AsyncSession, email: str, password: str) -> Student |
         return None
     if not student.is_active or not await verify_password_async(password, student.password_hash):
         return None
+    if language and language != student.language:
+        student.language = language
+        await session.commit()
+        await session.refresh(student)
     return student
 
 
@@ -353,6 +365,8 @@ async def reset_password(session: AsyncSession, token: str, password: str) -> St
             "This link has expired or was already used. Ask for a new one.",
         )
     student.password_hash = await hash_password_async(password)
+    # The link was emailed, so the address is theirs.
+    student.email_confirmed_at = student.email_confirmed_at or utcnow()
     await session.commit()
     await session.refresh(student)
     return student

@@ -7,12 +7,20 @@ from fastapi import Cookie, Depends, Header, HTTPException, Query, Request, para
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
-from app.constants import ACTION_ADDRESS_FACTOR, ACTION_WINDOW_SECONDS, LIST_PAGE_MAX, UPLOAD_LIMIT
+from app.constants import (
+    ACTION_ADDRESS_FACTOR,
+    ACTION_WINDOW_SECONDS,
+    ADMIN_ROLES,
+    LIST_PAGE_MAX,
+    MANAGER,
+    OWNER,
+    UPLOAD_LIMIT,
+)
 from app.database import SessionLocal
 from app.models import AdminUser, Student
+from app.services import activity, rate_limit
 from app.services import auth as auth_service
 from app.services import learning as learning_service
-from app.services import rate_limit
 from app.services.rate_limit import Limit
 
 
@@ -33,6 +41,7 @@ def _unauthorised() -> HTTPException:
 
 
 async def get_current_admin(
+    request: Request,
     session: SessionDep,
     ho_admin_session: Annotated[str | None, Cookie()] = None,
 ) -> AdminUser:
@@ -41,10 +50,31 @@ async def get_current_admin(
     admin = await auth_service.admin_from_token(session, ho_admin_session)
     if admin is None:
         raise _unauthorised()
+    await activity.note_request(session, request, admin)
     return admin
 
 
 CurrentAdmin = Annotated[AdminUser, Depends(get_current_admin)]
+
+
+def role_allows(admin: AdminUser, role: str) -> bool:
+    """Whether the admin has this role or one that may do more."""
+    return admin.role in ADMIN_ROLES[: ADMIN_ROLES.index(role) + 1]
+
+
+def require_role(role: str) -> params.Depends:
+    async def check(admin: CurrentAdmin) -> None:
+        if not role_allows(admin, role):
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN, "Your role doesn't allow this. Ask an owner for access."
+            )
+
+    return Depends(check)
+
+
+OwnersOnly = require_role(OWNER)
+# For anything that shows students' or applicants' details, or moves money.
+ManagersOnly = require_role(MANAGER)
 
 
 async def get_current_student(request: Request, session: SessionDep) -> Student:

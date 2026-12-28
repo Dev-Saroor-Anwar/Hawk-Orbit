@@ -24,7 +24,13 @@ from app.middleware import (
     VisitorAddressMiddleware,
 )
 from app.routes import api_router
-from app.services import cache, insights, job_handlers  # noqa: F401  (registers every kind of job)
+from app.services import (  # noqa: F401  (job_handlers registers every kind of job)
+    activity,
+    cache,
+    insights,
+    job_handlers,
+    retention,
+)
 from app.services.jobs import Runner
 
 logger = logging.getLogger(__name__)
@@ -39,7 +45,10 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if settings.jobs_in_api:
         runner.start()
     insights.counter.start(SessionLocal)
+    activity.start(SessionLocal)
+    clearing = asyncio.create_task(retention.clear_regularly(SessionLocal))
     yield
+    clearing.cancel()
     # By now the server has answered the requests at hand and takes no new ones.
     await asyncio.gather(runner.stop(), insights.counter.stop(SessionLocal))
     await redis_store.close()
@@ -53,6 +62,7 @@ app = FastAPI(title=settings.app_name, lifespan=lifespan, **docs)
 # The last one added runs first. CORS comes before the limit, so the website can read a
 # 429 too, and the visitor's address before everything.
 app.add_middleware(BodyLimitMiddleware)
+app.add_middleware(activity.ActivityLogMiddleware)
 app.add_middleware(ClearCacheMiddleware)
 app.add_middleware(TrafficLimitMiddleware)
 

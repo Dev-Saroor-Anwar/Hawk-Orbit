@@ -69,7 +69,11 @@ class ApplicationOut(BaseModel):
     is_read: bool
     emailed: bool
     created_at: datetime
+    # Taking part, so it isn't cleared. Otherwise, the day it is deleted by itself.
+    is_kept: bool
+    delete_on: datetime | None
 
 
 class ApplicationUpdate(BaseModel):
-    is_read: bool
+    is_read: bool | None = None
+    is_kept: bool | None = None

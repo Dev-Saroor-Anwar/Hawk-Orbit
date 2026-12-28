@@ -55,6 +55,12 @@ class Student(TimestampMixin, Base):
         DateTime(timezone=True), nullable=True
     )
     parent_code_tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # The website language they used last, for emails nobody asked for on a page.
+    language: Mapped[str] = mapped_column(String(5), default="en", server_default="en")
+    # When a link sent to ``email`` was opened. Empty until then.
+    email_confirmed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     @property
     def awaits_parent(self) -> bool:
@@ -128,8 +134,15 @@ class Payment(TimestampMixin, Base):
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    student_id: Mapped[int] = mapped_column(
-        ForeignKey("students.id", ondelete="CASCADE"), index=True
+    # Empty once the student's account was deleted. The record itself has to stay, for tax
+    # and accounting, so the buyer's name and email are copied in at that moment.
+    student_id: Mapped[int | None] = mapped_column(
+        ForeignKey("students.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    buyer_name: Mapped[str | None] = mapped_column(String(NAME_MAX_LENGTH), nullable=True)
+    buyer_email: Mapped[str | None] = mapped_column(String(EMAIL_MAX_LENGTH), nullable=True)
+    account_deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
     course_id: Mapped[int | None] = mapped_column(
         ForeignKey("courses.id", ondelete="SET NULL"), nullable=True, index=True

@@ -196,6 +196,8 @@ class ParentCodeEntry(BaseModel):
 class StudentLogin(BaseModel):
     email: EmailStr
     password: str
+    # The page they sign in on. Emails they get later are written in it.
+    language: SiteLanguage | None = None
 
 
 class ForgotPassword(BaseModel):
@@ -213,6 +215,8 @@ class StudentOut(BaseModel):
     id: int
     name: str
     email: str
+    # Whether to remind them to open the link that confirms their email address.
+    confirm_email: bool
 
 
 class CertificateOut(BaseModel):
@@ -282,6 +286,10 @@ class PaymentOut(BaseModel):
 
     id: int
     receipt_number: str
+    # Empty once the student's account was deleted. The record of the payment stays.
+    student_id: int | None
+    # Paid after the account was deleted, so nobody got the course: refund it.
+    paid_without_account: bool
     student_name: str
     student_email: str
     course_title: str

@@ -519,13 +519,19 @@ def _not_found() -> HTTPException:
 
 
 async def list_jobs(
-    session: AsyncSession, *, ids: list[str] | None = None, status: str | None = None
+    session: AsyncSession,
+    *,
+    ids: list[str] | None = None,
+    status: str | None = None,
+    kinds: tuple[str, ...] | None = None,
 ) -> list[Job]:
     query = select(Job).order_by(Job.created_at.desc()).limit(200)
     if ids is not None:
         query = query.where(Job.id.in_(ids))
     if status is not None:
         query = query.where(Job.status == status)
+    if kinds is not None:
+        query = query.where(Job.kind.in_(kinds))
     return list(await session.scalars(query))
 
 

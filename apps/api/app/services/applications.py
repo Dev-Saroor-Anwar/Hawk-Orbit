@@ -2,22 +2,26 @@
 saving, emailing and managing them."""
 
 import asyncio
+from datetime import datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.constants import (
     APPLICATION_EMAIL_RATE_LIMIT,
+    APPLICATION_KEEP_DAYS,
     APPLICATION_KINDS,
     APPLICATION_RATE_LIMIT,
     APPLICATION_RATE_WINDOW_SECONDS,
     CONTACT_KIND,
 )
+from app.database import utcnow
 from app.models import Application
-from app.schemas.application import ApplicationIn, ApplicationOut
+from app.schemas.application import ApplicationIn, ApplicationOut, ApplicationUpdate
 from app.services import jobs, rate_limit
+from app.services.access import aware
 from app.services.mailer import send_email
 from app.services.rate_limit import Limit
 
@@ -35,7 +39,17 @@ def to_out(application: Application) -> ApplicationOut:
         is_read=application.is_read,
         emailed=application.emailed,
         created_at=application.created_at,
+        is_kept=application.is_kept,
+        delete_on=delete_on(application),
     )
+
+
+def delete_on(application: Application) -> datetime | None:
+    """When it is cleared, see ``services/retention.py``."""
+    if application.is_kept:
+        return None
+    counts_from = aware(application.ended_at or application.created_at)
+    return counts_from + timedelta(days=APPLICATION_KEEP_DAYS)
 
 
 async def check_rate_limit(visitor: str, email: str) -> None:
@@ -113,22 +127,37 @@ async def email_application(session: AsyncSession, application_id: int, key: str
     return sent
 
 
-async def count_applications(session: AsyncSession, kind: str | None = None) -> tuple[int, int]:
-    """How many applications there are, and how many of them are unread."""
-    query = select(func.count(), func.count().filter(Application.is_read.is_(False)))
-    query = query.select_from(Application)
+def _filtered(query: Select, kind: str | None, search: str | None) -> Select:
     if kind:
         query = query.where(Application.kind == kind)
+    if search and search.strip():
+        text = search.strip().lower()
+        columns = (Application.name, Application.email, Application.phone, Application.message)
+        query = query.where(
+            or_(*(func.lower(column).contains(text, autoescape=True) for column in columns))
+        )
+    return query
+
+
+async def count_applications(
+    session: AsyncSession, kind: str | None = None, search: str | None = None
+) -> tuple[int, int]:
+    """How many applications there are, and how many of them are unread."""
+    query = select(func.count(), func.count().filter(Application.is_read.is_(False)))
+    query = _filtered(query.select_from(Application), kind, search)
     total, unread = (await session.execute(query)).one()
     return total, unread
 
 
 async def list_applications(
-    session: AsyncSession, kind: str | None = None, limit: int | None = None, offset: int = 0
+    session: AsyncSession,
+    kind: str | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+    search: str | None = None,
 ) -> list[Application]:
     query = select(Application).order_by(Application.created_at.desc(), Application.id.desc())
-    if kind:
-        query = query.where(Application.kind == kind)
+    query = _filtered(query, kind, search)
     return list(await session.scalars(query.limit(limit).offset(offset)))
 
 
@@ -139,9 +168,15 @@ async def get_application_or_404(session: AsyncSession, application_id: int) -> 
     return application
 
 
-async def set_read(session: AsyncSession, application_id: int, is_read: bool) -> Application:
+async def update_application(
+    session: AsyncSession, application_id: int, data: ApplicationUpdate
+) -> Application:
     application = await get_application_or_404(session, application_id)
-    application.is_read = is_read
+    if data.is_read is not None:
+        application.is_read = data.is_read
+    if data.is_kept is not None and data.is_kept != application.is_kept:
+        application.is_kept = data.is_kept
+        application.ended_at = None if data.is_kept else utcnow()
     await session.commit()
     await session.refresh(application)
     return application
