@@ -1,5 +1,6 @@
 """Database models. Import every model here so Alembic and create_all see its table."""
 
+from app.models.admin_activity import AdminActivity
 from app.models.admin_user import AdminUser
 from app.models.application import Application
 from app.models.course import Course, CourseCategory, Lesson
@@ -11,6 +12,7 @@ from app.models.student import Certificate, Enrollment, LessonProgress, Payment,
 from app.models.team_member import TeamMember
 
 __all__ = [
+    "AdminActivity",
     "AdminUser",
     "Application",
     "Certificate",

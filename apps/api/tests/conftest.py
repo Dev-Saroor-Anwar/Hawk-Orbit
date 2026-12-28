@@ -20,7 +20,7 @@ from app.database import Base  # noqa: E402
 from app.dependencies import get_session  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import AdminUser  # noqa: E402
-from app.services import insights, jobs, rate_limit  # noqa: E402
+from app.services import insights, jobs, rate_limit, students  # noqa: E402
 from app.services.auth import hash_password  # noqa: E402
 
 ADMIN_EMAIL = "admin@example.com"
@@ -47,6 +47,8 @@ class JobsClient(TestClient):
     """Runs the background jobs that a request added before returning its answer."""
 
     runner: InlineRunner
+    # Emails to students about their own account, which are never really sent.
+    outbox: list[dict]
     run_jobs = True
 
     def request(self, *args, **kwargs):
@@ -94,6 +96,10 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     runner.queue_filled = True
     with JobsClient(app) as test_client:
         test_client.runner = runner
+        test_client.outbox = []
+        monkeypatch.setattr(
+            students, "send_email", lambda **email: test_client.outbox.append(email) or True
+        )
         jobs._runners.add(runner)
         test_client.portal.call(setup)
         yield test_client

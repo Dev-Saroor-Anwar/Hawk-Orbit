@@ -26,6 +26,7 @@ from app.constants import (
     ADMIN_LOGIN_MAX_FAILURES,
     ADMIN_TOKEN_TYPE,
     JWT_ALGORITHM,
+    OWNER,
     PASSWORD_NICENESS,
     PASSWORD_QUEUE_MAX,
     PASSWORD_WAIT_MAX_SECONDS,
@@ -46,6 +47,10 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, hashed: str) -> bool:
+    if hashed.startswith("!"):
+        # An admin who hasn't chosen a password yet. Takes as long as a wrong password.
+        password_hash.verify(password, DUMMY_HASH)
+        return False
     return password_hash.verify(password, hashed)
 
 
@@ -266,15 +271,21 @@ async def authenticate(
 
 
 async def create_or_update_admin(
-    session: AsyncSession, email: str, name: str, password: str
+    session: AsyncSession, email: str, name: str, password: str, role: str | None = None
 ) -> bool:
-    """Create an admin, or reset an existing one's name and password. Returns True if created."""
+    """Create an admin, or reset an existing one's name and password. Returns True if created.
+    This is also the way back in for the only owner who lost their phone, so it turns their
+    two-step sign-in off."""
     existing = await get_admin_by_email(session, email)
     if existing:
         existing.password_hash = hash_password(password)
         existing.name = name
         existing.is_active = True
+        existing.role = role or existing.role
+        existing.totp_seed = existing.totp_enabled_at = existing.recovery_codes = None
     else:
-        session.add(AdminUser(email=email, name=name, password_hash=hash_password(password)))
+        admin = AdminUser(email=email, name=name, password_hash=hash_password(password))
+        admin.role = role or OWNER
+        session.add(admin)
     await session.commit()
     return existing is None

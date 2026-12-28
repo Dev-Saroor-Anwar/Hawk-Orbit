@@ -25,6 +25,12 @@ for (const { path, ready } of [
   { path: "/account", ready: "My courses" },
   { path: "/courses/computer-basics/learn", ready: "Lecture 1" },
   { path: "/account/receipts/1", ready: "HO-0001" },
+  { path: "/account/profile", ready: "Delete my account" },
+  { path: "/admin", ready: "Latest payments" },
+  { path: "/admin/students", ready: "Test Student" },
+  { path: "/admin/students/1", ready: "Correct their details" },
+  { path: "/admin/admins", ready: "This is you" },
+  { path: "/admin/activity", ready: "Signed in" },
   { path: "/admin/visits", ready: "Most viewed pages" },
   { path: "/admin/courses", ready: "Computer basics" },
   { path: "/admin/payments", ready: "HO-0001" },
@@ -108,7 +114,7 @@ for (const [language, title] of Object.entries({
   });
 }
 
-for (const path of ["/admin/courses", "/admin/payments", "/admin/gallery", "/admin/albums", "/admin/team", "/admin/applications", "/admin/jobs", "/admin/visits", "/admin/site-images", "/admin/gallery/categories"]) {
+for (const path of ["/admin", "/admin/students", "/admin/admins", "/admin/activity", "/admin/courses", "/admin/payments", "/admin/gallery", "/admin/albums", "/admin/team", "/admin/applications", "/admin/jobs", "/admin/visits", "/admin/site-images", "/admin/gallery/categories"]) {
   test(`${path} can be tried again after an outage`, async ({ page }) => {
     await control({ signedIn: true });
     await page.route("**/api/admin/**", (route) => route.abort());
@@ -126,6 +132,8 @@ test("empty lists say so", async ({ page }) => {
   await control({ signedIn: true, empty: true });
   for (const [path, text] of [
     ["/account", "You haven't joined a course yet"],
+    ["/admin/students", "No students yet"],
+    ["/admin/activity", "No activity yet"],
     ["/admin/courses", "No courses yet"],
     ["/admin/gallery", "No photos yet"],
     ["/admin/albums", "No albums yet"],

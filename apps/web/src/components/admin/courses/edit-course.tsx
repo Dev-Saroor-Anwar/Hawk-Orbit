@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { adminApi, PAGE_SIZE, type Page } from "@/lib/admin-api";
 import { formatTimestamp, type AdminCourseDetail, type CourseCategory, type CourseStudent } from "@/lib/api";
 
+import { roleAllows, useAdmin } from "../admin-context";
 import { FormSkeleton, LoadError, TableSkeleton } from "../loading";
 import { DangerButton, inputClass, Pager, PrimaryButton, SecondaryButton } from "../ui";
 import { CourseForm } from "./course-form";
@@ -122,8 +123,10 @@ function Students({ course }: { course: AdminCourseDetail }) {
               {students.map((student) => (
                 <tr key={student.student_id} className="border-b border-navy-900/5 last:border-0">
                   <td className="px-4 py-3">
-                    <p className="font-medium text-ink">{student.name}</p>
-                    <a href={`mailto:${student.email}`} className="text-sky-600 hover:text-navy-900">
+                    <Link href={`/admin/students/${student.student_id}`} className="font-medium text-ink hover:underline">
+                      {student.name}
+                    </Link>
+                    <a href={`mailto:${student.email}`} className="block text-sky-600 hover:text-navy-900">
                       {student.email}
                     </a>
                   </td>
@@ -178,6 +181,7 @@ function Students({ course }: { course: AdminCourseDetail }) {
 
 export function EditCourse({ id }: { id: number }) {
   const router = useRouter();
+  const { admin } = useAdmin();
   const [course, setCourse] = useState<AdminCourseDetail | null>(null);
   const [categories, setCategories] = useState<CourseCategory[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -264,7 +268,7 @@ export function EditCourse({ id }: { id: number }) {
 
       <LessonsEditor course={course} onChange={setCourse} />
 
-      <Students course={course} />
+      {roleAllows(admin.role, "manager") ? <Students course={course} /> : null}
 
       <section aria-labelledby="delete-heading" className="grid gap-3 rounded-2xl border border-red-200 bg-white p-6">
         <h2 id="delete-heading" className="font-display text-xl font-extrabold text-navy-900">

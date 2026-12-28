@@ -2,7 +2,14 @@
 
 import {
   API_URL,
+  type Activity,
+  type Admin,
+  type AdminAccount,
   type AdminCourseDetail,
+  type AdminPasswordLink,
+  type AdminRole,
+  type AdminStudent,
+  type AdminStudentDetail,
   type Application,
   type Course,
   type CourseCategory,
@@ -12,10 +19,12 @@ import {
   type GalleryCategory,
   type GalleryPhoto,
   type Job,
+  type Overview,
   type Payment,
   type PaymentSettings,
   type PaymentSummary,
   type SiteImageSlot,
+  type StudentStatus,
   type TeamMember,
   type VisitInsights,
 } from "./api";
@@ -27,6 +36,11 @@ export class ApiError extends Error {
   ) {
     super(message);
   }
+}
+
+/** What to show for something that went wrong. */
+export function errorMessage(error: unknown, fallback = "Something went wrong. Please try again."): string {
+  return error instanceof Error ? error.message : fallback;
 }
 
 /** True when the server is down or busy, rather than saying no. */
@@ -120,28 +134,67 @@ function paymentQuery({ status, courseId, q }: PaymentFilters): string {
   return text ? `?${text}` : "";
 }
 
-export type Admin = { id: number; email: string; name: string };
+const json = (method: string, body: unknown): RequestInit => ({
+  method,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+/** A path with only the filters that are set. */
+function withQuery(path: string, filters: Record<string, string | number | undefined>): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(filters)) if (value) params.set(name, String(value));
+  const text = params.toString();
+  return text ? `${path}?${text}` : path;
+}
 
 export const adminApi = {
+  /** The admin, or a token to send back with a code when two-step sign-in is on. */
   login: (email: string, password: string) =>
-    request<Admin>("/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    }),
+    request<Admin | { two_step_token: string }>("/auth/login", json("POST", { email, password })),
+  loginWithCode: (token: string, code: string) => request<Admin>("/auth/login/code", json("POST", { token, code })),
+  /** Choose a password with a link from an owner. */
+  setPassword: (token: string, password: string) =>
+    request<void>("/auth/set-password", json("POST", { token, password })),
   logout: () => request<void>("/auth/logout", { method: "POST" }),
   me: () => request<Admin>("/auth/me"),
+  rename: (name: string) => request<Admin>("/auth/me", json("PATCH", { name })),
+  changePassword: (current: string, password: string) =>
+    request<void>("/auth/password", json("POST", { current_password: current, new_password: password })),
+  startTwoStep: (password: string) =>
+    request<{ secret: string; uri: string }>("/auth/two-step/start", json("POST", { password })),
+  confirmTwoStep: (code: string) => request<{ codes: string[] }>("/auth/two-step/confirm", json("POST", { code })),
+  turnOffTwoStep: (password: string) => request<void>("/auth/two-step/off", json("POST", { password })),
+
+  overview: () => request<Overview>("/admin/overview"),
+
+  listAdmins: () => request<AdminAccount[]>("/admin/admins"),
+  createAdmin: (details: { name: string; email: string; role: AdminRole }) =>
+    request<AdminPasswordLink>("/admin/admins", json("POST", details)),
+  updateAdmin: (id: number, changes: Partial<{ name: string; email: string; role: AdminRole; is_active: boolean }>) =>
+    request<AdminAccount>(`/admin/admins/${id}`, json("PATCH", changes)),
+  /** Their old password stops working at once. */
+  newPasswordLink: (id: number) => request<AdminPasswordLink>(`/admin/admins/${id}/password-link`, { method: "POST" }),
+  resetTwoStep: (id: number) => request<AdminAccount>(`/admin/admins/${id}/two-step`, { method: "DELETE" }),
+  deleteAdmin: (id: number) => request<void>(`/admin/admins/${id}`, { method: "DELETE" }),
+  listActivity: (filters: { adminId?: number; area?: string }, page: number) =>
+    requestPage<Activity>(withQuery("/admin/activity", { admin_id: filters.adminId, area: filters.area }), page),
+
+  listStudents: (filters: { q?: string; status?: StudentStatus }, page: number) =>
+    requestPage<AdminStudent>(withQuery("/admin/students", { q: filters.q, status: filters.status }), page),
+  getStudent: (id: number) => request<AdminStudentDetail>(`/admin/students/${id}`),
+  correctStudent: (id: number, details: { name: string; email: string; correct_certificates: boolean }) =>
+    request<AdminStudentDetail>(`/admin/students/${id}`, json("PATCH", details)),
+  setStudentBlocked: (id: number, blocked: boolean) =>
+    request<AdminStudentDetail>(`/admin/students/${id}/${blocked ? "block" : "unblock"}`, { method: "POST" }),
+  deleteStudent: (id: number) => request<void>(`/admin/students/${id}`, { method: "DELETE" }),
 
   visitInsights: (days: number) => request<VisitInsights>(`/admin/visits?days=${days}`),
 
-  listApplications: (kind: string, page: number) =>
-    requestPage<Application>(`/admin/applications${kind ? `?kind=${kind}` : ""}`, page),
-  setApplicationRead: (id: number, isRead: boolean) =>
-    request<Application>(`/admin/applications/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ is_read: isRead }),
-    }),
+  listApplications: (filters: { kind?: string; q?: string }, page: number) =>
+    requestPage<Application>(withQuery("/admin/applications", filters), page),
+  updateApplication: (id: number, changes: { is_read?: boolean; is_kept?: boolean }) =>
+    request<Application>(`/admin/applications/${id}`, json("PATCH", changes)),
   deleteApplication: (id: number) => request<void>(`/admin/applications/${id}`, { method: "DELETE" }),
 
   listTeam: () => request<TeamMember[]>("/admin/team"),
@@ -206,17 +259,9 @@ export const adminApi = {
     requestWithProgress<AdminCourseDetail>(`/admin/courses/lessons/${id}`, "PUT", data, onProgress),
   deleteLesson: (id: number) => request<AdminCourseDetail>(`/admin/courses/lessons/${id}`, { method: "DELETE" }),
   reorderLessons: (courseId: number, lessonIds: number[]) =>
-    request<AdminCourseDetail>(`/admin/courses/${courseId}/lessons/order`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ lesson_ids: lessonIds }),
-    }),
+    request<AdminCourseDetail>(`/admin/courses/${courseId}/lessons/order`, json("PUT", { lesson_ids: lessonIds })),
   grantCourseAccess: (id: number, email: string) =>
-    request<CourseStudent[]>(`/admin/courses/${id}/students`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email }),
-    }),
+    request<CourseStudent[]>(`/admin/courses/${id}/students`, json("POST", { email })),
   removeCourseAccess: (id: number, studentId: number) =>
     request<CourseStudent[]>(`/admin/courses/${id}/students/${studentId}`, { method: "DELETE" }),
 
@@ -226,11 +271,7 @@ export const adminApi = {
   paymentSettings: () => request<PaymentSettings>("/admin/payments/settings"),
   paymentSummary: () => request<PaymentSummary>("/admin/payments/summary"),
   refundPayment: (id: number, removeAccess: boolean) =>
-    request<Payment>(`/admin/payments/${id}/refund`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ remove_access: removeAccess }),
-    }),
+    request<Payment>(`/admin/payments/${id}/refund`, json("POST", { remove_access: removeAccess })),
 
   listJobs: (failedOnly: boolean) => request<Job[]>(`/admin/jobs${failedOnly ? "?status=failed" : ""}`),
   getJobs: (ids: string[]) => request<Job[]>(`/admin/jobs?${new URLSearchParams(ids.map((id) => ["ids", id]))}`),

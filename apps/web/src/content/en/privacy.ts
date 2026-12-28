@@ -198,15 +198,16 @@ export const privacySections: PolicySection[] = [
     title: "Cookies and similar technologies",
     paragraphs: [
       "Cookies are small text files that a website stores in your browser. Many websites use them to remember you between visits, measure their audience or show you advertising. Similar technologies include tracking pixels, local storage and device fingerprinting.",
-      "The public pages of this website do not set any advertising, analytics or tracking cookies. We do not use social media pixels, advertising networks or fingerprinting. The only cookies we set are the sign-in cookies described below, which signing in cannot work without, so we do not show a cookie banner.",
+      "The public pages of this website do not set any advertising, analytics or tracking cookies. We do not use social media pixels, advertising networks or fingerprinting. The only cookies we set are the sign-in and language cookies described below. They only do what you ask of them, so we do not show a cookie banner.",
     ],
     subsections: [
       {
-        title: "The sign-in cookies we use",
+        title: "The cookies we use",
         paragraphs: [
           "If you sign in to a student account, we set one strictly necessary cookie that keeps you signed in. It is removed when you sign out, or expires automatically after 30 days. If you do not sign in, you do not receive it.",
           "While you watch a lecture video that we host, your browser remembers which parts you have played, so you can stop and finish later. This stays on your device. It is removed when you finish the lecture or sign out.",
           "Members of our team who sign in to the private admin area receive a strictly necessary sign-in cookie. It keeps them signed in securely while they manage the website, and it is removed when they sign out or expires automatically after a set number of hours. Visitors and students never receive this cookie.",
+          "If you choose a language from the menu, we set one cookie that holds only that choice, so our home page opens in your language next time. It expires after a year.",
         ],
       },
       {
@@ -280,7 +281,7 @@ export const privacySections: PolicySection[] = [
     points: [
       "Applications: kept while you take part in our programmes, and for up to 12 months after your last programme ends, so we can follow up, answer questions and invite you to future opportunities. Applications that do not lead to taking part are deleted within 12 months.",
       "Contact form messages and emails: kept for up to 12 months after our last reply, so we have the context if you write to us again. If a message becomes part of an application or a partnership, it is kept for as long as that application or partnership.",
-      "Student accounts: your account, course progress and certificates are kept for as long as you have the account, so you can come back to your courses and others can check your certificates. Write to us to have the account deleted.",
+      "Student accounts: your account, course progress and certificates are kept for as long as you have the account, so you can come back to your courses and others can check your certificates. You can delete the account yourself under \"My details\" when you are signed in, or write to us.",
       "Payment records: kept for as long as tax and accounting law requires, even if you delete your account. We also use them to handle refunds and payment disputes.",
       "Password reset links: work once and expire after one hour. We do not store them.",
       "Partner records: kept for as long as we work together, and for up to 12 months afterwards.",
@@ -288,6 +289,7 @@ export const privacySections: PolicySection[] = [
       "Page-view records: kept to compare visits over time. They contain no information that identifies you.",
       "Server logs: kept by our hosting provider for a short period, usually no longer than 30 days.",
       "Records of your data requests: kept for as long as the law requires, so we can show that we handled your request properly.",
+      "Records of what our team does: when a team member changes something in the private admin area, such as correcting or deleting an account, we note who did it and when, for up to three years. Students and applicants appear there only as a number.",
     ],
     subsections: [
       {
@@ -337,7 +339,7 @@ export const privacySections: PolicySection[] = [
     ],
     points: [
       "Right to information: you can ask for a summary of the personal data we hold about you, what we use it for, and the names of the organisations we have shared it with.",
-      "Right to correction, completion and updating: if anything we hold about you is wrong, incomplete or out of date, you can ask us to fix it.",
+      "Right to correction, completion and updating: if anything we hold about you is wrong, incomplete or out of date, you can ask us to fix it. You can change the name, email and password of your student account yourself, under \"My details\".",
       "Right to erasure: you can ask us to delete your personal data when it is no longer needed for the purpose you gave it for, or when you withdraw your consent, unless the law requires us to keep it.",
       "Right to withdraw consent: you can withdraw your consent at any time, as easily as you gave it, by writing to us. We will then stop using your data for that purpose. This does not affect anything we did with your data before you withdrew it.",
       "Right to grievance redressal: you can complain to us about how we have handled your data, and we must respond to your complaint.",

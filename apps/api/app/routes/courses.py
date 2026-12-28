@@ -19,7 +19,14 @@ from app.constants import (
     TOTAL_HEADER,
     VIDEO_URL_MAX_LENGTH,
 )
-from app.dependencies import CurrentAdmin, PageLimit, PageOffset, SessionDep, UploadLimit
+from app.dependencies import (
+    CurrentAdmin,
+    ManagersOnly,
+    PageLimit,
+    PageOffset,
+    SessionDep,
+    UploadLimit,
+)
 from app.schemas.course import (
     AdminCourseDetailOut,
     CertificateOut,
@@ -280,7 +287,9 @@ async def delete_course(course_id: int, session: SessionDep, _: CurrentAdmin) ->
     await course_service.delete_course(session, course_id)
 
 
-@admin_router.get("/{course_id}/students", response_model=list[CourseStudentOut])
+@admin_router.get(
+    "/{course_id}/students", response_model=list[CourseStudentOut], dependencies=[ManagersOnly]
+)
 async def list_course_students(
     course_id: int,
     session: SessionDep,
@@ -297,7 +306,9 @@ async def list_course_students(
     return await learning_service.course_students(session, course_id, limit, offset)
 
 
-@admin_router.post("/{course_id}/students", response_model=list[CourseStudentOut])
+@admin_router.post(
+    "/{course_id}/students", response_model=list[CourseStudentOut], dependencies=[ManagersOnly]
+)
 async def grant_access(
     course_id: int, body: GrantAccessRequest, session: SessionDep, _: CurrentAdmin
 ) -> list[CourseStudentOut]:
@@ -305,7 +316,11 @@ async def grant_access(
     return await learning_service.grant_access(session, course_id, str(body.email))
 
 
-@admin_router.delete("/{course_id}/students/{student_id}", response_model=list[CourseStudentOut])
+@admin_router.delete(
+    "/{course_id}/students/{student_id}",
+    response_model=list[CourseStudentOut],
+    dependencies=[ManagersOnly],
+)
 async def revoke_access(
     course_id: int, student_id: int, session: SessionDep, _: CurrentAdmin
 ) -> list[CourseStudentOut]:

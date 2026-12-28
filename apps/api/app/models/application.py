@@ -1,4 +1,6 @@
-from sqlalchemy import JSON, Boolean, Index, String, Text
+from datetime import datetime
+
+from sqlalchemy import JSON, Boolean, DateTime, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.constants import (
@@ -27,3 +29,8 @@ class Application(TimestampMixin, Base):
     message: Mapped[str] = mapped_column(Text, default="")
     is_read: Mapped[bool] = mapped_column(Boolean, default=False)
     emailed: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Taking part in a programme or partnership. Until that ends it isn't cleared.
+    is_kept: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # When taking part ended. The time until it is cleared counts from here, and otherwise
+    # from created_at.
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

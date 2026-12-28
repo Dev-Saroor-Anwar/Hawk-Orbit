@@ -22,7 +22,7 @@ import hmac
 import io
 import json
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException, status
@@ -45,6 +45,7 @@ from app.services import cache, jobs, private_files, razorpay
 from app.services.access import access_end, aware, can_renew, is_active, renew, undo_renewal
 from app.services.courses import get_course_by_slug, get_published_course_by_slug
 from app.services.mailer import send_email
+from app.services.student_emails import RECEIPT
 
 logger = logging.getLogger(__name__)
 
@@ -187,6 +188,10 @@ async def _enroll(session: AsyncSession, payment: Payment) -> None:
     course = await session.get(Course, payment.course_id)
     if course is None:
         return
+    if payment.student_id is None:
+        # The dashboard asks an admin to refund it.
+        logger.error("Payment %s was made after the account was deleted.", payment.id)
+        return
     # Read afresh and locked, so two payments at once each add their own period.
     enrollment = await session.scalar(
         select(Enrollment)
@@ -248,7 +253,8 @@ async def _mark_paid(session: AsyncSession, payment: Payment, payment_id: str, m
         payload = {"payment_id": payment.id}
         await jobs.add(session, "receipt-email", payload, key=f"receipt {payment.id}")
     await _commit(session)
-    await cache.forget_student(student_id)
+    if student_id is not None:
+        await cache.forget_student(student_id)
     return newly_paid
 
 
@@ -473,43 +479,42 @@ async def handle_webhook(session: AsyncSession, body: bytes, signature: str | No
 
 
 async def email_receipt(session: AsyncSession, payment_id: int, key: str) -> bool:
-    """Email the buyer a receipt."""
+    """Email the buyer a receipt, in the language they use the site in."""
     payment = await session.get(Payment, payment_id)
-    student = await session.get(Student, payment.student_id) if payment is not None else None
-    if payment is None or student is None:
+    if payment is None or payment.student_id is None:
+        return True
+    student = await session.get(Student, payment.student_id)
+    if student is None:
         return True
     enrollment = (
         await _enrollment(session, payment.student_id, payment.course_id)
         if payment.course_id is not None
         else None
     )
-    site = get_settings().site_url.rstrip("/")
-    number = receipt_number(payment)
-    course = payment.course_title
-    thanks = (
-        f"Thank you for renewing {course}. Your payment was received and your access is back on."
-        if payment.kind == "renewal"
-        else f"Thank you for buying {course} from Hawk Orbit. Your payment was received "
-        f"and you can start learning straight away."
-    )
+    language = student.language
+    text = RECEIPT[language]
+    prefix = "" if language == "en" else f"/{language}"
     expires_at = enrollment.expires_at if enrollment else None
-    until = f"Access until: {expires_at:%d %B %Y}\n" if expires_at else ""
-    body = (
-        f"Hello {student.name},\n\n"
-        f"{thanks}\n\n"
-        f"Receipt: {number}\n"
-        f"Course: {course}\n"
-        f"Amount paid: Rs. {payment.amount_paise / 100:,.2f}\n"
-        f"Date: {payment.paid_at or utcnow():%d %B %Y}\n"
-        f"{until}\n"
-        f"Your courses: {site}/account\n"
-        f"Your receipt: {site}/account/receipts/{payment.id}\n\n"
-        f"If anything looks wrong, reply to this email.\n\nHawk Orbit"
+
+    def on(day: datetime) -> str:
+        # Python only knows the names of months in English.
+        return f"{day:%d %B %Y}" if language == "en" else f"{day:%d-%m-%Y}"
+
+    body = text["body"].format(
+        name=student.name,
+        thanks=text[payment.kind].format(course=payment.course_title),
+        number=receipt_number(payment),
+        course=payment.course_title,
+        amount=f"{payment.amount_paise / 100:,.2f}",
+        date=on(payment.paid_at or utcnow()),
+        until=text["until"].format(until=on(expires_at)) if expires_at else "",
+        site=get_settings().site_url.rstrip("/") + prefix,
+        id=payment.id,
     )
     return await asyncio.to_thread(
         send_email,
         to=student.email,
-        subject=f"Your Hawk Orbit receipt {number}",
+        subject=text["subject"].format(number=receipt_number(payment)),
         body=body,
         reply_to=get_settings().applications_email or None,
         idempotency_key=key,
@@ -524,12 +529,23 @@ def _returned(payment: Payment) -> int:
     return payment.amount_paise if payment.status == "refunded" else payment.refunded_paise
 
 
-def payment_out(payment: Payment, student: Student, course_slug: str | None) -> PaymentOut:
+def _paid_without_account(payment: Payment) -> bool:
+    return (
+        payment.status == "paid"
+        and payment.account_deleted_at is not None
+        and payment.paid_at is not None
+        and aware(payment.paid_at) > aware(payment.account_deleted_at)
+    )
+
+
+def payment_out(payment: Payment, student: Student | None, course_slug: str | None) -> PaymentOut:
     return PaymentOut(
         id=payment.id,
         receipt_number=receipt_number(payment),
-        student_name=student.name,
-        student_email=student.email,
+        student_id=payment.student_id,
+        paid_without_account=_paid_without_account(payment),
+        student_name=student.name if student else payment.buyer_name or "Deleted account",
+        student_email=student.email if student else payment.buyer_email or "",
         course_title=payment.course_title,
         course_slug=course_slug,
         kind=payment.kind,  # type: ignore[arg-type]
@@ -549,7 +565,7 @@ def payment_out(payment: Payment, student: Student, course_slug: str | None) -> 
 def _payments_query():
     return (
         select(Payment, Student, Course.slug)
-        .join(Student, Student.id == Payment.student_id)
+        .outerjoin(Student, Student.id == Payment.student_id)
         .outerjoin(Course, Course.id == Payment.course_id)
         .order_by(Payment.created_at.desc(), Payment.id.desc())
     )
@@ -569,6 +585,8 @@ def _filtered(
         query = query.where(
             func.lower(Student.name).like(term)
             | func.lower(Student.email).like(term)
+            | func.lower(Payment.buyer_name).like(term)
+            | func.lower(Payment.buyer_email).like(term)
             | func.lower(Payment.razorpay_payment_id).like(term)
             | func.lower(Payment.razorpay_order_id).like(term)
         )
@@ -581,7 +599,7 @@ async def count_payments(
     course_id: int | None = None,
     search: str | None = None,
 ) -> int:
-    query = select(func.count(Payment.id)).join(Student, Student.id == Payment.student_id)
+    query = select(func.count(Payment.id)).outerjoin(Student, Student.id == Payment.student_id)
     return await session.scalar(_filtered(query, status_filter, course_id, search)) or 0
 
 
@@ -695,6 +713,12 @@ def payment_settings() -> PaymentSettingsOut:
     )
 
 
+async def payments_of(session: AsyncSession, student_id: int) -> list[PaymentOut]:
+    """Every order of one student, for the admin panel."""
+    rows = await session.execute(_payments_query().where(Payment.student_id == student_id))
+    return [payment_out(payment, student, slug) for payment, student, slug in rows]
+
+
 async def student_payments(session: AsyncSession, student: Student) -> list[PaymentOut]:
     """The student's own completed purchases, for receipts."""
     rows = await session.execute(
@@ -774,7 +798,8 @@ async def _record_refund(
             if remove_access:
                 await _take_access(session, payment)
     await session.commit()
-    await cache.forget_student(payment.student_id)
+    if payment.student_id is not None:
+        await cache.forget_student(payment.student_id)
 
 
 async def _refund_reported(session: AsyncSession, payload: dict[str, Any]) -> None:

@@ -1,5 +1,9 @@
-import { redirect } from "next/navigation";
+import type { Metadata } from "next";
 
-export default function AdminHome() {
-  redirect("/admin/team");
+import { Dashboard } from "@/components/admin/dashboard";
+
+export const metadata: Metadata = { title: "Overview" };
+
+export default function AdminOverviewPage() {
+  return <Dashboard />;
 }

@@ -77,13 +77,15 @@ The public website is available in English, Hindi, Tamil, Malayalam and Kannada.
 - All wording lives in `apps/web/src/content/<language>/` (`en`, `hi`, `ta`, `ml`, `kn`). Each file has the same shape as its English twin, and the type checker fails the build if a text is missing. Change every language when you edit the wording.
 - To add a language, add it to `src/i18n/config.ts`, `src/content/` and, for its letters, `src/lib/fonts.ts`; and to `SiteLanguage` and the student emails in the API (`app/schemas/course.py`, `app/services/learning.py`, `app/services/parent_codes.py`).
 - Tamil, Malayalam and Kannada words are long, so `globals.css` gives those languages smaller headings and lets very long words wrap.
+- Choosing a language from the menu is remembered for a year in the `ho_language` cookie, and the home page then opens in it. Every other address opens as it is, so shared links keep their language.
 - Text added in the admin panel (team members, albums, captions) shows as it was typed, in every language.
 - Applications and contact messages sent from a page that isn't English reach the team with English questions and choices, plus the language (such as `Language: Tamil`), so the team knows which language the person uses.
 
 ## Admin panel
 
-Sign in at `/admin`. Admins can manage:
+Sign in at `/admin`. It opens on an overview of what needs attention, the main numbers and the latest payments. Admins can manage:
 
+- **Students**: everyone with an account, with search, their courses, payments and certificates. Managers can correct a name or email (also on the certificates), block an account or delete it.
 - **Courses**: course categories, and courses with a title, summary, description, instructor, level, language, price and cover image. Each course has ordered video lectures, given as a YouTube, Vimeo or Google Drive link or a direct link to an .mp4 or .webm file (for example one in the R2 bucket). Lectures can be free previews or hidden. New courses stay hidden until "Show on the website" is ticked. Each course lists its students, their progress and their certificate IDs.
 - **Payments**: every Razorpay purchase of a paid course, with totals, filters by status and course, search, a CSV download, and full refunds (optionally removing the student's access). A banner shows whether Razorpay is off, in test mode or live. Course pages also let admins give a student access by hand, for cash or bank payments, or remove it.
 - **Applications**: everyone who applied from the Get Involved page as a student, volunteer, mentor or partner, with their answers. Filter by type, mark as read, reply by email or delete.
@@ -93,6 +95,22 @@ Sign in at `/admin`. Admins can manage:
 - **Team members**: name, optional position, description, photo, display order, and whether they show on the site.
 
 Uploaded images are checked, resized and saved as WebP under `apps/api/uploads/`. Gallery photos get a full-size copy (up to 2000px) and a thumbnail (640px).
+
+### Roles
+
+| Role | Can do |
+| --- | --- |
+| Editor | Courses, gallery, albums, team, site images, visits and background jobs |
+| Manager | All of that, plus students, payments and applications |
+| Owner | All of that, plus admin accounts and the activity log |
+
+Admins who existed before roles were added are owners. An owner adds others under **Admin accounts** and gets a link, which works once, for the new admin to choose a password. There is always at least one owner.
+
+Each admin changes their name and password and turns on two-step sign-in under **My account**. Two-step sign-in uses a free authenticator app and gives recovery codes for when the phone is lost. Without those either, another owner can turn it off, or run `pnpm admin:create` again for that email, which sets a new password and turns two-step sign-in off. Add `--role owner|manager|editor` to set the role as well.
+
+Two-step sign-in depends on `SECRET_KEY`: changing the key stops every admin's codes from working, and they need the command above.
+
+The **Activity log** lists who signed in and what each admin changed, for three years. Students and applicants appear in it only as a number.
 
 ## Courses, certificates and payments
 
@@ -121,6 +139,14 @@ Sign-up asks whether the student is under 18. If so, they give a parent's or gua
 
 An email code shows that someone with that inbox agreed. It doesn't prove who they are.
 
+### Student accounts and what is kept
+
+Under **My details**, students change their name, email and password, and delete their account. A new email counts once they open the link sent to it, and new students are asked to confirm theirs the same way. Both need email set up.
+
+Deleting an account, by the student or an admin, removes the person's details, progress and certificates. Payment records stay, because the law requires them, without the account.
+
+Once a day the API also deletes what the Privacy Policy says is kept for 12 months, such as old applications. Applications of people marked as **taking part** stay. Copies already emailed to `APPLICATIONS_EMAIL` are in that inbox, and have to be deleted there by hand.
+
 ### Forgotten passwords
 
 "Forgot password?" on the student sign-in page emails a link for choosing a new password, in the language the student is using. The link works once, for an hour, and using it signs the student out everywhere else. It needs email set up (see [Application emails](#application-emails)) and `SITE_URL` set to the website's address, which the link is built from. Without email, students are asked to get in touch.
@@ -137,7 +163,7 @@ Paid courses are bought with **Razorpay**, following its recommended flow:
 
 1. The API creates an order (or reuses the student's open one, so a second click never charges twice) and the site opens Razorpay Checkout.
 2. When Checkout reports success, the API checks the payment signature, then asks Razorpay for the payment and enrols the student only if it is `captured` for that order and amount. Authorised payments are captured, for accounts that capture manually.
-3. The student is emailed a receipt (through Brevo or SMTP, when set up) and can see and print every receipt under `/account`.
+3. The student is emailed a receipt in the language they use the site in (through Brevo or SMTP, when set up) and can see and print every receipt under `/account`.
 4. If the tab closes before the site hears back, the course page asks Razorpay about the student's open orders from the last 60 days the next time they open it, early renewals included, and the webhook catches it too. A payment reported twice counts once. Failed attempts are recorded and the student is told why.
 5. Buyers in Instagram's or Facebook's in-app browser go through Razorpay's own page and are sent back to the API at `/payments/razorpay/callback`, which returns them to `SITE_URL`.
 
@@ -299,7 +325,7 @@ The R2 setup above needs none of this: leave `S3_PRIVATE_DELIVERY_URL` and the W
 The API also runs on free plans: **Render**'s free web service (described in `render.yaml`) with a **Neon** free Postgres database. Paste Neon's connection string as `DATABASE_URL`, as Neon shows it: `sslmode` and `channel_binding` are handled. Use the direct connection, not the pooled one.
 
 - Render's free service falls asleep after 15 minutes without a request and takes about a minute to wake. The Cloudflare Worker pings `API_ORIGIN/health` every 10 minutes (`triggers.crons` in `apps/web/wrangler.jsonc`, handled in `apps/web/custom-worker.ts`) to keep it awake. `/health` doesn't touch the database, so Neon can still sleep when nobody uses the site. Render gives each workspace 750 free hours a month, enough for one service that never sleeps.
-- Render's free plan has no shell. Migrations run on every start, and the first admin is created from your own computer against the Neon database: in `apps/api`, set `DATABASE_URL` to the Neon connection string and run `uv run python -m app.cli create-admin --email … --name …`.
+- Render's free plan has no shell. Migrations run on every start, and the first admin is created from your own computer against the Neon database: in `apps/api`, set `DATABASE_URL` to the Neon connection string and run `uv run python -m app.cli create-admin --email … --name …`. It asks for the password, or takes it from `ADMIN_PASSWORD` when that is set.
 - Without `REDIS_URL` the API keeps its counters in memory. A free Upstash Redis (`rediss://…`) works too.
 
 ### 3. Website: Cloudflare Workers (or Vercel)

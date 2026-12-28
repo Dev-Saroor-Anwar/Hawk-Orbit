@@ -9,6 +9,25 @@ ADMIN_LOGIN_MAX_FAILURES = 5
 # But an email that is guessed from many addresses is blocked for all of them.
 ADMIN_LOGIN_EMAIL_MAX_FAILURES = 50
 ADMIN_LOGIN_LOCK_SECONDS = 15 * 60
+# What an admin may do. Each role may also do everything the ones after it may.
+# owner: admin accounts and the activity log. manager: students, payments, applications.
+# editor: what the website shows, without anyone's personal details.
+OWNER, MANAGER, EDITOR = "owner", "manager", "editor"
+ADMIN_ROLES = (OWNER, MANAGER, EDITOR)
+ADMIN_ROLE_MAX_LENGTH = 20
+# The link an owner gives a new admin, or one who forgot their password.
+ADMIN_PASSWORD_TOKEN_TYPE = "admin-password"
+ADMIN_PASSWORD_LINK_HOURS = 72
+# Two-step sign-in: how long the code may take after the password, and the code itself
+# (the standard that authenticator apps follow).
+TWO_STEP_TOKEN_TYPE = "admin-two-step"
+TWO_STEP_MINUTES = 10
+TOTP_DIGITS = 6
+TOTP_PERIOD_SECONDS = 30
+RECOVERY_CODE_COUNT = 8
+# The activity log.
+ACTIVITY_DETAIL_MAX_LENGTH = 300
+ACTIVITY_KEEP_DAYS = 3 * 365
 # And one address may try this often in that time, whichever emails it tries.
 ADMIN_LOGIN_ADDRESS_LIMIT = 30
 
@@ -94,6 +113,17 @@ APPLICATION_RATE_LIMIT = 60
 APPLICATION_EMAIL_RATE_LIMIT = 5
 APPLICATION_RATE_WINDOW_SECONDS = 600
 
+# The privacy policy promises that applications and messages are gone within 12 months.
+# A little less, so one is never late because the server was off for some days.
+APPLICATION_KEEP_DAYS = 358
+# Orders nobody paid whose student deleted their account.
+ABANDONED_ORDER_DAYS = 60
+# How often old personal data is cleared, how long after a start, and how soon to try again
+# if that failed.
+CLEAR_OLD_DATA_START_SECONDS = 60
+CLEAR_OLD_DATA_SECONDS = 24 * 60 * 60
+CLEAR_OLD_DATA_RETRY_SECONDS = 60 * 60
+
 # Page views. Each page load counts, refreshes included. Visitors are told apart by a
 # hash of their IP address and browser that changes every day, so no cookie is set and
 # nobody can be followed from one day to the next.
@@ -145,6 +175,10 @@ PARENT_CODE_LENGTH = 6
 PARENT_CODE_MINUTES = 60
 PARENT_CODE_MAX_TRIES = 5
 PARENT_CODE_EMAILS_PER_HOUR = 3
+# The link that proves a student's email address, at sign-up and when they change it.
+CONFIRM_EMAIL_TOKEN_TYPE = "confirm-email"
+CONFIRM_EMAIL_HOURS = 24
+CONFIRM_EMAILS_PER_HOUR = 3
 # Sign-ups a parent never confirmed are deleted after this many days.
 UNCONFIRMED_SIGNUP_DAYS = 7
 

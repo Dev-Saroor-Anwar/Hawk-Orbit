@@ -19,13 +19,14 @@ from app.schemas.course import (
 )
 from app.services import cache, parent_codes
 from app.services import learning as learning_service
+from app.services import students as student_service
 from app.services.auth import end_session
 
 router = APIRouter(prefix="/students", tags=["students"])
 learn_router = APIRouter(prefix="/learn", tags=["learning"])
 
 
-def _set_cookie(response: Response, token: str) -> None:
+def set_student_cookie(response: Response, token: str) -> None:
     settings = get_settings()
     response.set_cookie(
         settings.student_cookie_name,
@@ -57,7 +58,8 @@ async def sign_up(
     if student.awaits_parent:
         await parent_codes.request_code(session, student, body.language)
         return learning_service.parent_code_needed(student)
-    _set_cookie(response, await learning_service.start_session(student))
+    await student_service.welcome(session, student)
+    set_student_cookie(response, await learning_service.start_session(student))
     return learning_service.student_out(student)
 
 
@@ -66,12 +68,12 @@ async def sign_in(
     body: StudentLogin, visitor: VisitorAddress, response: Response, session: SessionDep
 ) -> StudentOut | ParentCodeNeeded:
     await learning_service.check_sign_in_limit(visitor, str(body.email))
-    student = await learning_service.sign_in(session, str(body.email), body.password)
+    student = await learning_service.sign_in(session, str(body.email), body.password, body.language)
     if student is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
     if student.awaits_parent:
         return learning_service.parent_code_needed(student)
-    _set_cookie(response, await learning_service.start_session(student))
+    set_student_cookie(response, await learning_service.start_session(student))
     return learning_service.student_out(student)
 
 
@@ -83,7 +85,8 @@ async def enter_parent_code(
     await learning_service.check_rate_limit(visitor)
     student = await learning_service.student_awaiting_parent(session, body.token)
     await parent_codes.confirm(session, student, body.code)
-    _set_cookie(response, await learning_service.start_session(student))
+    await student_service.welcome(session, student)
+    set_student_cookie(response, await learning_service.start_session(student))
     return learning_service.student_out(student)
 
 
@@ -118,14 +121,12 @@ async def reset_password(
     """Set a new password with the emailed link's token, and sign the student in."""
     await learning_service.check_rate_limit(visitor)
     student = await learning_service.reset_password(session, body.token, body.password)
-    _set_cookie(response, await learning_service.start_session(student))
+    set_student_cookie(response, await learning_service.start_session(student))
     return learning_service.student_out(student)
 
 
-@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-async def sign_out(request: Request, response: Response) -> None:
+def forget_student_cookie(response: Response) -> None:
     settings = get_settings()
-    await end_session(request.cookies.get(settings.student_cookie_name), STUDENT_TOKEN_TYPE)
     response.delete_cookie(
         settings.student_cookie_name,
         path="/",
@@ -133,6 +134,13 @@ async def sign_out(request: Request, response: Response) -> None:
         httponly=True,
         samesite=settings.cookie_samesite,
     )
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+async def sign_out(request: Request, response: Response) -> None:
+    token = request.cookies.get(get_settings().student_cookie_name)
+    await end_session(token, STUDENT_TOKEN_TYPE)
+    forget_student_cookie(response)
 
 
 @router.get("/me", response_model=StudentOut)

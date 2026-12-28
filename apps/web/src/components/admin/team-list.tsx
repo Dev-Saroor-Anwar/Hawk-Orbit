@@ -7,10 +7,12 @@ import { adminApi } from "@/lib/admin-api";
 import { mediaUrl, type TeamMember } from "@/lib/api";
 
 import { LoadError, RowsSkeleton } from "./loading";
-import { DangerButton, SecondaryButton } from "./ui";
+import { DangerButton, ListSearch, matches, SecondaryButton } from "./ui";
 
 export function TeamList() {
   const [members, setMembers] = useState<TeamMember[] | null>(null);
+  const [search, setSearch] = useState("");
+  const visible = members?.filter((member) => matches(search, member.name, member.position)) ?? [];
   const [error, setError] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -63,7 +65,9 @@ export function TeamList() {
         </Link>
       </div>
 
-      <div aria-live="polite" className="mt-6">
+      {members?.length === 0 ? null : <ListSearch label="Search by name or position" value={search} onChange={setSearch} className="mt-6" />}
+
+      <div aria-live="polite" className="mt-4 empty:hidden">
         {notice ? <p className="rounded-lg bg-white px-4 py-3 text-sm text-ink ring-1 ring-navy-900/10">{notice}</p> : null}
       </div>
 
@@ -86,9 +90,11 @@ export function TeamList() {
         </div>
       ) : null}
 
-      {members && members.length > 0 ? (
+      {members && members.length > 0 && visible.length === 0 ? <p className="mt-6 text-ink-muted">Nobody matches your search.</p> : null}
+
+      {visible.length > 0 ? (
         <ul className="mt-6 grid gap-3">
-          {members.map((member) => {
+          {visible.map((member) => {
             const photo = mediaUrl(member.photo_url);
             const confirming = confirmId === member.id;
             return (

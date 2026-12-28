@@ -28,6 +28,7 @@ from app.schemas.course import (
     RefundRequest,
 )
 from app.schemas.job import JobOut
+from app.services import activity
 from app.services import learning as learning_service
 from app.services import payments as payment_service
 
@@ -195,8 +196,13 @@ async def export_payments_later(
 
 @admin_router.post("/{payment_id}/refund", response_model=PaymentOut)
 async def refund_payment(
-    payment_id: int, body: RefundRequest, session: SessionDep, _: CurrentAdmin
+    payment_id: int, body: RefundRequest, request: Request, session: SessionDep, _: CurrentAdmin
 ) -> PaymentOut:
     """Refund a payment in full through Razorpay. With ``remove_access`` the student is
     also taken out of the course."""
-    return await payment_service.refund(session, payment_id, body.remove_access)
+    payment = await payment_service.refund(session, payment_id, body.remove_access)
+    access = "access removed" if body.remove_access else "access kept"
+    activity.add_detail(
+        request, f"Rs. {payment.amount_inr:,.2f} for {payment.course_title}, {access}"
+    )
+    return payment
