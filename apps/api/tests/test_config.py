@@ -96,3 +96,18 @@ def test_production_names_missing_keys() -> None:
         settings(**LIVE, razorpay_key_id="rzp_test_x", razorpay_key_secret="s")
     keys = {"razorpay_key_id": "rzp_test_x", "razorpay_key_secret": "s"}
     settings(**LIVE, **keys, razorpay_webhook_secret="w")
+
+
+@pytest.mark.parametrize(
+    "pasted",
+    ["https://example.upstash.io", "redis-cli --tls -u redis://default:x@example.upstash.io:6379"],
+)
+def test_a_wrong_redis_address_is_named(pasted: str) -> None:
+    with pytest.raises(ValidationError, match="REDIS_URL must start with rediss://"):
+        settings(redis_url=pasted)
+
+
+def test_a_redis_address_is_tidied() -> None:
+    url = "rediss://default:x@example.upstash.io:6379"
+    assert settings(redis_url=f' "{url}" ').redis_url == url
+    assert settings(redis_url="").redis_url == ""
