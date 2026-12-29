@@ -21,7 +21,6 @@ export const site = {
   // Paste each profile link into href. Icons without a link show greyed out
   // and are not clickable.
   socials: [
-    { label: "Facebook", href: "" },
     { label: "LinkedIn", href: "https://www.linkedin.com/in/saud-anwer-khan-540730250/" },
     { label: "Instagram", href: "https://www.instagram.com/hawkorbit/" },
   ] as { label: string; href: string }[],

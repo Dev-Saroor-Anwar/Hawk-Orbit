@@ -38,7 +38,7 @@ function FooterLink({ href, children }: { href: string; children: ReactNode }) {
 
 function ColumnTitle({ children }: { children: ReactNode }) {
   return (
-    <h2 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-sky-100 uppercase">
+    <h2 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-sky-100 uppercase">
       <span aria-hidden="true" className="h-0.5 w-5 rounded-full bg-sky-500" />
       {children}
     </h2>
@@ -57,7 +57,7 @@ export async function SiteFooter() {
       {/* A thin brand-blue line across the top, matching the accents used through the site. */}
       <div aria-hidden="true" className="h-1 bg-gradient-to-r from-sky-500 via-sky-300 to-navy-800" />
 
-      <Container className="relative grid gap-x-10 gap-y-8 py-10 md:grid-cols-2 lg:grid-cols-[1.4fr_1.3fr_1fr_1.2fr]">
+      <Container className="relative grid gap-x-10 gap-y-10 py-12 text-sm md:grid-cols-2 lg:grid-cols-[1.4fr_1.3fr_1fr_1.2fr] lg:py-16">
         <div className="max-w-sm">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <Link href={to("/")} aria-label={ui.common.homeLabel} className="inline-block rounded-2xl bg-paper px-4 py-3 transition shadow-photo hover:-translate-y-0.5 hover:shadow-button-hover">
@@ -65,12 +65,12 @@ export async function SiteFooter() {
             </Link>
             <SocialLinks tone="light" />
           </div>
-          <p className="mt-4 font-display text-lg leading-snug font-extrabold text-white">{site.centralMessage}</p>
+          <p className="mt-5 font-display text-base leading-snug font-extrabold text-white">{site.centralMessage}</p>
         </div>
 
         <nav aria-label={t.footerNav}>
           <ColumnTitle>{t.explore}</ColumnTitle>
-          <ul className="mt-4 grid grid-flow-col grid-cols-2 grid-rows-4 gap-x-6 gap-y-2">
+          <ul className="mt-5 grid grid-flow-col grid-cols-2 grid-rows-4 gap-x-6 gap-y-3">
             {[...navLinks, { label: courseText.list.myLearning, href: "/account" }].map((link) => (
               <li key={link.href}>
                 <FooterLink href={to(link.href)}>{link.label}</FooterLink>
@@ -81,7 +81,7 @@ export async function SiteFooter() {
 
         <div>
           <ColumnTitle>{t.getInvolved}</ColumnTitle>
-          <ul className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 md:grid-cols-1 [&:lang(ta)]:grid-cols-1">
+          <ul className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-1 [&:lang(ta)]:grid-cols-1">
             {involvement.map((item) => (
               <li key={item.slug}>
                 <FooterLink href={to(`/get-involved#${item.slug}`)}>{item.title}</FooterLink>
@@ -92,7 +92,7 @@ export async function SiteFooter() {
 
         <div>
           <ColumnTitle>{t.contact}</ColumnTitle>
-          <ul className="mt-4 grid gap-2">
+          <ul className="mt-5 grid gap-3">
             {site.email ? (
               <li>
                 <FooterLink href={`mailto:${site.email}`}>{site.email}</FooterLink>
@@ -107,7 +107,7 @@ export async function SiteFooter() {
           </ul>
           <Link
             href={to("/contact")}
-            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-navy-900 shadow-photo transition hover:-translate-y-0.5 hover:bg-sky-50 hover:shadow-button-hover active:translate-y-0 active:scale-[0.97]"
+            className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-navy-900 shadow-photo transition hover:-translate-y-0.5 hover:bg-sky-50 hover:shadow-button-hover active:translate-y-0 active:scale-[0.97]"
           >
             {t.sendMessage} <span aria-hidden="true">→</span>
           </Link>
@@ -115,7 +115,7 @@ export async function SiteFooter() {
       </Container>
 
       <div className="relative border-t border-white/10">
-        <Container className="flex flex-col gap-3 py-4 text-sm text-white/60 sm:flex-row sm:items-center sm:justify-between">
+        <Container className="flex flex-col gap-3 py-5 text-xs text-white/60 sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} {businessName(site)}. {t.rights}</p>
           <ul className="flex flex-wrap gap-x-6 gap-y-2">
             <li>
