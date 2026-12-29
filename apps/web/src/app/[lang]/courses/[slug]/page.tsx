@@ -92,7 +92,7 @@ async function CourseDetails({ params }: { params: Promise<{ slug: string }> }) 
           ) : null}
         </Container>
       </section>
-      <SectionDivider from="bg-sky-50" to="text-paper" shape="arc" />
+      <SectionDivider from="sky-50" to="paper" />
       <section>
         <Container className="grid gap-10 pt-6 pb-12 sm:pt-8 sm:pb-16 lg:grid-cols-[1fr_22rem] lg:items-start">
           <div className="order-2 grid gap-12 lg:order-1">

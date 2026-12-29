@@ -79,7 +79,7 @@ async function Album({ params }: { params: Promise<{ slug: string }> }) {
           ) : null}
         </Container>
       </section>
-      <SectionDivider from="bg-sky-50" to="text-paper" shape="arc" />
+      <SectionDivider from="sky-50" to="paper" />
       <section>
         <Container className="py-12 sm:py-16">
           <GalleryBrowser photos={album.photos} categories={[]} labels={{ ...ui.gallery, photo: ui.common.photo, photos: ui.common.photos, dateLocale: ui.common.dateLocale }} />

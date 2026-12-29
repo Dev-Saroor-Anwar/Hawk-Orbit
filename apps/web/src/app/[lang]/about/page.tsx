@@ -56,7 +56,7 @@ export default async function Page() {
         </Container>
       </section>
 
-      <SectionDivider from="bg-paper" to="text-sand" shape="wave" />
+      <SectionDivider from="paper" to="sand" />
 
       {/* Mission and vision */}
       <section className="bg-sand">
@@ -76,7 +76,7 @@ export default async function Page() {
         </Container>
       </section>
 
-      <SectionDivider from="bg-sand" to="text-navy-900" shape="arc" />
+      <SectionDivider from="sand" to="navy-900" />
 
       {/* Philosophy */}
       <section className="bg-navy-900 text-white">
@@ -91,7 +91,7 @@ export default async function Page() {
         </Container>
       </section>
 
-      <SectionDivider from="bg-navy-900" to="text-paper" shape="arc" />
+      <SectionDivider from="navy-900" to="paper" />
 
       {/* Approach */}
       <section>
@@ -115,7 +115,7 @@ export default async function Page() {
         </Container>
       </section>
 
-      <TeamSection members={team} {...ui.team} title={t.teamTitle} className="bg-sky-50/60" />
+      <TeamSection members={team} {...ui.team} title={t.teamTitle} className="bg-linear-to-b from-paper via-sky-50 to-paper" />
 
       <section>
         <Container className="flex flex-col items-start gap-6 py-14 lg:flex-row lg:items-center lg:justify-between lg:py-16">

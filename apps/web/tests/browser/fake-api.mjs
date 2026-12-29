@@ -28,7 +28,13 @@ const album = {
   id: 1, title: "Day one", slug: "day-one", description: "Our first day.", event_date: "2026-11-01", cover_photo_id: null,
   cover: photos[0], photo_count: 9, is_published: true, sort_order: 0,
 };
-const team = [{ id: 1, name: "A. Teacher", position: "Mentor", description: "Teaches.", photo_url: null, sort_order: 0, is_published: true, updated_at: when }];
+const team = [
+  { id: 1, name: "A. Teacher", position: "Mentor", description: "Teaches.", photo_url: null, sort_order: 0, is_published: true, updated_at: when },
+  {
+    id: 2, name: "B. Trainer", position: "Lead Trainer", photo_url: null, sort_order: 1, is_published: true, updated_at: when,
+    description: `${"This trainer has worked in digital marketing for years and shares that knowledge in practical sessions. ".repeat(4)}\r\n\r\n${"Learners try every tool themselves and build skills they can use at work. ".repeat(4)}The end.`,
+  },
+];
 const payment = {
   id: 1, receipt_number: "HO-0001", student_id: 1, paid_without_account: false, student_name: "Test Student", student_email: "student@example.com", course_title: course.title,
   course_slug: course.slug, kind: "purchase", amount_inr: 499, status: "paid", method: "upi", failure_reason: null,

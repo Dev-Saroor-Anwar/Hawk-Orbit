@@ -24,7 +24,7 @@ function TopBand({ picture = false }: { picture?: boolean }) {
           {picture ? <Bone className="hidden aspect-[16/9] w-full rounded-2xl lg:block" /> : null}
         </Container>
       </div>
-      <SectionDivider from="bg-sky-50" to="text-paper" shape="arc" />
+      <SectionDivider from="sky-50" to="paper" />
     </>
   );
 }

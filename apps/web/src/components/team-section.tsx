@@ -4,6 +4,7 @@ import { mediaUrl, type TeamMember } from "@/lib/api";
 
 import { Container } from "./container";
 import { SectionHeading } from "./section-heading";
+import { TeamDescription } from "./team-description";
 
 function initials(name: string) {
   return name
@@ -16,15 +17,19 @@ function initials(name: string) {
 
 export function TeamSection({
   members,
-  eyebrow = "Our team",
-  title = "The people behind Hawk Orbit.",
-  intro = "Mentors, volunteers and organisers who give their time so that more people can learn.",
+  eyebrow,
+  title,
+  intro,
+  readMore,
+  showLess,
   className = "",
 }: {
   members: TeamMember[];
-  eyebrow?: string;
-  title?: string;
+  eyebrow: string;
+  title: string;
   intro?: string;
+  readMore: string;
+  showLess: string;
   className?: string;
 }) {
   if (members.length === 0) return null;
@@ -60,7 +65,7 @@ export function TeamSection({
                 <h3 className="mt-5 font-display text-lg font-extrabold text-navy-900">{member.name}</h3>
                 {member.position ? <p className="mt-1 text-sm font-semibold text-sky-600">{member.position}</p> : null}
                 {member.description ? (
-                  <p className="mt-3 leading-relaxed whitespace-pre-line text-ink-muted">{member.description}</p>
+                  <TeamDescription text={member.description} readMore={readMore} showLess={showLess} />
                 ) : null}
               </li>
             );

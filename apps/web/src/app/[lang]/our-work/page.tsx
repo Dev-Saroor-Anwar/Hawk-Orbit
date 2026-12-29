@@ -128,7 +128,7 @@ export default async function Page() {
         </Container>
       </section>
 
-      <SectionDivider from="bg-paper" to="text-sand" shape="wave" />
+      <SectionDivider from="paper" to="sand" />
 
       {/* Impact and how we work */}
       <section className="bg-sand">
@@ -155,7 +155,7 @@ export default async function Page() {
         </Container>
       </section>
 
-      <SectionDivider from="bg-sand" to="text-paper" shape="arc" />
+      <SectionDivider from="sand" to="paper" />
 
       {/* Photos */}
       <section>
