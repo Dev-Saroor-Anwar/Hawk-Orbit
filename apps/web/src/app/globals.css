@@ -78,6 +78,14 @@ body {
   color: var(--color-ink);
 }
 
+/* Headings on the public website are a little smaller than Tailwind's sizes. */
+.site {
+  --text-3xl: 1.75rem;
+  --text-4xl: 2rem;
+  --text-5xl: 2.5rem;
+  --text-6xl: 3.25rem;
+}
+
 /* Tamil, Malayalam and Kannada words are long and their letters are tall: smaller headings with
    more room between lines, and a word breaks only when it is wider than its column. */
 :root:is(:lang(ta), :lang(ml), :lang(kn)) {
