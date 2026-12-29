@@ -1,30 +1,25 @@
-import Image from "next/image";
-
 import { mediaUrl, type TeamMember } from "@/lib/api";
 
 import { Container } from "./container";
 import { SectionHeading } from "./section-heading";
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
-}
+import { TeamDialog } from "./team-dialog";
+import { TeamPhoto } from "./team-photo";
 
 export function TeamSection({
   members,
-  eyebrow = "Our team",
-  title = "The people behind Hawk Orbit.",
-  intro = "Mentors, volunteers and organisers who give their time so that more people can learn.",
+  eyebrow,
+  title,
+  intro,
+  readMore,
+  close,
   className = "",
 }: {
   members: TeamMember[];
-  eyebrow?: string;
-  title?: string;
+  eyebrow: string;
+  title: string;
   intro?: string;
+  readMore: string;
+  close: string;
   className?: string;
 }) {
   if (members.length === 0) return null;
@@ -36,31 +31,38 @@ export function TeamSection({
         <ul className="mt-12 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
           {members.map((member) => {
             const photo = mediaUrl(member.photo_url);
+            // English shown on a page in another language still breaks its words the English way.
+            const lang = /[\u0900-\u0dff]/.test(member.description) ? undefined : "en";
             return (
-              <li key={member.id} className="group">
+              <li key={member.id} className="group relative">
                 <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-sky-100 shadow-photo transition-shadow duration-300 group-hover:shadow-card-hover">
-                  {photo ? (
-                    <Image
-                      src={photo}
-                      alt={member.name}
-                      fill
-                      unoptimized
-                      sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
-                      className="object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div
-                      aria-hidden="true"
-                      className="flex h-full items-center justify-center font-display text-5xl font-extrabold text-navy-900/40"
-                    >
-                      {initials(member.name)}
-                    </div>
-                  )}
+                  <TeamPhoto
+                    name={member.name}
+                    photo={photo}
+                    sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
+                    className="transition-transform duration-500 group-hover:scale-105"
+                  />
                 </div>
                 <h3 className="mt-5 font-display text-lg font-extrabold text-navy-900">{member.name}</h3>
                 {member.position ? <p className="mt-1 text-sm font-semibold text-sky-600">{member.position}</p> : null}
                 {member.description ? (
-                  <p className="mt-3 leading-relaxed whitespace-pre-line text-ink-muted">{member.description}</p>
+                  <>
+                    <p
+                      lang={lang}
+                      className="mt-3 line-clamp-4 text-justify leading-relaxed hyphens-auto whitespace-pre-line text-ink-muted"
+                    >
+                      {member.description}
+                    </p>
+                    <TeamDialog
+                      name={member.name}
+                      position={member.position}
+                      description={member.description}
+                      lang={lang}
+                      photo={photo}
+                      readMore={readMore}
+                      close={close}
+                    />
+                  </>
                 ) : null}
               </li>
             );

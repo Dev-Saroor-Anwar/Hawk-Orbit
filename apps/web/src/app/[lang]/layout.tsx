@@ -47,7 +47,7 @@ export default async function SiteLayout({ children }: LayoutProps<"/[lang]">) {
   const { courseText, navLinks, ui } = contentFor(locale);
 
   return (
-    <html lang={localeInfo[locale].htmlLang} className={`${fontVariables} h-full antialiased`}>
+    <html lang={localeInfo[locale].htmlLang} className={`${fontVariables} site h-full antialiased`}>
       <body className="flex min-h-full flex-col font-sans">
         <JsonLd data={siteJsonLd(locale)} />
         <a

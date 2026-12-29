@@ -36,9 +36,12 @@ function FooterLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+/** Menu pages left out of Explore, because the footer has a column for each. */
+const hasOwnColumn = ["/get-involved", "/contact"];
+
 function ColumnTitle({ children }: { children: ReactNode }) {
   return (
-    <h2 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-sky-100 uppercase">
+    <h2 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-sky-100 uppercase">
       <span aria-hidden="true" className="h-0.5 w-5 rounded-full bg-sky-500" />
       {children}
     </h2>
@@ -57,19 +60,19 @@ export async function SiteFooter() {
       {/* A thin brand-blue line across the top, matching the accents used through the site. */}
       <div aria-hidden="true" className="h-1 bg-gradient-to-r from-sky-500 via-sky-300 to-navy-800" />
 
-      <Container className="relative grid gap-12 py-16 md:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1.2fr] lg:py-20">
-        <div className="max-w-sm">
+      <Container className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-8 gap-y-10 py-12 text-sm md:grid-cols-2 md:gap-x-10 lg:grid-cols-[minmax(0,20rem)_auto_auto_auto] lg:justify-between">
+        <div className="col-span-2 max-w-sm md:col-span-1">
           <Link href={to("/")} aria-label={ui.common.homeLabel} className="inline-block rounded-2xl bg-paper px-4 py-3 transition shadow-photo hover:-translate-y-0.5 hover:shadow-button-hover">
             <Image src="/brand/hawk-orbit-logo.png" alt="Hawk Orbit" width={640} height={312} className="h-10 w-auto" />
           </Link>
-          <p className="mt-6 font-display text-xl leading-snug font-extrabold text-white">{site.centralMessage}</p>
-          <SocialLinks tone="light" className="mt-6" />
+          <p className="mt-5 font-display text-base leading-snug text-balance font-extrabold text-white">{site.centralMessage}</p>
+          <SocialLinks tone="light" className="mt-5" />
         </div>
 
-        <nav aria-label={t.footerNav}>
+        <nav aria-label={t.footerNav} className="max-[24rem]:[&:lang(ta)]:col-span-2">
           <ColumnTitle>{t.explore}</ColumnTitle>
           <ul className="mt-5 grid gap-3">
-            {[...navLinks, { label: courseText.list.myLearning, href: "/account" }].map((link) => (
+            {[...navLinks.filter((link) => !hasOwnColumn.includes(link.href)), { label: courseText.list.myLearning, href: "/account" }].map((link) => (
               <li key={link.href}>
                 <FooterLink href={to(link.href)}>{link.label}</FooterLink>
               </li>
@@ -77,7 +80,7 @@ export async function SiteFooter() {
           </ul>
         </nav>
 
-        <div>
+        <div className="max-[24rem]:[&:lang(ta)]:col-span-2">
           <ColumnTitle>{t.getInvolved}</ColumnTitle>
           <ul className="mt-5 grid gap-3">
             {involvement.map((item) => (
@@ -88,7 +91,7 @@ export async function SiteFooter() {
           </ul>
         </div>
 
-        <div>
+        <div className="col-span-2 md:col-span-1">
           <ColumnTitle>{t.contact}</ColumnTitle>
           <ul className="mt-5 grid gap-3">
             {site.email ? (
@@ -105,7 +108,7 @@ export async function SiteFooter() {
           </ul>
           <Link
             href={to("/contact")}
-            className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-navy-900 shadow-photo transition hover:-translate-y-0.5 hover:bg-sky-50 hover:shadow-button-hover active:translate-y-0 active:scale-[0.97]"
+            className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-navy-900 shadow-photo transition hover:-translate-y-0.5 hover:bg-sky-50 hover:shadow-button-hover active:translate-y-0 active:scale-[0.97]"
           >
             {t.sendMessage} <span aria-hidden="true">→</span>
           </Link>
@@ -113,7 +116,7 @@ export async function SiteFooter() {
       </Container>
 
       <div className="relative border-t border-white/10">
-        <Container className="flex flex-col gap-3 py-6 text-sm text-white/60 sm:flex-row sm:items-center sm:justify-between">
+        <Container className="flex flex-col gap-3 py-5 text-xs text-white/60 sm:flex-row sm:items-center sm:justify-between">
           <p>© {year} {businessName(site)}. {t.rights}</p>
           <ul className="flex flex-wrap gap-x-6 gap-y-2">
             <li>

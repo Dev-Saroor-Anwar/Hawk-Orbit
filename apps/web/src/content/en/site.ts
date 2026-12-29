@@ -6,8 +6,7 @@ import type { ApplicationKind } from "./applications";
 export const site = {
   name: "Hawk Orbit",
   tagline: "Bridging the Gap Between Potential and Opportunity.",
-  description:
-    "Hawk Orbit works towards making practical education and skill development accessible to individuals who deserve the opportunity to learn, grow and build a better future.",
+  description: "Practical education and digital skills for people who deserve them but can't afford them.",
   centralMessage:
     "Opportunities should reach those who deserve them, not just those who can afford them.",
   // The business details shown in the footer, on the contact page and on the policy pages.
@@ -22,7 +21,6 @@ export const site = {
   // Paste each profile link into href. Icons without a link show greyed out
   // and are not clickable.
   socials: [
-    { label: "Facebook", href: "" },
     { label: "LinkedIn", href: "https://www.linkedin.com/in/saud-anwer-khan-540730250/" },
     { label: "Instagram", href: "https://www.instagram.com/hawkorbit/" },
   ] as { label: string; href: string }[],
@@ -78,22 +76,27 @@ export const about = {
   ],
 };
 
+// `short` is the line on the home page; `body` is the fuller text on the page itself.
 export const whatWeDo = [
   {
     title: "Practical skills programmes",
     body: "Hands-on courses in skills people can use straight away, taught through real projects rather than theory alone.",
+    short: "Hands-on courses built around real projects.",
   },
   {
     title: "Workshops and sessions",
     body: "Focused workshops on digital tools, creative work and careers, run by people who do the work themselves.",
+    short: "Short sessions led by people who do the work.",
   },
   {
     title: "Mentorship and guidance",
     body: "Connecting learners with mentors who help them find direction, build confidence and take the next step.",
+    short: "Mentors who help learners find direction.",
   },
   {
     title: "Exposure to opportunities",
     body: "Helping learners discover freelancing, careers and further learning they may not have known were open to them.",
+    short: "Paths into freelancing, careers and further study.",
   },
 ];
 
@@ -152,29 +155,33 @@ export const impactStats = [
   { value: "6", label: "Digital skills covered" },
 ];
 
-export const involvement: { slug: ApplicationKind; title: string; body: string; cta: string }[] = [
+export const involvement: { slug: ApplicationKind; title: string; body: string; short: string; cta: string }[] = [
   {
     slug: "student",
     title: "Join as a Student",
     body: "Want to learn practical skills? There are no rigid selection criteria. Tell us about yourself.",
+    short: "No rigid selection criteria. Just tell us about yourself.",
     cta: "Apply to learn",
   },
   {
     slug: "volunteer",
     title: "Become a Volunteer",
     body: "Help run sessions, organise events and support learners on the ground.",
+    short: "Help run sessions and events.",
     cta: "Volunteer with us",
   },
   {
     slug: "mentor",
     title: "Become a Mentor",
     body: "Share what you know and guide learners as they find their path.",
+    short: "Share what you know with learners.",
     cta: "Mentor a learner",
   },
   {
     slug: "partner",
     title: "Partner with Us",
     body: "Institutions and organisations can collaborate on programmes, spaces and outreach.",
+    short: "Work with us on programmes and spaces.",
     cta: "Start a partnership",
   },
 ];
@@ -193,18 +200,15 @@ export const latestUpdates = [
     date: "2026",
     category: "Programme",
     title: "Founding Batch 2026 completes the Digital Skills Foundation Programme",
-    body: "Thirty students finished eight practical sessions across six digital skills.",
   },
   {
     date: "Coming soon",
     category: "Gallery",
     title: "Photographs from the Founding Batch",
-    body: "Moments from classrooms, workshops and presentations will be added to the gallery.",
   },
   {
     date: "Coming soon",
     category: "Get involved",
     title: "Mentor and volunteer enquiries",
-    body: "We are building simple forms so mentors and volunteers can reach us directly.",
   },
 ];

@@ -41,7 +41,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Home() {
   const locale = await getLocale();
-  const { courseText, foundingBatch, galleryPreview, impactStats, involvement, latestUpdates, mission, site, vision, whatWeDo, ui } =
+  const { courseText, foundingBatch, galleryPreview, impactStats, involvement, latestUpdates, site, whatWeDo, ui } =
     contentFor(locale);
   const t = ui.home;
   const to = (path: string) => localizePath(locale, path);
@@ -100,16 +100,15 @@ export default async function Home() {
           <SectionHeading
             eyebrow={t.aboutEyebrow}
             title={t.aboutTitle}
-            intro={t.aboutIntro}
           />
           <div className="grid content-start gap-6 sm:grid-cols-2">
             <div className={`${card} border-t-4 border-t-sky-500`}>
               <h3 className="font-display text-xl font-extrabold text-navy-900">{t.mission}</h3>
-              <p className="mt-3 leading-relaxed text-ink-muted">{mission}</p>
+              <p className="mt-3 leading-relaxed text-ink-muted">{t.missionText}</p>
             </div>
             <div className={`${card} border-t-4 border-t-navy-900`}>
               <h3 className="font-display text-xl font-extrabold text-navy-900">{t.vision}</h3>
-              <p className="mt-3 leading-relaxed text-ink-muted">{vision}</p>
+              <p className="mt-3 leading-relaxed text-ink-muted">{t.visionText}</p>
             </div>
             <Link
               href={to("/about")}
@@ -141,7 +140,7 @@ export default async function Home() {
                 </span>
                 <span aria-hidden="true" className="relative block h-1 w-10 rounded-full bg-sky-500 transition-all duration-300 group-hover:w-16" />
                 <h3 className="relative mt-16 font-display text-lg font-extrabold text-navy-900">{item.title}</h3>
-                <p className="relative mt-3 leading-relaxed text-ink-muted">{item.body}</p>
+                <p className="relative mt-3 leading-relaxed text-ink-muted">{item.short}</p>
               </li>
             ))}
           </ol>
@@ -171,15 +170,7 @@ export default async function Home() {
       <section className="relative overflow-hidden bg-navy-900 text-white">
         <Container className="relative grid gap-12 py-14 lg:grid-cols-2 lg:py-16">
           <div>
-            <SectionHeading eyebrow={foundingBatch.batch} title={foundingBatch.title} intro={foundingBatch.summary} light />
-            <dl className="mt-10 grid grid-cols-2 gap-6 sm:grid-cols-4">
-              {foundingBatch.facts.map((fact) => (
-                <div key={fact.label} className="border-t border-white/25 pt-4">
-                  <dt className="text-sm text-white/70">{fact.label}</dt>
-                  <dd className="mt-1 font-display text-4xl font-extrabold">{fact.value}</dd>
-                </div>
-              ))}
-            </dl>
+            <SectionHeading eyebrow={foundingBatch.batch} title={foundingBatch.title} intro={t.programmeIntro} light />
             <h3 className="mt-10 text-sm font-semibold tracking-wide text-sky-100 uppercase">{t.topicsCovered}</h3>
             <ul className="mt-4 flex flex-wrap gap-2">
               {foundingBatch.topics.map((topic) => (
@@ -211,7 +202,6 @@ export default async function Home() {
             <SectionHeading
               eyebrow={t.momentsEyebrow}
               title={t.momentsTitle}
-              intro={t.momentsIntro}
             />
             <ButtonLink href={to("/gallery")} variant="secondary" arrow>
               {t.viewGallery}
@@ -257,7 +247,7 @@ export default async function Home() {
       <SectionDivider from="bg-sky-50" to="text-paper" shape="tilt" flip />
 
       {/* Team (shown once members are added in the admin panel) */}
-      <TeamSection members={team} {...ui.team} />
+      <TeamSection members={team} {...ui.team} intro="" />
 
       {/* 8. Get involved */}
       <section>
@@ -265,13 +255,12 @@ export default async function Home() {
           <SectionHeading
             eyebrow={t.involvedEyebrow}
             title={t.involvedTitle}
-            intro={t.involvedIntro}
           />
           <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {involvement.map((item) => (
               <li key={item.title} className={`${card} group relative flex flex-col`}>
                 <h3 className="font-display text-lg font-extrabold text-navy-900">{item.title}</h3>
-                <p className="mt-3 flex-1 leading-relaxed text-ink-muted">{item.body}</p>
+                <p className="mt-3 flex-1 leading-relaxed text-ink-muted">{item.short}</p>
                 <Link
                   href={to(`/get-involved#${item.slug}`)}
                   className="mt-6 inline-flex min-h-11 items-center gap-2 self-start font-semibold text-sky-600 transition-colors after:absolute after:inset-0 after:rounded-2xl hover:text-navy-900 active:text-navy-950"
@@ -300,7 +289,6 @@ export default async function Home() {
                   <span className="font-semibold text-sky-600">{update.category}</span> · {update.date}
                 </p>
                 <h3 className="mt-3 font-display text-lg leading-snug font-extrabold text-navy-900">{update.title}</h3>
-                <p className="mt-3 leading-relaxed text-ink-muted">{update.body}</p>
               </li>
             ))}
           </ul>
