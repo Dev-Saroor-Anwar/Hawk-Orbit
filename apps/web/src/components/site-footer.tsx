@@ -36,6 +36,9 @@ function FooterLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
+/** Menu pages left out of Explore, because the footer has a column for each. */
+const hasOwnColumn = ["/get-involved", "/contact"];
+
 function ColumnTitle({ children }: { children: ReactNode }) {
   return (
     <h2 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-sky-100 uppercase">
@@ -57,8 +60,8 @@ export async function SiteFooter() {
       {/* A thin brand-blue line across the top, matching the accents used through the site. */}
       <div aria-hidden="true" className="h-1 bg-gradient-to-r from-sky-500 via-sky-300 to-navy-800" />
 
-      <Container className="relative grid gap-x-10 gap-y-10 py-12 text-sm md:grid-cols-2 lg:grid-cols-[minmax(0,20rem)_auto_auto_auto] lg:justify-between">
-        <div className="max-w-sm">
+      <Container className="relative grid grid-cols-[auto_minmax(0,1fr)] gap-x-8 gap-y-10 py-12 text-sm md:grid-cols-2 md:gap-x-10 lg:grid-cols-[minmax(0,20rem)_auto_auto_auto] lg:justify-between">
+        <div className="col-span-2 max-w-sm md:col-span-1">
           <Link href={to("/")} aria-label={ui.common.homeLabel} className="inline-block rounded-2xl bg-paper px-4 py-3 transition shadow-photo hover:-translate-y-0.5 hover:shadow-button-hover">
             <Image src="/brand/hawk-orbit-logo.png" alt="Hawk Orbit" width={640} height={312} className="h-10 w-auto" />
           </Link>
@@ -66,10 +69,10 @@ export async function SiteFooter() {
           <SocialLinks tone="light" className="mt-5" />
         </div>
 
-        <nav aria-label={t.footerNav}>
+        <nav aria-label={t.footerNav} className="max-[24rem]:[&:lang(ta)]:col-span-2">
           <ColumnTitle>{t.explore}</ColumnTitle>
-          <ul className="mt-5 grid grid-flow-col grid-cols-2 grid-rows-4 gap-x-6 lg:grid-cols-[auto_auto] lg:gap-x-12 gap-y-3">
-            {[...navLinks, { label: courseText.list.myLearning, href: "/account" }].map((link) => (
+          <ul className="mt-5 grid gap-3">
+            {[...navLinks.filter((link) => !hasOwnColumn.includes(link.href)), { label: courseText.list.myLearning, href: "/account" }].map((link) => (
               <li key={link.href}>
                 <FooterLink href={to(link.href)}>{link.label}</FooterLink>
               </li>
@@ -77,9 +80,9 @@ export async function SiteFooter() {
           </ul>
         </nav>
 
-        <div>
+        <div className="max-[24rem]:[&:lang(ta)]:col-span-2">
           <ColumnTitle>{t.getInvolved}</ColumnTitle>
-          <ul className="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-1 [&:lang(ta)]:grid-cols-1">
+          <ul className="mt-5 grid gap-3">
             {involvement.map((item) => (
               <li key={item.slug}>
                 <FooterLink href={to(`/get-involved#${item.slug}`)}>{item.title}</FooterLink>
@@ -88,7 +91,7 @@ export async function SiteFooter() {
           </ul>
         </div>
 
-        <div>
+        <div className="col-span-2 md:col-span-1">
           <ColumnTitle>{t.contact}</ColumnTitle>
           <ul className="mt-5 grid gap-3">
             {site.email ? (
