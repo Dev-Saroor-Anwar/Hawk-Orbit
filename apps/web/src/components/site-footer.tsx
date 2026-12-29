@@ -57,20 +57,18 @@ export async function SiteFooter() {
       {/* A thin brand-blue line across the top, matching the accents used through the site. */}
       <div aria-hidden="true" className="h-1 bg-gradient-to-r from-sky-500 via-sky-300 to-navy-800" />
 
-      <Container className="relative grid gap-x-10 gap-y-10 py-12 text-sm md:grid-cols-2 lg:grid-cols-[1.4fr_1.3fr_1fr_1.2fr] lg:py-16">
+      <Container className="relative grid gap-x-10 gap-y-10 py-12 text-sm md:grid-cols-2 lg:grid-cols-[minmax(0,20rem)_auto_auto_auto] lg:justify-between">
         <div className="max-w-sm">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <Link href={to("/")} aria-label={ui.common.homeLabel} className="inline-block rounded-2xl bg-paper px-4 py-3 transition shadow-photo hover:-translate-y-0.5 hover:shadow-button-hover">
-              <Image src="/brand/hawk-orbit-logo.png" alt="Hawk Orbit" width={640} height={312} className="h-10 w-auto" />
-            </Link>
-            <SocialLinks tone="light" />
-          </div>
-          <p className="mt-5 font-display text-base leading-snug font-extrabold text-white">{site.centralMessage}</p>
+          <Link href={to("/")} aria-label={ui.common.homeLabel} className="inline-block rounded-2xl bg-paper px-4 py-3 transition shadow-photo hover:-translate-y-0.5 hover:shadow-button-hover">
+            <Image src="/brand/hawk-orbit-logo.png" alt="Hawk Orbit" width={640} height={312} className="h-10 w-auto" />
+          </Link>
+          <p className="mt-5 font-display text-base leading-snug text-balance font-extrabold text-white">{site.centralMessage}</p>
+          <SocialLinks tone="light" className="mt-5" />
         </div>
 
         <nav aria-label={t.footerNav}>
           <ColumnTitle>{t.explore}</ColumnTitle>
-          <ul className="mt-5 grid grid-flow-col grid-cols-2 grid-rows-4 gap-x-6 gap-y-3">
+          <ul className="mt-5 grid grid-flow-col grid-cols-2 grid-rows-4 gap-x-6 lg:grid-cols-[auto_auto] lg:gap-x-12 gap-y-3">
             {[...navLinks, { label: courseText.list.myLearning, href: "/account" }].map((link) => (
               <li key={link.href}>
                 <FooterLink href={to(link.href)}>{link.label}</FooterLink>
