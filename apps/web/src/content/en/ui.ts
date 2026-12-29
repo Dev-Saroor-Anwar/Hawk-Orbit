@@ -95,7 +95,7 @@ export const ui = {
     title: "The people behind Hawk Orbit.",
     intro: "Mentors, volunteers and organisers who give their time so that more people can learn.",
     readMore: "Read more",
-    showLess: "Show less",
+    close: "Close",
   },
   gallery: {
     filterLabel: "Filter photos by category",

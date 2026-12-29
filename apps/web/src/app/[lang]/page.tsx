@@ -92,7 +92,7 @@ export default async function Home() {
         </Container>
       </section>
 
-      <SectionDivider from="paper" to="sand" />
+      <SectionDivider from="bg-paper" to="text-sand" shape="wave" />
 
       {/* 2 and 3. About and mission */}
       <section className="relative overflow-hidden bg-sand">
@@ -123,7 +123,7 @@ export default async function Home() {
         </Container>
       </section>
 
-      <SectionDivider from="sand" to="paper" />
+      <SectionDivider from="bg-sand" to="text-paper" shape="arc" />
 
       {/* 4. What we do */}
       <section>
@@ -164,7 +164,7 @@ export default async function Home() {
         </section>
       ) : null}
 
-      <SectionDivider from="paper" to="navy-900" />
+      <SectionDivider from="bg-paper" to="text-navy-900" shape="wave" flip />
 
       {/* 5. Founding Batch 2026 */}
       <section className="relative overflow-hidden bg-navy-900 text-white">
@@ -193,7 +193,7 @@ export default async function Home() {
         </Container>
       </section>
 
-      <SectionDivider from="navy-900" to="paper" />
+      <SectionDivider from="bg-navy-900" to="text-paper" shape="arc" />
 
       {/* 6. Moments from our work */}
       <section>
@@ -227,7 +227,7 @@ export default async function Home() {
         </Container>
       </section>
 
-      <SectionDivider from="paper" to="sky-50" />
+      <SectionDivider from="bg-paper" to="text-sky-50" shape="tilt" />
 
       {/* 7. Impact */}
       <section className="bg-sky-50">
@@ -244,7 +244,7 @@ export default async function Home() {
         </Container>
       </section>
 
-      <SectionDivider from="sky-50" to="paper" />
+      <SectionDivider from="bg-sky-50" to="text-paper" shape="tilt" flip />
 
       {/* Team (shown once members are added in the admin panel) */}
       <TeamSection members={team} {...ui.team} intro="" />
@@ -276,7 +276,7 @@ export default async function Home() {
         </Container>
       </section>
 
-      <SectionDivider from="paper" to="sand" />
+      <SectionDivider from="bg-paper" to="text-sand" shape="wave" />
 
       {/* 9. Latest updates */}
       <section className="bg-sand">
@@ -295,10 +295,10 @@ export default async function Home() {
         </Container>
       </section>
 
-      <SectionDivider from="sand" to="navy-900" />
+      <SectionDivider from="bg-sand" to="text-navy-900" shape="arc" />
 
       {/* Closing message */}
-      <section className="relative overflow-hidden bg-linear-to-b from-navy-900 to-navy-950">
+      <section className="relative overflow-hidden bg-navy-900">
         <Container className="relative flex flex-col items-start gap-8 py-16 lg:flex-row lg:items-center lg:justify-between">
           <p className="max-w-3xl font-display text-3xl leading-tight font-extrabold text-white sm:text-4xl">
             {site.centralMessage}

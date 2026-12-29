@@ -32,7 +32,7 @@ export function PageIntro({
           {aside ? <div className="hidden lg:block">{aside}</div> : null}
         </Container>
       </section>
-      <SectionDivider from="sky-50" to="paper" />
+      <SectionDivider from="bg-sky-50" to="text-paper" shape="arc" />
     </>
   );
 }

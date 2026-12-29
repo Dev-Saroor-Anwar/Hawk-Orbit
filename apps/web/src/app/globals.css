@@ -22,7 +22,12 @@
   --shadow-button-hover: 0 12px 28px -8px rgb(3 54 122 / 0.55);
   --shadow-input: inset 0 1px 2px rgb(3 54 122 / 0.06);
 
-  --animate-unfold: unfold 0.28s ease-out;
+  --animate-wave: wave-flow 16s linear infinite;
+  --animate-wave-mid: wave-flow 21s linear infinite reverse;
+  --animate-wave-slow: wave-flow 30s linear infinite;
+  --animate-sway: sway 9s ease-in-out infinite;
+  --animate-sway-mid: sway 11s ease-in-out -3s infinite reverse;
+  --animate-sway-slow: sway 14s ease-in-out -6s infinite;
 
   --font-sans: var(--font-inter), var(--font-devanagari), var(--font-tamil), var(--font-malayalam), var(--font-kannada), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-archivo), var(--font-inter), var(--font-devanagari), var(--font-tamil), var(--font-malayalam), var(--font-kannada), ui-sans-serif, sans-serif;
@@ -32,14 +37,33 @@ html {
   scroll-behavior: smooth;
 }
 
-/* Opens a panel downwards from its first lines. The side and bottom room is for its shadow. */
-@keyframes unfold {
-  from {
-    clip-path: inset(0 -4rem 70% -4rem);
-  }
+/* Slides a two-period wave left by one period, so the loop has no visible jump. */
+@keyframes wave-flow {
   to {
-    clip-path: inset(-4rem -4rem -4rem -4rem);
+    transform: translateX(-50%);
   }
+}
+
+.wave-layer {
+  transform-box: fill-box;
+  will-change: transform;
+}
+
+/* Leans a shape left and right and lifts it a little, pinned to its bottom edge. */
+@keyframes sway {
+  0%,
+  100% {
+    transform: skewX(-5deg) scaleY(0.94);
+  }
+  50% {
+    transform: skewX(5deg) scaleY(1.06);
+  }
+}
+
+.sway-layer {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  will-change: transform;
 }
 
 @keyframes dialog-in {
